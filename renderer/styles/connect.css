@@ -1,0 +1,124 @@
+/* Services that send messages to the inbox: the ones linked, the ones to add, and the window for one. */
+.serviceGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+  gap: 10px;
+}
+.serviceGrid button {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 16px;
+  justify-content: stretch;
+  align-items: center;
+  gap: 1px 12px;
+  min-height: 64px;
+  padding: 11px 14px;
+  border-radius: 13px;
+  text-align: left;
+  background: var(--raised);
+  box-shadow: 0 0 0 1px var(--rule);
+  transition:
+    box-shadow var(--quick),
+    translate 0.2s var(--out);
+}
+.serviceGrid button > :first-child {
+  grid-row: 1 / 3;
+  width: 22px;
+  height: 22px;
+}
+.serviceGrid b {
+  font-weight: 580;
+}
+.serviceGrid small {
+  grid-column: 2;
+  line-height: 1.4;
+}
+.serviceGrid button > :last-child {
+  grid-area: 1 / 3 / 3 / 4;
+  width: 16px;
+  color: var(--faint);
+  transition:
+    color var(--quick),
+    rotate 0.25s var(--out);
+}
+.serviceGrid button:is(:hover, :focus-visible) {
+  translate: 0 -1px;
+  background: var(--raised);
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--fg) 18%, transparent),
+    0 8px 22px -12px color-mix(in oklab, var(--fg) 34%, transparent);
+}
+.serviceGrid button:is(:hover, :focus-visible) > :last-child {
+  color: var(--accent);
+  rotate: 90deg;
+}
+.serviceGrid button:active {
+  translate: 0;
+}
+.dialogForm textarea {
+  field-sizing: content;
+  max-height: 11lh;
+}
+.dialogForm
+  input:read-only:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']) {
+  color: var(--sub);
+  background: var(--hover);
+}
+.signSteps {
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 13px;
+  box-shadow: 0 0 0 1px var(--rule);
+}
+.signSteps > small code {
+  overflow-wrap: anywhere;
+}
+.miniSwitch > span {
+  display: grid;
+}
+.unfoldLine {
+  justify-self: start;
+  margin-left: -8px;
+}
+.presetBox {
+  display: grid;
+  gap: 8px;
+  padding: 11px 14px;
+  border-radius: 13px;
+  background: var(--soft);
+}
+.presetBox .row > span {
+  display: grid;
+  min-width: 0;
+}
+.presetBox summary {
+  font-size: 0.89rem;
+  cursor: pointer;
+}
+.presetBox details > .row {
+  margin-top: 9px;
+}
+.fieldMap {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+.fieldMap label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-weight: 400;
+}
+.fieldMap input[aria-invalid='true'] {
+  border-color: var(--bad);
+}
+@media (prefers-reduced-motion: reduce) {
+  .serviceGrid button,
+  .serviceGrid button > :last-child {
+    translate: 0 !important;
+    rotate: 0deg !important;
+  }
+}
+.connections .settingIcon {
+  color: var(--fg);
+}

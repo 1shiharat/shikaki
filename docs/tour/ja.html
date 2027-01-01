@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ja">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; style-src 'self'; img-src 'self'"
+  /><title>Shikaki · チームの見本</title
+  ><link rel="stylesheet" href="style.css" />
+  <nav>
+    <b><img alt="" src="../../assets/icon.svg" />Shikaki</b><a href="index.html">English</a>
+  </nav>
+  <header>
+    <h1>組織が自分で持つ、エージェント開発環境。</h1>
+    <p>
+      依頼から承認まで、担当が替わっても試験結果と判断を一緒に残せます。うまくいった手順は次の人に渡せます。まずはログインなしで、1台から。
+    </p>
+    <a href="#start">手元で試す ↓</a>
+  </header>
+  <main>
+    <h2>Studio · 3分で見る仕事の流れ</h2>
+    <p>アクセシビリティに取り組む架空のチームです。各画面を選ぶと拡大できます。</p>
+    <section>
+      <div>
+        <small>00:00</small>
+        <h3>River からの依頼</h3>
+        <p>
+          キーボードで画面を閉じた後、元のボタンに戻れるようにしたい。おまかせで元の連絡と別の場所に届いたレビューを読み、仕事を始めます。
+        </p>
+      </div>
+      <a href="../images/inbox.png"><img src="../images/inbox.png" alt="River からの依頼" /></a>
+    </section>
+    <section>
+      <div>
+        <small>00:30</small>
+        <h3>確認条件を決める</h3>
+        <p>
+          Sky
+          が担当します。最初の試験は手元で行う方針です。実行前に、使うモデルがリポジトリの方針に合うか試算します。
+        </p>
+      </div>
+      <a href="../images/home.png"><img src="../images/home.png" alt="確認条件を決める" /></a>
+    </section>
+    <section>
+      <div>
+        <small>01:00</small>
+        <h3>途中で引き継ぐ</h3>
+        <p>
+          Sky は変更点と未確認の操作を記録します。Morgan
+          が残った操作を読んで引き継ぎを受け取ります。この時点で AI は動きません。
+        </p>
+      </div>
+      <a href="../images/handoff.png"><img src="../images/handoff.png" alt="途中で引き継ぐ" /></a>
+    </section>
+    <section>
+      <div>
+        <small>01:40</small>
+        <h3>証拠を確かめる</h3>
+        <p>
+          Morgan がキーボード操作の試験結果を添え、River
+          が確認して承認します。変更行から根拠を追えるように、対象の範囲を Git notes に記録します。
+        </p>
+      </div>
+      <a href="../images/work.png"><img src="../images/work.png" alt="証拠を確かめる" /></a>
+    </section>
+    <section>
+      <div>
+        <small>02:25</small>
+        <h3>手順を残す</h3>
+        <p>
+          同じ確認を繰り返せるよう手順を棚に申請します。別の担当者が権限と変更点を読んでから配布し、前の版に戻せるようにします。
+        </p>
+      </div>
+      <a href="../images/library.png"><img src="../images/library.png" alt="手順を残す" /></a>
+    </section>
+    <h2 id="start">手元で試す</h2>
+    <section>
+      <div>
+        <h3>まず一つ、変更を受け入れる</h3>
+        <p>「一人で使う」を選んで、この PC の AI を確認します。一時フォルダで内蔵モデルに「小さな変更」を頼み、ファイルの一覧と提案を見比べてください。承認すると初めてファイルができます。途中で閉じても続けられます。</p>
+      </div>
+      <a href="../images/accept.png"><img src="../images/accept.png" alt="新しいメモの提案と根拠の確認" /></a>
+    </section>
+    <section>
+      <div>
+        <h3>仕事用と個人用を選び分ける</h3>
+        <p>入力欄の横で次の依頼に使う登録を選べます。AI 設定には登録別の利用量と、提供元から取得できた場合だけ残りの枠を表示します。上限に達しても自動では切り替えません。</p>
+        <a href="../AI_ACCOUNTS.md">対応する CLI の版と分離の範囲</a>
+      </div>
+      <a href="../images/ai-accounts.png"><img src="../images/ai-accounts.png" alt="二つの見本アカウントの利用状況" /></a>
+    </section>
+    <p>
+      Node.js 24、npm、Git
+      を用意しソースのフォルダで実行します。初回は依存と推論エンジンを取得します。Linux では Python 3 と
+      C++ のビルド環境も必要です。
+    </p>
+    <pre>
+npm ci
+npm run runtime
+npm start</pre>
+    <p>
+      信頼するフォルダを開き「ローカル検索」で * を送ります。「オフライン」を使う場合は設定でモデルを取得するか、手元のファイルを選んでください。会話を始めると仕事ができ、題名から証拠の追加と承認に進めます。外部の
+      AI を選ぶと履歴や添付が送信され、料金が発生することがあります。
+    </p>
+    <a href="../../README.ja.md">手引きとライセンス</a>
+    <p><a href="../CODE_SIGNING.md">Code signing policy</a></p>
+    <footer><p>Copyright (c) 2026 Takashi Ishihara and Shikaki Contributors</p><a href="../../SECURITY.md">GitHub Issues · 脆弱性の非公開報告</a></footer>
+  </main>
+</html>

@@ -1,0 +1,1453 @@
+/* The browser beside a conversation. Pages themselves are drawn by the system above these boxes. */
+.browserBar {
+  gap: 2px;
+  padding-left: 8px;
+}
+.addressBar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 90px;
+  margin: 0 6px;
+}
+/* Beside a conversation in a small window, the address gets a line of its own. */
+.browserPane {
+  container: browser / inline-size;
+}
+@container browser (max-width: 370px) {
+  .browserBar {
+    flex-wrap: wrap;
+  }
+  .browserBar [data-id='pickElement'] {
+    margin-left: auto;
+  }
+  .addressBar {
+    order: 1;
+    flex-basis: 100%;
+    margin: 2px 0;
+  }
+}
+.addressBar[data-loading='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 14px 1px;
+  height: 2px;
+  border-radius: 1px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent) 0 0 / 40% 100% no-repeat;
+}
+.browserSurface {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.browserSurface > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+}
+.browserSurface > .paneEmpty {
+  flex: 1;
+}
+.serverList {
+  display: grid;
+  gap: 6px;
+  width: min(300px, 100%);
+  margin: 8px 0;
+}
+.serverList button {
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 13px;
+  border-radius: 11px;
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+.serverList button > :first-child {
+  color: var(--good);
+}
+.serverList button > :last-child {
+  margin-left: auto;
+  color: var(--faint);
+  transition: translate 0.2s var(--out);
+}
+.serverList button:hover > :last-child {
+  translate: 3px 0;
+  color: var(--accent);
+}
+.shotCard {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--rule);
+  background: var(--panel);
+}
+.shotCard img {
+  width: 92px;
+  height: 58px;
+  flex: none;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px var(--rule);
+}
+.shotCard textarea {
+  flex: 1;
+  height: 58px;
+  resize: none;
+}
+
+/* The address: a mark that tells how the page arrived, then the site, then the rest in a lighter tone. */
+.siteMark {
+  position: absolute;
+  z-index: 1;
+  left: 3px;
+  width: 24px;
+  height: 22px;
+  min-height: 22px;
+  padding: 0;
+  border-radius: 11px;
+  color: var(--faint);
+}
+.siteMark:disabled {
+  opacity: 1;
+}
+.siteMark[data-kind='siteLocal'] {
+  color: var(--good);
+}
+.siteMark[data-kind='siteOpen'] {
+  color: var(--warn);
+}
+.siteMark svg {
+  width: 13px;
+  height: 13px;
+}
+.addressBar input {
+  width: 100%;
+  height: 28px;
+  padding: 0 12px 0 30px;
+  border-radius: 14px;
+  border-color: transparent;
+  background: var(--hover);
+  font-size: 0.86rem;
+}
+.addressBar input:focus {
+  background: var(--bg);
+}
+/* The value stays the full address for copying and for screen readers. Only its look is replaced. */
+.addressBar:has(.shownUrl) input {
+  color: transparent;
+}
+.shownUrl {
+  position: absolute;
+  inset: 0 12px 0 31px;
+  display: flex;
+  align-items: center;
+  font-size: 0.86rem;
+  color: var(--faint);
+  pointer-events: none;
+}
+.shownUrl b {
+  flex: 0 1 auto;
+  overflow: hidden;
+  font-weight: 500;
+  color: var(--fg);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.shownUrl .clip {
+  flex: 1 1 0;
+}
+.zoomMark {
+  height: 22px;
+  min-height: 22px;
+  padding: 0 8px;
+  border-radius: 11px;
+  font-size: 0.79rem;
+  color: var(--accent);
+  background: var(--soft);
+}
+
+/* On a tab: the picture of the site, or what it is waiting for. */
+.siteIcon {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border-radius: 3px;
+}
+.siteLoads {
+  width: 12px;
+  height: 12px;
+  margin: 1px;
+  flex: none;
+  border: 1.6px solid color-mix(in oklab, var(--accent) 25%, transparent);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+}
+.siteAsk {
+  width: 8px;
+  height: 8px;
+  margin: 3px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--warn);
+}
+.tabChip:has(.tabSound) [role='tab'] {
+  padding-right: 44px;
+}
+.tabSound {
+  position: absolute;
+  right: 23px;
+  width: 20px;
+  height: 20px;
+  min-height: 20px;
+  padding: 0;
+  border-radius: 5px;
+  color: var(--accent);
+}
+.tabSound[data-muted='true'] {
+  color: var(--faint);
+}
+.tabChip.pinned .tabSound {
+  right: 2px;
+}
+
+/* A page waits for an answer. The page moves down for it, so that nothing is covered. */
+.pageAsk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--raised);
+}
+.pageAsk > svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  color: var(--accent);
+}
+.pageAsk > p {
+  display: flex;
+  flex: 1 1 190px;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+.pageAsk > p b {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.pageAsk > p span {
+  color: var(--sub);
+}
+.pageAsk [data-again='true'] {
+  color: var(--bad);
+}
+.pageAsk > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-left: auto;
+}
+.pageAsk button {
+  min-height: 30px;
+  font-size: 0.86rem;
+}
+.pageAsk > div > button:not(.primary, .quietButton) {
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+.pageAsk > input {
+  flex: 1 1 130px;
+  height: 30px;
+}
+
+/* A ring around the button fills up while files arrive. */
+.downloadButton {
+  position: relative;
+}
+.downloadButton[data-active='true'] {
+  color: var(--accent);
+}
+.downloadButton[data-active='true']::before {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  border-radius: 50%;
+  background: conic-gradient(
+    var(--accent) calc(var(--part) * 360deg),
+    color-mix(in oklab, var(--accent) 18%, transparent) 0
+  );
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px));
+}
+.downloadButton[data-active='true'] svg {
+  width: 12px;
+  height: 12px;
+}
+.downloadPanel {
+  position: fixed;
+  inset: auto;
+  width: 330px;
+  max-width: calc(100vw - 16px);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  color: var(--fg);
+  background: var(--raised);
+  box-shadow: var(--shadow);
+}
+.downloadPanel header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 8px 5px 15px;
+  font-size: 0.93rem;
+}
+.downloadPanel header button {
+  min-height: 26px;
+  font-size: 0.82rem;
+}
+.downloadPanel ul {
+  max-height: min(380px, 60vh);
+  margin: 0;
+  padding: 2px 6px 8px;
+  overflow: auto;
+  list-style: none;
+}
+.downloadPanel li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 46px;
+  padding: 5px 4px 5px 9px;
+  border-radius: 9px;
+}
+.downloadPanel li:hover {
+  background: var(--hover);
+}
+.downloadPanel li > svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: var(--sub);
+}
+.downloadPanel li[data-state='done'] > svg {
+  color: var(--good);
+}
+.downloadPanel li[data-state='failed'] > svg {
+  color: var(--bad);
+}
+.downloadPanel li > div {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  min-width: 0;
+}
+.downloadPanel .fileName {
+  display: block;
+  min-height: 0;
+  padding: 0;
+  font-size: 0.89rem;
+  font-weight: 500;
+  text-align: start;
+}
+.downloadPanel button.fileName:hover {
+  color: var(--accent);
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.downloadPanel small {
+  overflow: hidden;
+  color: var(--sub);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.downloadPanel progress {
+  height: 3px;
+}
+.downloadPanel li > .primary {
+  min-height: 26px;
+  font-size: 0.82rem;
+}
+.downloadPanel .iconButton {
+  opacity: 0.6;
+}
+.downloadPanel :is(li:hover, li:focus-within) .iconButton {
+  opacity: 1;
+}
+/* What the mark says is there to be read, not to be pressed. */
+.menu [data-id='siteNow']:disabled {
+  opacity: 1;
+}
+.menu [data-id='siteNow']:disabled :is(small, svg) {
+  color: var(--sub);
+}
+
+/* The agent and the person share a page. Whoever has it is named above it. */
+.agentMark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px 0 6px;
+  border-radius: 11px;
+  font-size: 0.79rem;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--soft);
+}
+.agentMark svg {
+  width: 13px;
+  height: 13px;
+}
+.handBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--soft);
+}
+.handBar[data-hand='held'] {
+  background: var(--raised);
+}
+.handSign {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 50%;
+  color: var(--accent);
+  background: var(--raised);
+}
+.handSign svg {
+  width: 14px;
+  height: 14px;
+}
+.handBar[data-hand='held'] .handSign {
+  color: var(--warn);
+  background: color-mix(in oklab, var(--warn) 14%, transparent);
+}
+.handBar > p {
+  display: flex;
+  flex: 1 1 190px;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+.handBar > p b {
+  font-weight: 600;
+}
+.handBar > p span {
+  color: var(--sub);
+}
+.handBar > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+}
+.handBar button {
+  min-height: 30px;
+  font-size: 0.86rem;
+}
+.handBar button:not(.primary) {
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+.siteHand {
+  width: 8px;
+  height: 8px;
+  margin: 3px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--accent);
+}
+/* The ring turns while the agent is at work, and stands still while a person has taken over. */
+.siteHand {
+  position: relative;
+}
+.siteHand::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border: 1.5px solid color-mix(in oklab, currentColor 25%, transparent);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+}
+.siteHand[data-held='true']::after {
+  display: none;
+}
+.siteHand[data-held='true'] {
+  background: var(--warn);
+}
+.askControl {
+  width: fit-content;
+  max-width: 100%;
+  padding: 5px 11px;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  background: var(--soft);
+}
+
+/* A site in a list: its own picture, or its first letter. */
+.siteLetter {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border-radius: 4px;
+  font-size: 0.68rem;
+  font-style: normal;
+  font-weight: 650;
+  line-height: 1;
+  color: var(--accent);
+  background: var(--soft);
+}
+:is(.suggestion, .shelfRow, .markBar, .startTiles, .menu) .siteIcon {
+  width: 16px;
+  height: 16px;
+}
+:is(.suggestion, .shelfRow) mark {
+  color: inherit;
+  background: none;
+  box-shadow: inset 0 -1.5px color-mix(in oklab, var(--accent) 55%, transparent);
+}
+/* The star sits at the end of the address. */
+.starButton {
+  position: absolute;
+  right: 3px;
+  width: 24px;
+  height: 22px;
+  min-height: 22px;
+  padding: 0;
+  border-radius: 11px;
+  color: var(--faint);
+}
+.starButton:hover {
+  color: var(--accent);
+}
+.starButton svg {
+  width: 14px;
+  height: 14px;
+  transition: fill 0.2s;
+}
+.starButton[aria-pressed='true'] {
+  color: var(--accent);
+}
+.starButton[aria-pressed='true'] svg {
+  fill: currentColor;
+  animation: grow 0.3s var(--spring);
+}
+.addressBar:has(.starButton) .shownUrl {
+  right: 30px;
+}
+
+/* What the letters may lead to, below the address. */
+.addressList {
+  position: fixed;
+  inset: auto;
+  max-height: calc(100vh - 120px);
+  margin: 0;
+  padding: 5px;
+  overflow: auto;
+  border: 0;
+  border-radius: 14px;
+  color: var(--fg);
+  background: var(--raised);
+  box-shadow: var(--shadow);
+}
+.suggestion {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 3px 9px 3px 10px;
+  border-radius: 9px;
+  font-size: 0.89rem;
+  cursor: default;
+}
+.suggestion:hover {
+  background: var(--hover);
+}
+.suggestion[aria-selected='true'] {
+  background: var(--soft);
+}
+.suggestion > svg {
+  width: 15px;
+  height: 15px;
+  margin: 0 0.5px;
+  flex: none;
+  color: var(--faint);
+}
+.suggestion[data-kind='server'] > svg:first-child {
+  color: var(--good);
+}
+.suggestion > .clip {
+  flex: 1;
+}
+.suggestion b {
+  font-weight: 500;
+}
+.suggestion b + span,
+.shelfRow b + span {
+  margin-left: 9px;
+  color: var(--faint);
+}
+.suggestion > small {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  color: var(--sub);
+}
+.suggestion > small svg {
+  width: 12px;
+  height: 12px;
+}
+.suggestion > .keptMark {
+  width: 12px;
+  height: 12px;
+  fill: currentColor;
+  color: var(--accent);
+}
+.suggestion > .iconButton {
+  width: 22px;
+  height: 22px;
+  min-height: 22px;
+  opacity: 0;
+}
+.suggestion:is(:hover, [aria-selected='true']) > .iconButton {
+  opacity: 0.7;
+}
+.suggestion > .iconButton:hover {
+  opacity: 1;
+}
+
+.markCard {
+  position: fixed;
+  inset: auto;
+  width: 284px;
+  margin: 0;
+  padding: 13px 14px 12px;
+  border: 0;
+  border-radius: 14px;
+  color: var(--fg);
+  background: var(--raised);
+  box-shadow: var(--shadow);
+}
+.markCard:popover-open {
+  display: grid;
+  gap: 10px;
+}
+.markCard header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.93rem;
+}
+.markCard header svg {
+  width: 16px;
+  height: 16px;
+  color: var(--accent);
+}
+.markCard label {
+  display: grid;
+  gap: 4px;
+  font-size: 0.82rem;
+  color: var(--sub);
+}
+.markCard :is(input, select) {
+  width: 100%;
+  height: 32px;
+}
+.markCard footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.markBar {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  flex: none;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--rule);
+}
+/* One row. What wraps to the next one is out of sight and waits in the list. */
+.markBar > div {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 4px 2px;
+  height: 26px;
+  overflow: hidden;
+}
+.markBar > div > button {
+  gap: 6px;
+  max-width: 150px;
+  height: 26px;
+  min-height: 26px;
+  padding: 0 8px;
+  border-radius: 7px;
+  font-size: 0.82rem;
+  color: var(--sub);
+}
+.markBar > div > button:hover {
+  color: var(--fg);
+}
+.markBar > div > button > svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--faint);
+}
+.markBar > div > small {
+  align-self: center;
+  padding-left: 6px;
+  color: var(--faint);
+}
+.markBar > .iconButton[data-more='true'] {
+  color: var(--accent);
+}
+
+/* The history and the bookmarks stand where the page would be. */
+.webShelf {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+.webShelf > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 10px 8px 14px;
+}
+.webShelf .segments button {
+  gap: 6px;
+}
+.webShelf .segments svg {
+  width: 14px;
+  height: 14px;
+}
+.shelfSearch {
+  position: relative;
+  flex: 1 1 130px;
+  margin-left: 4px;
+}
+.shelfSearch svg {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  width: 14px;
+  height: 14px;
+  color: var(--faint);
+}
+.shelfSearch input {
+  width: 100%;
+  height: 30px;
+  padding-left: 31px;
+  border-radius: 15px;
+}
+.shelfList {
+  flex: 1;
+  min-height: 0;
+  padding: 0 8px 20px;
+  overflow: auto;
+}
+.shelfList h3 {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 10px 8px 5px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--sub);
+  background: var(--bg);
+}
+.shelfList ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.shelfList li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: 9px;
+  padding-left: calc(var(--depth, 0) * 20px);
+}
+.shelfList li:is(:hover, :focus-within) {
+  background: var(--hover);
+}
+.shelfRow {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  min-width: 0;
+  min-height: 34px;
+  padding: 3px 9px;
+  font-size: 0.89rem;
+  text-align: start;
+}
+.shelfRow:hover {
+  background: none;
+}
+.shelfRow > .clip {
+  flex: 1;
+}
+.shelfRow b {
+  font-weight: 500;
+}
+.shelfRow time {
+  flex: none;
+  color: var(--faint);
+  font-size: 0.82rem;
+}
+.shelfRow > svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: var(--sub);
+}
+.shelfRow > .chevron {
+  margin-right: -5px;
+  transition: rotate 0.16s var(--out);
+}
+.shelfRow > .chevron[data-open='true'] {
+  rotate: 90deg;
+}
+.shelfRow > small {
+  color: var(--faint);
+}
+.shelfList li > .iconButton {
+  opacity: 0;
+}
+.shelfList li:is(:hover, :focus-within) > .iconButton {
+  opacity: 0.75;
+}
+.shelfList li > .iconButton:is(:hover, :focus-visible) {
+  opacity: 1;
+}
+.shelfList > .quietButton {
+  display: flex;
+  margin: 10px auto 0;
+}
+.shelfList li[data-dragged='true'] {
+  opacity: 0.45;
+}
+.shelfList li[data-before='true']::before {
+  content: '';
+  position: absolute;
+  inset: -1px 6px auto calc(var(--depth, 0) * 20px + 6px);
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+.shelfList li[data-into='true'] {
+  background: var(--soft);
+  box-shadow: var(--pickLine);
+}
+.markEdit form {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 3px 0;
+  padding: 8px;
+  border-radius: 9px;
+  background: var(--panel);
+}
+.markEdit input {
+  flex: 1 1 150px;
+  min-width: 0;
+  height: 30px;
+}
+.markEdit select {
+  flex: 0 1 150px;
+  min-width: 90px;
+  height: 30px;
+}
+.markEdit button {
+  min-height: 30px;
+}
+
+/* A new page. */
+.startPage {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+  padding: clamp(18px, 7vh, 60px) max(18px, calc(50% - 280px)) 24px;
+  overflow: auto;
+}
+.startPage > header {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  text-align: center;
+}
+.startPage > header svg {
+  width: 28px;
+  height: 28px;
+  margin-bottom: 4px;
+  color: var(--accent);
+}
+.startPage > header p {
+  text-wrap: pretty;
+  max-width: 330px;
+  margin: 0;
+  color: var(--sub);
+  line-height: 1.6;
+}
+.startPage h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 6px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--sub);
+}
+.startPage section > small {
+  color: var(--faint);
+}
+.startPage .serverList {
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  width: 100%;
+  margin: 0;
+}
+.startTiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 6px;
+}
+.startTiles button {
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 13px 8px 10px;
+  border-radius: 13px;
+  font-size: 0.82rem;
+}
+.startTiles i {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  font-style: normal;
+  background: var(--panel);
+  transition: translate 0.25s var(--spring);
+}
+.startTiles button:hover i {
+  translate: 0 -2px;
+}
+.startTiles :is(.siteIcon, i > svg) {
+  width: 20px;
+  height: 20px;
+}
+.startTiles i > svg {
+  color: var(--sub);
+}
+.startTiles .siteLetter {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  font-size: 1.05rem;
+}
+.startTiles .clip {
+  max-width: 100%;
+}
+@container browser (max-width: 420px) {
+  .shelfRow b + span {
+    display: none;
+  }
+}
+
+/* From another browser. */
+.bringWays {
+  display: grid;
+  gap: 8px;
+}
+.bringWays > button {
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  justify-items: start;
+  gap: 1px 12px;
+  padding: 13px 15px;
+  border-radius: 13px;
+  text-align: start;
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+.bringWays > button svg {
+  grid-row: span 2;
+  align-self: center;
+  justify-self: center;
+  width: 20px;
+  height: 20px;
+  color: var(--accent);
+}
+.bringWays > button b {
+  font-weight: 600;
+}
+.bringWays > button span {
+  font-size: 0.86rem;
+  color: var(--sub);
+}
+.bringForm {
+  display: grid;
+  gap: 14px;
+}
+.bringForm fieldset {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.bringForm legend {
+  margin-bottom: 5px;
+  padding: 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--sub);
+}
+.bringForm label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 5px 11px;
+  border-radius: 10px;
+}
+.bringForm label:hover {
+  background: var(--hover);
+}
+.bringForm label:has(:checked) {
+  background: var(--soft);
+}
+.bringForm label b {
+  flex: none;
+  font-weight: 500;
+}
+.bringForm label span {
+  margin-left: auto;
+  font-size: 0.86rem;
+  color: var(--sub);
+  text-align: end;
+}
+.bringForm > p {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--sub);
+  line-height: 1.6;
+}
+:is(.bringForm, .bringDone) footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.bringDone {
+  display: grid;
+  gap: 16px;
+}
+.bringDone ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bringDone li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+}
+.bringDone li svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--good);
+  animation: grow 0.3s var(--spring);
+}
+.bringDone li[data-failed='true'] svg {
+  color: var(--warn);
+}
+.bringDone li b {
+  font-weight: 500;
+}
+.bringDone li span {
+  margin-left: auto;
+  color: var(--sub);
+  overflow-wrap: anywhere;
+  text-align: end;
+}
+
+/* The key stands before the star when the site has something kept. */
+.starButton[data-id='siteKeys'] {
+  right: 27px;
+}
+.addressBar:has([data-id='siteKeys']) .shownUrl {
+  right: 54px;
+}
+.pageAsk > code {
+  padding: 3px 9px;
+  border-radius: 7px;
+  background: var(--soft);
+}
+.askKnown {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-left: 27px;
+  order: 1;
+}
+.askKnown button {
+  max-width: 220px;
+  gap: 6px;
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+.askKnown svg {
+  width: 13px;
+  height: 13px;
+  color: var(--accent);
+}
+.askKnown label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.86rem;
+  color: var(--sub);
+}
+.pageAsk:has(.askKnown) > div:last-child {
+  order: 2;
+}
+
+/* Everything that is kept for sites. */
+.loginsWait {
+  height: 340px;
+}
+.loginsBox {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+.loginsBox > header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.loginsBox .shelfSearch {
+  margin: 0;
+}
+.loginsList {
+  max-height: min(420px, 52vh);
+  min-height: 120px;
+  margin: 0 -8px;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.loginsList > li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 50px;
+  padding: 5px 8px;
+  border-radius: 10px;
+}
+.loginsList > li:not(:has(form)):hover {
+  background: var(--hover);
+}
+.loginsList > li:has(form) {
+  padding: 0;
+}
+.loginsList .siteIcon,
+.loginsList .siteLetter {
+  flex: none;
+  width: 16px;
+  margin-right: 9px;
+}
+.loginsList .grow {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.4;
+}
+.loginsList .grow > b {
+  font-weight: 550;
+}
+.loginsList .grow > b small {
+  margin-left: 7px;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: var(--soft);
+  color: var(--sub);
+  font-size: 0.74rem;
+  font-weight: 500;
+}
+.loginsList .grow > span {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 9px;
+  min-width: 0;
+  font-size: 0.86rem;
+  color: var(--sub);
+}
+.loginsList code {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: var(--fg);
+  padding: 0 7px;
+  border-radius: 5px;
+  background: var(--soft);
+  user-select: text;
+  animation: appear 0.18s var(--out);
+}
+.loginForm {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px 12px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--soft);
+}
+.loginForm > b {
+  grid-column: 1 / -1;
+  font-weight: 600;
+}
+.loginForm label {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  font-size: 0.82rem;
+  color: var(--sub);
+}
+.loginForm label > span {
+  position: relative;
+  display: grid;
+}
+.loginForm label > span input {
+  padding-right: 34px;
+}
+.loginForm label > span button {
+  position: absolute;
+  top: 0;
+  right: 2px;
+}
+.loginForm footer {
+  display: flex;
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.loginsBox > footer {
+  display: grid;
+  gap: 6px;
+  padding-top: 11px;
+  border-top: 1px solid var(--rule);
+  font-size: 0.86rem;
+}
+.loginsBox > footer > label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.loginsBox > footer :is(p, summary) {
+  margin: 0;
+  color: var(--sub);
+}
+.loginsBox > footer ul {
+  max-height: 130px;
+  margin: 4px 0 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.loginsBox > footer li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.bringOpenFile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 11px 13px;
+  border-radius: 11px;
+  background: color-mix(in oklab, var(--warn) 12%, transparent);
+}
+.bringOpenFile > svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--warn);
+}
+.bringOpenFile > p {
+  flex: 1 1 200px;
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.55;
+}
+.bringForm label[data-off='true'] {
+  opacity: 0.5;
+}
+.bringKey {
+  display: flex;
+  gap: 11px;
+  padding: 12px 14px;
+  border-radius: 11px;
+  background: var(--soft);
+}
+.bringKey > svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent);
+}
+.bringKey > p {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.6;
+}
+.bringForm .shelfSearch {
+  display: block;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  background: none;
+}
+.bringForm .bringSites {
+  max-height: min(320px, 42vh);
+  align-content: start;
+  margin: 0 -6px;
+  overflow: auto;
+}
+.bringSites > p {
+  margin: 10px 12px;
+  color: var(--sub);
+}
+.bringDone > p {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--sub);
+}
+
+/* A secret page looks different all along its edge, so that nobody mistakes it for an ordinary one. */
+.browserPane[data-secret='true'] > .browserBar {
+  background: color-mix(in oklab, var(--fg) 9%, var(--raised));
+}
+.secretMark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 9px 0 7px;
+  border-radius: 11px;
+  font-size: 0.79rem;
+  font-weight: 600;
+  color: var(--raised);
+  background: color-mix(in oklab, var(--fg) 82%, transparent);
+}
+.secretMark svg {
+  width: 14px;
+  height: 14px;
+}
+@container browser (max-width: 520px) {
+  .secretMark {
+    padding: 0 6px;
+    font-size: 0;
+    gap: 0;
+  }
+}
+/* Errors of a page under development. */
+.troubleMark {
+  gap: 4px;
+  height: 22px;
+  min-height: 22px;
+  padding: 0 8px 0 6px;
+  border-radius: 11px;
+  font-size: 0.79rem;
+  font-weight: 600;
+  color: var(--bad);
+  background: color-mix(in oklab, var(--bad) 11%, transparent);
+}
+.troubleMark:hover {
+  background: color-mix(in oklab, var(--bad) 18%, transparent);
+}
+.troubleMark svg {
+  width: 13px;
+  height: 13px;
+}
+.troublePanel {
+  width: 420px;
+}
+.troublePanel header button svg {
+  width: 14px;
+  height: 14px;
+}
+.troublePanel li {
+  align-items: flex-start;
+  padding-block: 8px;
+}
+.troublePanel li code {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+.followMark svg {
+  color: var(--accent);
+}
+.paneNote[data-id='filesHeld'] {
+  color: var(--fg);
+}
+.paneNote[data-id='filesHeld'] svg {
+  color: var(--accent);
+}
+.paneNote button {
+  min-height: 28px;
+  font-size: 0.86rem;
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1px var(--rule);
+}

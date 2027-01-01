@@ -1,0 +1,143 @@
+name: Windows packages
+on:
+  workflow_dispatch:
+    inputs:
+      sign:
+        description: Request signing of a reviewed release tag
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 50
+    outputs:
+      x64: ${{ steps.x64.outputs.artifact-id }}
+      arm64: ${{ steps.arm64.outputs.artifact-id }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --no-fund --no-audit
+      - id: version
+        shell: pwsh
+        run: |
+          $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($v -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid version' }
+          "version=$v" >> $env:GITHUB_OUTPUT
+      - run: npm run pack -- --win --x64
+      - run: node --test --test-concurrency=1 test/windows.test.ts test/engine.test.ts test/inbox.test.ts
+      - name: Exercise packaged desktop and restart
+        shell: pwsh
+        run: |
+          $env:TEST_PACKAGE = (Resolve-Path out/win-unpacked/Shikaki.exe).Path
+          node test/windows.ts
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node test/studio.ts
+      - run: npm run pack -- --win --arm64
+      - run: node scripts/installer.mjs x64 out
+      - run: node scripts/installer.mjs arm64 out
+      - name: Check both installers and create SHA-256 manifests
+        shell: pwsh
+        run: |
+          New-Item checksums -ItemType Directory | Out-Null
+          foreach ($cpu in 'x64','arm64') {
+            $name = "Shikaki-${{ steps.version.outputs.version }}-windows-$cpu.exe"
+            $file = Get-Item -LiteralPath "out/$name" -ErrorAction Stop
+            if ($file.VersionInfo.ProductName -cne 'Shikaki' -or $file.VersionInfo.ProductVersion -cne '${{ steps.version.outputs.version }}') { throw 'Wrong product metadata' }
+            if ((Get-AuthenticodeSignature $file.FullName).Status -ne 'NotSigned') { throw 'Expected an unsigned installer' }
+            $hash = (Get-FileHash -Algorithm SHA256 $file.FullName).Hash
+            "$hash  $name" | Set-Content "checksums/$name.sha256" -Encoding ascii
+          }
+      - id: x64
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f
+        with:
+          name: unsigned-x64
+          path: out/Shikaki-${{ steps.version.outputs.version }}-windows-x64.exe
+          if-no-files-found: error
+          compression-level: 0
+      - id: arm64
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f
+        with:
+          name: unsigned-arm64
+          path: out/Shikaki-${{ steps.version.outputs.version }}-windows-arm64.exe
+          if-no-files-found: error
+          compression-level: 0
+      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f
+        with:
+          name: unsigned-checksums
+          path: checksums/*.sha256
+          if-no-files-found: error
+  sign:
+    needs: build
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.sign &&
+      github.ref_type == 'tag' && github.ref_protected &&
+      github.ref_name == format('v{0}', needs.build.outputs.version) &&
+      github.repository == vars.RELEASE_REPOSITORY && vars.OSS_REVIEWED_SHA == github.sha &&
+      vars.SIGNPATH_ORGANIZATION_ID != '' && vars.SIGNPATH_PROJECT_SLUG != '' &&
+      vars.SIGNPATH_POLICY_SLUG != '' && vars.SIGNPATH_ARTIFACT_SLUG != '' &&
+      vars.SIGNPATH_THUMBPRINT != ''
+    runs-on: windows-latest
+    environment: windows-signing
+    timeout-minutes: 65
+    strategy:
+      max-parallel: 1
+      matrix:
+        cpu: [x64, arm64]
+    steps:
+      - id: credentials
+        shell: pwsh
+        env:
+          TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+        run: |
+          if ($env:TOKEN) { "ready=true" >> $env:GITHUB_OUTPUT }
+          else { Write-Warning 'No submitter token. Unsigned output only.' }
+      - id: request
+        if: steps.credentials.outputs.ready == 'true'
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_SLUG }}
+          github-artifact-id: ${{ needs.build.outputs[matrix.cpu] }}
+          parameters: |
+            version: "${{ needs.build.outputs.version }}"
+            arch: "${{ matrix.cpu }}"
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3300
+          output-artifact-directory: returned
+      - id: verify
+        if: steps.request.outcome == 'success'
+        shell: pwsh
+        env:
+          EXPECTED_CERT: ${{ vars.SIGNPATH_THUMBPRINT }}
+          VERSION: ${{ needs.build.outputs.version }}
+          CPU: ${{ matrix.cpu }}
+        run: |
+          $name = "Shikaki-$env:VERSION-windows-$env:CPU.exe"
+          $items = @(Get-ChildItem -Force returned -Recurse)
+          if ($items.Count -ne 1 -or $items[0].Name -cne $name) { throw 'Unexpected response' }
+          $file = Get-Item -LiteralPath "returned/$name" -ErrorAction Stop
+          if ($file.VersionInfo.ProductName -cne 'Shikaki' -or $file.VersionInfo.ProductVersion -cne $env:VERSION) { throw 'Product mismatch' }
+          $sig = Get-AuthenticodeSignature -LiteralPath $file.FullName
+          if ($sig.Status -ne 'Valid' -or !$sig.TimeStamperCertificate) { throw 'Signature or timestamp missing' }
+          if ($sig.SignerCertificate.GetNameInfo('SimpleName',$false) -cne 'SignPath Foundation' -or $sig.SignerCertificate.Thumbprint -ne $env:EXPECTED_CERT) { throw 'Unexpected publisher' }
+          $hash = (Get-FileHash -Algorithm SHA256 $file.FullName).Hash
+          "$hash  $name" | Set-Content "returned/$name.sha256" -Encoding ascii
+      - if: steps.verify.outcome == 'success'
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f
+        with:
+          name: signed-${{ matrix.cpu }}
+          path: returned/
+          if-no-files-found: error
+          compression-level: 0

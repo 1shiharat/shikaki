@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+npm run check
+node scripts/i18n.mjs
+node scripts/scan.mjs
+git diff --cached --check

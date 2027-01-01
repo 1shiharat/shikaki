@@ -1,0 +1,612 @@
+.app {
+  display: flex;
+  height: 100%;
+  min-width: 0;
+}
+.boot {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: 300px;
+  background: var(--panel);
+  border-right: 1px solid var(--rule);
+}
+.progressLine {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 2px;
+  z-index: 50;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+.progressLine[data-on='true'] {
+  opacity: 1;
+}
+.progressLine::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+}
+.center {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 320px;
+  min-height: 0;
+  container: center / inline-size;
+  anchor-name: --center;
+}
+
+/* The window has no title bar on macOS, so the empty parts of the top row move it. */
+.windowBar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: var(--strip);
+  flex: none;
+  padding: 0 8px 0 12px;
+}
+.windowBar .iconButton {
+  width: 26px;
+  height: 26px;
+  min-height: 26px;
+}
+.windowBar .wordmark {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 640;
+  letter-spacing: -0.01em;
+}
+.wordmark svg {
+  color: var(--accent);
+}
+:root[data-platform='mac'] :is(.windowBar, .chatHeader, .chatTabs, .tabStrip) {
+  -webkit-app-region: drag;
+}
+:root[data-platform='mac']
+  :is(.windowBar, .chatHeader, .chatTabs, .tabStrip)
+  :is(button, input, select, .tabChip, .chatTab, [role='separator']) {
+  -webkit-app-region: no-drag;
+}
+:root[data-platform='mac'] .windowBar .wordmark {
+  display: none;
+}
+:root[data-platform='mac'] .app[data-collapsed='true'] .center > :is(.chatHeader, .chatTabs):first-child {
+  padding-left: 84px;
+}
+
+.modeSwitch {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 4px 12px 0;
+  padding: 2px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 9%, transparent);
+}
+.modeSwitch::before {
+  content: '';
+  position: absolute;
+  inset: 2px auto 2px 2px;
+  width: calc((100% - 4px) / 3);
+  border-radius: 6px;
+  background: var(--bg);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--fg) 13%, transparent),
+    0 1px 2px color-mix(in srgb, var(--fg) 8%, transparent);
+  transform: translateX(calc(var(--at) * 100%));
+  transition: transform 0.32s var(--spring);
+}
+.modeSwitch button {
+  position: relative;
+  min-height: 26px;
+  padding: 0 4px;
+  gap: 5px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--sub);
+}
+.modeSwitch button:hover {
+  background: none;
+  color: var(--fg);
+}
+.modeSwitch button[aria-checked='true'] {
+  color: var(--fg);
+}
+.modeSwitch svg {
+  width: 14px;
+  height: 14px;
+}
+.modeSwitch button[aria-checked='true'] svg {
+  color: var(--accent);
+}
+
+.resizer {
+  position: relative;
+  z-index: 6;
+  flex: none;
+  width: 7px;
+  margin: 0 -3px;
+  cursor: col-resize;
+  touch-action: none;
+  -webkit-app-region: no-drag;
+}
+.resizer::after {
+  content: '';
+  position: absolute;
+  inset: 0 3px;
+  background: transparent;
+  transition:
+    background-color 0.16s 0.05s,
+    inset 0.16s 0.05s;
+}
+.resizer:is(:hover, :active, :focus-visible)::after {
+  inset: 0 2px;
+  background: var(--accent);
+}
+.resizer:focus-visible {
+  outline: none;
+}
+.resizing,
+.resizing * {
+  cursor: col-resize !important;
+}
+.resizer[data-lying] {
+  width: auto;
+  height: 7px;
+  margin: -3px 0;
+  cursor: row-resize;
+}
+.resizer[data-lying]::after {
+  inset: 3px 0;
+}
+.resizer[data-lying]:is(:hover, :active, :focus-visible)::after {
+  inset: 2px 0;
+}
+.resizingRows,
+.resizingRows * {
+  cursor: row-resize !important;
+}
+
+.menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 4px;
+  min-width: 190px;
+  max-width: min(360px, 90vw);
+  max-height: min(70vh, 520px);
+  overflow: auto;
+  border: 0;
+  border-radius: 12px;
+  background: var(--raised);
+  color: var(--fg);
+  box-shadow: var(--shadow);
+}
+.menu:popover-open {
+  display: grid;
+}
+.menu button {
+  justify-content: flex-start;
+  gap: 9px;
+  min-height: 30px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  text-align: left;
+}
+.menu button:is(:hover, :focus-visible):not(:disabled) {
+  outline: none;
+  background: var(--hover);
+}
+.menu button:active {
+  transform: none;
+}
+.menu button:is(:hover, :focus-visible):not(:disabled) .menuIcon {
+  color: inherit;
+}
+.menu .danger:not(:disabled) {
+  color: var(--bad);
+}
+.menu .danger:is(:hover, :focus-visible):not(:disabled) {
+  background: var(--badSoft);
+}
+.menu .caution .menuIcon,
+.menu .caution .menuText {
+  color: var(--warn);
+}
+.menu .caution:is(:hover, :focus-visible):not(:disabled) {
+  background: var(--warnSoft);
+}
+.menu .caution:is(:hover, :focus-visible):not(:disabled) .menuIcon {
+  color: var(--warn);
+}
+.menuText {
+  display: grid;
+  min-width: 0;
+  padding: 3px 0;
+}
+.menuText small {
+  color: var(--sub);
+  font-size: 0.8rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.menu button:has(.menuText) {
+  align-items: flex-start;
+}
+.menu button:has(.menuText) .menuIcon {
+  margin-top: 6px;
+}
+.menu kbd {
+  flex: none;
+  margin-left: auto;
+  white-space: nowrap;
+  background: none;
+  padding: 0 0 0 14px;
+}
+.menu hr {
+  width: calc(100% - 18px);
+  margin: 5px 9px;
+}
+.menuIcon {
+  display: inline-flex;
+  width: 16px;
+  flex: none;
+  color: var(--sub);
+}
+
+.tip {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 5px 10px;
+  max-width: 280px;
+  border: 0;
+  border-radius: 8px;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  background: var(--raised);
+  color: var(--fg);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--fg) 14%, transparent),
+    0 4px 14px -4px color-mix(in srgb, #000 26%, transparent);
+}
+.tip kbd {
+  margin-left: 8px;
+}
+
+.toasts {
+  position: fixed;
+  /* Above the conversation, so that it never covers the work beside it. */
+  inset: 46px anchor(--center right, 0px) auto auto;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: none;
+  color: inherit;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  padding-right: 14px;
+  pointer-events: none;
+}
+.toasts:popover-open {
+  display: flex;
+}
+.toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 40px;
+  max-width: min(440px, 80vw);
+  padding: 6px 6px 6px 13px;
+  border-radius: 12px;
+  background: var(--raised);
+  box-shadow: var(--shadow);
+  overflow-wrap: anywhere;
+}
+.toast > svg {
+  width: 16px;
+  height: 16px;
+  color: var(--sub);
+}
+.toast[data-kind='done'] > svg {
+  color: var(--good);
+}
+.toast[data-kind='error'] > svg {
+  color: var(--bad);
+}
+.toastAction {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.modal:focus {
+  outline: none;
+}
+.modal {
+  width: min(480px, 92vw);
+  padding: 0;
+  overflow: hidden;
+}
+.modal.wide {
+  width: min(600px, 92vw);
+}
+.modalBox {
+  display: flex;
+  flex-direction: column;
+  max-height: 86vh;
+}
+.modalBox > header :is(h2, strong) {
+  font-size: 1.22rem;
+  font-weight: 600;
+}
+.modalBox > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px 12px 10px 20px;
+}
+.modalBox > :not(header) {
+  overflow: auto;
+  padding: 6px 20px 18px;
+}
+.modalFoot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px -20px -18px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--rule);
+  background: var(--well);
+}
+.modalFoot small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.modalFoot small svg {
+  width: 14px;
+  height: 14px;
+}
+
+.palette {
+  width: min(580px, 92vw);
+  margin-top: min(18dvh, 140px);
+  border-radius: 18px;
+  padding: 0;
+  overflow: hidden;
+}
+.paletteBox {
+  display: flex;
+  flex-direction: column;
+  max-height: min(62vh, 446px);
+}
+.paletteInput {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--rule);
+}
+.paletteInput svg {
+  width: 18px;
+  height: 18px;
+  color: var(--sub);
+}
+.paletteInput input {
+  flex: 1;
+  height: 50px;
+  padding: 0;
+  border: 0;
+  font-size: 1.07rem;
+  background: none;
+  box-shadow: none;
+}
+.paletteList {
+  overflow: auto;
+  padding: 6px;
+  scroll-padding: 34px 6px;
+}
+.paletteList h3 {
+  padding: 10px 10px 4px;
+  font-size: 0.79rem;
+  color: var(--faint);
+}
+.paletteList .quiet {
+  padding: 26px;
+  text-align: center;
+}
+.paletteList button {
+  display: flex;
+  width: 100%;
+  min-height: 36px;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 4px 10px;
+  text-align: left;
+}
+.paletteList button:is(:hover, :active) {
+  background: none;
+  transform: none;
+}
+.paletteList button[aria-selected='true'] {
+  background: var(--soft);
+}
+.paletteList button > span:not(.menuIcon) {
+  flex: 0 1 auto;
+}
+.paletteList small {
+  flex: 1 1 0;
+}
+.paletteList :is(kbd, .enterMark) {
+  margin-left: auto;
+}
+.enterMark {
+  width: 14px;
+  color: var(--accent);
+}
+
+.pages {
+  display: flex;
+  height: 100%;
+}
+.pageMenu {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: 232px;
+  flex: none;
+  padding: 10px;
+  overflow: auto;
+  background: var(--panel);
+  border-right: 1px solid var(--rule);
+}
+:root[data-platform='mac'] .pageMenu {
+  padding-top: var(--strip);
+}
+.pageMenu h2 {
+  margin: 16px 10px 5px;
+  font-size: 0.79rem;
+  font-weight: 600;
+  color: var(--faint);
+}
+.pageMenu button {
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 34px;
+  padding: 5px 10px;
+  text-align: left;
+}
+.pageMenu svg {
+  color: var(--sub);
+}
+.pageMenu .backToWork kbd {
+  margin-left: auto;
+}
+.pageMenu button[aria-current='page'] {
+  background: var(--soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.pageMenu button[aria-current='page'] svg {
+  color: inherit;
+}
+.pageView {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  padding: 40px clamp(20px, 5vw, 72px) 60px;
+  background: var(--bg);
+}
+.pageView:focus {
+  outline: none;
+}
+.pageView > * {
+  max-width: 820px;
+  margin-inline: auto;
+}
+.pageView > .wide {
+  max-width: 1120px;
+}
+.pageMenu .sideSearch {
+  margin: 8px 0 0;
+}
+@media (max-width: 960px) {
+  .pageMenu {
+    width: 190px;
+  }
+}
+
+.launchMark {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 4px 14px 14px;
+  letter-spacing: -0.015em;
+}
+.launchMark svg {
+  color: var(--accent);
+}
+.launchProviders {
+  display: grid;
+  gap: 2px;
+  margin: 18px 10px 0;
+}
+.launchProviders > button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 0 8px;
+  text-align: left;
+}
+.launchProviders > button[data-found='false'] {
+  opacity: 0.45;
+}
+.launchProviders small {
+  color: var(--good);
+}
+.launchField {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 14px;
+  font-size: 0.86rem;
+  color: var(--sub);
+}
+.launchField select {
+  color: var(--fg);
+}
+.introMark {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  color: var(--accent);
+  background: var(--muted);
+}
+.trust {
+  margin: auto;
+  width: min(520px, 90%);
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  text-align: center;
+}
+.trust code {
+  padding: 8px 14px;
+  border-radius: 9px;
+  background: var(--well);
+  overflow-wrap: anywhere;
+}
+.trust p {
+  line-height: 1.75;
+}
+.trustParent {
+  display: grid;
+  gap: 6px;
+}
+.trustActions {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+.launchProviders ~ .footRow > .grow {
+  justify-content: flex-start;
+}

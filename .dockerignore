@@ -1,0 +1,10 @@
+*
+!server/
+!server/**
+
+!hosting/private/*.php
+
+!package.json
+!package-lock.json
+!tools/utf8-limit/
+!tools/utf8-limit/**

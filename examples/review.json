@@ -1,0 +1,6 @@
+{
+  "name": "Review",
+  "permissions": ["panel", "command"],
+  "panel": "Review checklist · tests / documentation / compatibility",
+  "command": "Review the following change for regressions.\n"
+}

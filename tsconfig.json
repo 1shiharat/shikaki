@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "noUnusedLocals": true,
+    "module": "CommonJS",
+    "moduleResolution": "node",
+    "target": "ES2023",
+    "jsx": "react-jsx",
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "noEmit": true
+  },
+  "include": ["core", "main", "renderer", "server", "shared", "preload", "mobile"]
+}

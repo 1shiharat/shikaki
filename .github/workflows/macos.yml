@@ -1,0 +1,80 @@
+name: macOS Developer ID
+on:
+  workflow_dispatch:
+    inputs:
+      notarize:
+        type: boolean
+        description: Sign the reviewed release and submit it to Apple
+        default: false
+permissions:
+  contents: read
+jobs:
+  notarize:
+    if: >-
+      inputs.notarize && github.ref_type == 'tag' && github.ref_protected &&
+      vars.RELEASE_REPOSITORY == github.repository && vars.MAC_REVIEWED_SHA == github.sha
+    environment: macos-signing
+    runs-on: macos-latest
+    timeout-minutes: 200
+    strategy:
+      max-parallel: 1
+      matrix:
+        cpu: [arm64, x64]
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --no-fund --no-audit
+      # The update source is public. Leave the variable empty to let users import one.
+      - env:
+          UPDATE_CHANNEL: ${{ matrix.cpu == 'arm64' && vars.UPDATE_CHANNEL_MAC_ARM64 || vars.UPDATE_CHANNEL_MAC_X64 }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF_NAME" = "v$(node -p 'require("./package.json").version')"
+          if [[ -n "$UPDATE_CHANNEL" ]]; then
+            printf '%s' "$UPDATE_CHANNEL" > "$RUNNER_TEMP/channel.json"
+            export SHIKAKI_UPDATE_CONFIG="$RUNNER_TEMP/channel.json"
+          fi
+          node scripts/scan.mjs
+          npm run build
+          node scripts/notices.mjs
+          node --test --test-concurrency=1 test/engine.test.ts test/release.test.ts test/updates.test.ts
+      # All six settings or a failed job. An unsigned file never leaves this workflow.
+      - name: Sign with Developer ID, notarize and verify
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          MAC_DEVELOPER_ID_P12_BASE64: ${{ secrets.MAC_DEVELOPER_ID_P12_BASE64 }}
+          MAC_DEVELOPER_ID_P12_PASSWORD: ${{ secrets.MAC_DEVELOPER_ID_P12_PASSWORD }}
+          APPLE_API_KEY_P8_BASE64: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          set -euo pipefail
+          test "$(node scripts/mac-signing.mjs check)" = 'macOS signature: Developer ID'
+          node scripts/pack.mjs --mac --${{ matrix.cpu }}
+      # Read the archive again with Apple's own tools, apart from the script that made it.
+      - name: Check the archive a user receives
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/received"
+          ditto -x -k out/Shikaki-*-mac-${{ matrix.cpu }}.zip "$RUNNER_TEMP/received"
+          app="$RUNNER_TEMP/received/Shikaki.app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign -dv --verbose=4 "$app" 2>&1 | grep -Fx "TeamIdentifier=$(printf '%s' "$APPLE_TEAM_ID" | tr -d '[:space:]')"
+          xcrun stapler validate "$app"
+          xcrun stapler validate out/Shikaki-*-mac-${{ matrix.cpu }}.dmg
+          spctl --assess --type execute -vv "$app"
+      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f
+        with:
+          name: notarized-mac-${{ matrix.cpu }}
+          path: |
+            out/*.zip
+            out/*.dmg
+            out/*.sha256
+          if-no-files-found: error

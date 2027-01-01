@@ -1,0 +1,4 @@
+Options -Indexes
+DirectoryIndex index.php
+RewriteEngine On
+RewriteRule ^(rpc|v1/usage|maintain|login|signin|signed-in|oauth|callback)$ index.php [L]

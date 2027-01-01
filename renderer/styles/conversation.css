@@ -1,0 +1,1466 @@
+.chatTabs {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: var(--strip);
+  flex: none;
+  padding: 0 8px;
+  overflow-x: auto;
+  scroll-padding: 0 38px 0 8px;
+  scrollbar-width: none;
+  background: var(--bg);
+  border-bottom: 1px solid var(--rule);
+}
+.chatTabs > .iconButton {
+  position: sticky;
+  right: 0;
+  z-index: 2;
+  flex: none;
+  background: var(--bg);
+  box-shadow:
+    0 8px var(--bg),
+    0 -8px var(--bg),
+    8px 0 var(--bg);
+}
+.chatTab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 0 1 180px;
+  min-width: 96px;
+  height: 26px;
+  border-radius: 6px;
+  color: var(--sub);
+  transition:
+    background-color var(--quick),
+    color var(--quick);
+}
+.chatTab:hover {
+  color: var(--fg);
+  background: var(--hover);
+}
+.chatTab.on {
+  font-weight: 500;
+  color: var(--fg);
+  background: var(--muted);
+}
+.chatTab.on::after {
+  content: '';
+  position: absolute;
+  inset: auto 8px -3px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+.chatTab [role='tab'] {
+  flex: 1;
+  justify-content: flex-start;
+  gap: 7px;
+  padding: 0 24px 0 9px;
+  background: none;
+  font-size: 0.86rem;
+}
+.chatTab [role='tab']:active {
+  transform: none;
+}
+.chatTab .providerMark {
+  width: 13px;
+  height: 13px;
+}
+.closeTab {
+  position: absolute;
+  right: 4px;
+  width: 20px;
+  height: 20px;
+  min-height: 20px;
+  padding: 0;
+  border-radius: 6px;
+  opacity: 0;
+  color: var(--sub);
+}
+.closeTab svg {
+  width: 12px;
+  height: 12px;
+}
+:is(.chatTab, .tabChip):is(:hover, :focus-within, .on) .closeTab {
+  opacity: 0.6;
+}
+:is(.chatTab, .tabChip) .closeTab:hover {
+  opacity: 1;
+}
+
+.chatHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  flex: none;
+  padding: 0 10px 0 16px;
+  border-bottom: 1px solid var(--rule);
+}
+.chatTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+.chatTitle > [data-id='chatTitle'] {
+  flex: 0 1 auto;
+  padding: 3px 7px;
+  margin-left: -7px;
+}
+.chatTitle [data-id='chatTitle'] svg {
+  width: 12px;
+  height: 12px;
+  opacity: 0;
+  color: var(--sub);
+  transition: opacity var(--quick);
+}
+.chatTitle [data-id='chatTitle']:is(:hover, :focus-visible) svg {
+  opacity: 1;
+}
+.chatTitle input {
+  width: min(360px, 100%);
+  height: 28px;
+  margin-left: -7px;
+  padding: 0 7px;
+  font-weight: 600;
+}
+.branchChip,
+.policyChip {
+  flex: 0 1 auto;
+  min-height: 24px;
+  max-width: 200px;
+  padding: 1px 8px;
+  gap: 5px;
+  border-radius: 12px;
+  font-size: 0.79rem;
+  color: var(--sub);
+  background: var(--hover);
+}
+.branchChip:hover,
+.policyChip:hover {
+  color: var(--fg);
+  background: var(--press);
+}
+.branchChip svg,
+.policyChip svg {
+  width: 12px;
+  height: 12px;
+}
+.policyChip svg {
+  color: var(--accent);
+}
+.chatTools {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+.chatTools [data-id='commands'] {
+  position: relative;
+}
+.chatTools [data-id='commands'][data-running='true']::after {
+  content: '';
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--bg);
+  border-radius: 50%;
+  background: var(--accent);
+}
+.toolCount {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0 6px;
+  gap: 5px;
+  color: var(--sub);
+}
+.toolCount:hover {
+  color: var(--fg);
+}
+.toolCount b {
+  font-size: 0.82rem;
+  color: var(--warn);
+  font-variant-numeric: tabular-nums;
+}
+.toolGap {
+  width: 1px;
+  height: 16px;
+  margin: 0 5px;
+  background: var(--rule);
+}
+@container center (max-width: 520px) {
+  .branchChip,
+  .policyChip {
+    display: none;
+  }
+}
+.outlineList {
+  display: grid;
+  gap: 1px;
+}
+.outlineList button {
+  justify-content: flex-start;
+  min-height: 34px;
+  text-align: left;
+}
+
+.logBox {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.log {
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-gutter: stable both-edges;
+  overflow-anchor: auto;
+}
+.column {
+  width: min(816px, 100% - 2 * clamp(12px, 3.5%, 28px));
+  margin: 0 auto;
+  padding: 24px 0 24px;
+}
+.historyTop {
+  display: grid;
+  place-items: center;
+  min-height: 1px;
+  color: var(--faint);
+}
+.divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  margin: 0 0 8px;
+  font-size: 0.86rem;
+  color: var(--faint);
+}
+.divider svg {
+  width: 14px;
+  height: 14px;
+}
+.entry {
+  position: relative;
+  margin-bottom: 28px;
+}
+.entry.user {
+  margin-bottom: 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.entry.user .entryBody {
+  max-width: 92%;
+  padding: 11px 16px;
+  border-radius: 14px;
+  background: var(--muted);
+}
+.userText {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+}
+.userText.folded {
+  max-height: 210px;
+  overflow: hidden;
+  mask-image: linear-gradient(#000 70%, transparent);
+}
+.entryActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  /* It lies in the space between two messages, and takes none of its own. */
+  height: 28px;
+  margin: 2px 0 -30px;
+  font-size: 0.79rem;
+  color: var(--faint);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.entry:is(:hover, :focus-within) .entryActions {
+  opacity: 1;
+}
+/* A finger cannot hover. */
+@media (hover: none) {
+  .entryActions {
+    opacity: 1;
+  }
+}
+.entryActions .author {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.entryActions .author .providerMark {
+  width: 14px;
+  height: 14px;
+}
+.entryButtons {
+  display: flex;
+  gap: 2px;
+}
+/* These wait in the space below the message, so the conversation stays close together. */
+:is(.entry.user, .entry[data-passing='true']) .entryActions {
+  position: absolute;
+  z-index: 1;
+  top: 100%;
+  margin-top: 0;
+  gap: 6px;
+}
+.entry.user .entryActions {
+  right: 0;
+  flex-direction: row-reverse;
+}
+.entry[data-passing='true'] .entryActions {
+  left: 0;
+  flex-direction: row-reverse;
+}
+.entry[data-passing='true'] .entryButtons {
+  margin-left: -6px;
+}
+.entry[data-passing='true'] {
+  margin-bottom: 18px;
+}
+.entry.user time {
+  order: 1;
+}
+.entryActions .iconButton {
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+}
+.entryActions .iconButton svg {
+  width: 15px;
+  height: 15px;
+}
+.entry.assistant[data-live='true'] .prose > :last-child:is(p, h3, h4, h5, h6)::after,
+.entry.assistant[data-live='true'] .prose > :last-child:is(ul, ol) > li:last-child::after {
+  content: '';
+  display: inline-block;
+  width: 0.5em;
+  height: 1.05em;
+  margin-left: 3px;
+  vertical-align: -0.16em;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.entry.found .entryBody::before {
+  content: '';
+  position: absolute;
+  inset: -10px -14px;
+  z-index: -1;
+  border-radius: 14px;
+  background: var(--soft);
+}
+.failed.entry {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 8px 11px 14px;
+  border-radius: 12px;
+  color: var(--bad);
+  background: var(--badSoft);
+}
+.failed.entry > svg {
+  width: 16px;
+  height: 16px;
+  margin-top: 4px;
+}
+.failed.entry .entryBody {
+  flex: 1;
+  max-height: 240px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.failed.entry .entryBody > p {
+  color: inherit;
+}
+.failed.entry .entryBody > small {
+  display: block;
+  margin-top: 5px;
+  font-family: var(--mono);
+  color: color-mix(in oklab, var(--bad) 72%, var(--sub));
+}
+.failed.entry > button:not(.iconButton) {
+  align-self: center;
+  flex: none;
+  color: var(--fg);
+  background: var(--bg);
+}
+.eventLine {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 18px;
+  font-size: 0.86rem;
+  color: var(--faint);
+}
+.eventLine svg {
+  width: 14px;
+  height: 14px;
+}
+.eventLine[data-event='allow'] svg {
+  color: var(--good);
+}
+.eventLine[data-event='deny'] svg {
+  color: var(--bad);
+}
+
+/* The conversation in the screen of its own agent. It stands where the messages stood. */
+.ownScreen {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  animation: ownIn 0.22s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+@keyframes ownIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.ownScreen > header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  height: 38px;
+  padding: 0 8px 0 16px;
+  font-size: 0.86rem;
+  white-space: nowrap;
+  color: var(--sub);
+  border-bottom: 1px solid var(--rule);
+}
+.ownScreen > header > svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+.ownScreen > header > strong {
+  font-weight: 600;
+  color: var(--fg);
+}
+.ownPlace {
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--faint);
+}
+.ownState {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 4px;
+}
+.ownState > i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--faint);
+  transition: background 0.2s;
+}
+.ownState[data-on='true'] > i {
+  background: var(--good);
+  animation: ownPulse 1.4s ease-in-out infinite;
+}
+@keyframes ownPulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+.ownNote {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: var(--warn);
+  background: var(--warnSoft);
+}
+.ownNote[data-kind='waits'] {
+  color: var(--accent);
+  background: var(--soft);
+}
+.ownNote svg {
+  flex: none;
+  width: 13px;
+  height: 13px;
+}
+.ownScreen > header > button {
+  flex: none;
+  min-height: 28px;
+  padding: 0 11px;
+  font-size: 0.86rem;
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--rule);
+}
+.ownScreen > header > button:hover {
+  background: var(--muted);
+}
+.ownScreen > .splitTerminals {
+  flex: 1;
+}
+.ownScreen .splitTerminals[data-many='false'] .terminalScreen {
+  padding-left: 16px;
+}
+.ownSplits {
+  display: flex;
+  flex: none;
+  gap: 1px;
+  margin-right: 4px;
+}
+@container center (max-width: 640px) {
+  [data-id='ownAgain'] > span {
+    display: none;
+  }
+}
+@container center (max-width: 560px) {
+  .ownPlace {
+    display: none;
+  }
+}
+/* The dot still tells it, and its name is in the tip. */
+@container center (max-width: 480px) {
+  .ownState > span {
+    display: none;
+  }
+}
+@container center (max-width: 360px) {
+  .ownSplits {
+    display: none;
+  }
+}
+
+.steps {
+  margin: 0 0 12px;
+  border-radius: 8px;
+  color: var(--sub);
+}
+.steps > summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 24px;
+  list-style: none;
+  font-size: 0.93rem;
+  line-height: 20px;
+  border-radius: 6px;
+  transition: color var(--quick);
+}
+.steps > summary:hover {
+  color: var(--fg);
+}
+.steps > summary svg {
+  width: 14px;
+  height: 14px;
+}
+.steps > summary > .clip {
+  text-overflow: clip;
+  mask-image: linear-gradient(90deg, #000 calc(100% - 20px), transparent);
+  padding-right: 14px;
+}
+.steps > summary > .chevron:last-child {
+  width: 14px !important;
+  height: 14px !important;
+  margin-left: -3px;
+  opacity: 0;
+  transition:
+    rotate 0.15s,
+    opacity var(--quick);
+}
+.steps:is([open], :hover, :focus-within) > summary > .chevron:last-child {
+  opacity: 1;
+}
+.steps > summary .spinner {
+  width: 13px;
+  height: 13px;
+  color: var(--accent);
+}
+.steps > summary small {
+  flex: none;
+}
+.steps::details-content {
+  block-size: 0;
+  overflow: clip;
+  transition:
+    block-size 0.24s var(--out),
+    content-visibility 0.24s allow-discrete;
+}
+.steps[open]::details-content {
+  block-size: auto;
+}
+.steps > ol {
+  margin: 4px 0 6px 1px;
+  padding: 0 0 0 10px;
+  list-style: none;
+  border-left: 1px solid var(--rule);
+}
+.steps[data-live='true'] > ol {
+  max-height: 176px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.stepCounts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+}
+.stepCounts > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.stepCounts b {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.stepRow {
+  display: flex;
+  width: 100%;
+  min-height: 28px;
+  justify-content: flex-start;
+  gap: 9px;
+  padding: 2px 8px;
+  font-size: 0.86rem;
+  text-align: left;
+  color: inherit;
+}
+.stepRow:disabled {
+  opacity: 1;
+}
+.stepRow:active {
+  transform: none !important;
+}
+.stepRow > svg {
+  width: 13px;
+  height: 13px;
+}
+.stepRow > .clip {
+  flex: 1;
+}
+.stepOutput {
+  max-height: 320px;
+  margin: 4px 0 8px;
+  padding: 10px 12px;
+  overflow: auto;
+  border-radius: 9px;
+  font-size: 0.82rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--fg);
+  background: var(--well);
+}
+.steps:not(.diffCard, .agentRun) > .stepOutput {
+  margin: 4px 0 6px 1px;
+  padding: 2px 12px;
+  border-left: 1px solid var(--rule);
+  border-radius: 0;
+  color: var(--sub);
+  background: none;
+}
+.agentRun,
+.diffCard {
+  border: 1px solid var(--rule);
+}
+.agentRun > summary,
+.diffCard > summary {
+  width: 100%;
+  min-height: 36px;
+  margin: 0;
+  padding: 0 10px;
+  border-radius: 8px;
+}
+.agentRun > summary > .clip,
+.diffCard > summary > .clip {
+  flex: 1;
+}
+.agentBody {
+  display: grid;
+  gap: 10px;
+  padding: 6px 16px 14px 34px;
+  color: var(--fg);
+}
+.agentBody > p {
+  white-space: pre-wrap;
+}
+.diffCard .fileChips,
+.diffCard .stepOutput {
+  margin: 0 10px 10px;
+}
+.diffCard .stepOutput {
+  padding: 8px 0;
+}
+.diffCard .stepOutput > div {
+  padding: 0 12px;
+}
+.fileChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.fileChips > * {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 260px;
+  min-height: 24px;
+  padding: 1px 8px;
+  overflow: hidden;
+  border-radius: 7px;
+  font-size: 0.82rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--sub);
+  background: var(--hover);
+}
+.fileChips > button:hover {
+  color: var(--accent);
+  background: var(--soft);
+}
+.fileChips svg {
+  width: 12px;
+  height: 12px;
+}
+.entry.user .fileChips {
+  margin-top: 8px;
+}
+.plan {
+  margin: 0 0 18px;
+  padding: 0 14px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+}
+.plan > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  list-style: none;
+}
+.plan > summary > svg:not(.chevron) {
+  width: 15px;
+  height: 15px;
+  color: var(--accent);
+}
+.planBar {
+  flex: 1;
+  height: 4px;
+  max-width: 140px;
+  margin-left: auto;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--rule);
+}
+.planBar > span {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent);
+  transition: width 0.5s var(--out);
+}
+.plan ul {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 2px 0 13px 2px;
+  list-style: none;
+}
+.plan li {
+  display: flex;
+  gap: 9px;
+  line-height: 1.55;
+}
+.plan li svg,
+.plan li .spinner {
+  width: 14px;
+  height: 14px;
+  margin-top: 4px;
+  color: var(--faint);
+}
+.plan li[data-done='true'] {
+  color: var(--faint);
+}
+.plan li[data-done='true'] svg {
+  color: var(--good);
+}
+.outcome {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: -12px 0 24px;
+  font-size: 0.79rem;
+  color: var(--faint);
+}
+.outcome span {
+  margin-right: 4px;
+}
+.outcome button {
+  min-height: 24px;
+  padding: 1px 10px;
+  border-radius: 12px;
+  font-size: inherit;
+  color: var(--sub);
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+.outcome button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--soft);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 40%, transparent);
+}
+
+.live {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 30px;
+  color: var(--sub);
+}
+.livePulse {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+}
+.livePulse .providerMark {
+  width: 14px;
+  height: 14px;
+}
+.livePulse::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #12b56a, #1cc3d8);
+  opacity: 0.22;
+}
+.liveText {
+  flex: none;
+  font-size: 0.93rem;
+  font-weight: 500;
+}
+.live time {
+  margin-left: auto;
+  font-size: 0.82rem;
+  color: var(--faint);
+}
+.live .iconButton svg {
+  width: 11px;
+  height: 11px;
+  fill: currentColor;
+}
+.live .iconButton:hover {
+  color: var(--bad);
+}
+.toLatest {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  translate: -50% 0;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 14px 0 11px;
+  border-radius: 16px;
+  font-size: 0.86rem;
+  background: var(--raised);
+  box-shadow: var(--shadow);
+}
+.toLatest:hover {
+  background: var(--raised);
+  color: var(--accent);
+}
+.toLatest svg {
+  width: 14px;
+  color: var(--accent);
+}
+
+.intro {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 16vh 0 0;
+  text-align: center;
+}
+.intro h2 {
+  margin-top: 8px;
+  font-size: 1.15rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.intro > p {
+  font-size: 0.86rem;
+}
+.introSamples {
+  display: grid;
+  gap: 2px;
+  width: min(420px, 100%);
+  margin-top: 18px;
+}
+.introSamples button {
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 38px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  text-align: left;
+  color: var(--sub);
+}
+.introSamples button:hover {
+  color: var(--fg);
+}
+.introSamples svg {
+  color: var(--accent);
+}
+.stepVerdict {
+  display: inline-flex;
+  flex: none;
+  color: var(--faint);
+}
+.stepVerdict svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* Work beside the answer: a small sign above the input, one line in the conversation, one sheet. */
+.sideWork {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  margin: 0 0 8px;
+}
+.sidePill {
+  min-height: 26px;
+  gap: 7px;
+  padding: 0 9px 0 11px;
+  border-radius: 13px;
+  font-size: 0.82rem;
+  color: var(--sub);
+  background: var(--well);
+  box-shadow: 0 0 0 1px var(--rule);
+}
+.sidePill:hover,
+.sidePill[aria-expanded='true'] {
+  color: var(--fg);
+  background: color-mix(in oklab, var(--fg) 7%, var(--bg));
+}
+.sidePill b {
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+.sidePill > svg {
+  width: 13px;
+  height: 13px;
+}
+.wave {
+  display: grid;
+  grid-template-columns: repeat(3, 2px);
+  gap: 2px;
+}
+.wave i {
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0.25;
+}
+.workList {
+  position: absolute;
+  z-index: 3;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  width: min(560px, 100%);
+  max-height: 352px;
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  list-style: none;
+  border-radius: 12px;
+  background: var(--raised);
+  box-shadow: var(--shadow);
+  translate: -50% 0;
+}
+.sideTask {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding-right: 10px;
+  border-radius: 8px;
+  color: var(--sub);
+}
+.sideTask:hover {
+  background: var(--hover);
+}
+.sideName {
+  flex: 1;
+  min-width: 0;
+  min-height: 30px;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 0 8px;
+  font-size: 0.88rem;
+  text-align: left;
+  color: var(--fg);
+}
+.sideName:hover {
+  background: none;
+}
+.sideName:active {
+  transform: none !important;
+}
+.sideName > svg {
+  color: var(--accent);
+}
+.sideTask svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.sideName > span {
+  flex: 0 1 auto;
+}
+.sideName > small {
+  flex: 1 1 0;
+  min-width: 0;
+  color: var(--faint);
+}
+.sideTask > :is(small, time) {
+  flex: none;
+  font-size: 0.82rem;
+}
+.sideTask > .iconButton {
+  width: 24px;
+  min-height: 24px;
+  color: var(--sub);
+}
+.sideTask > .iconButton:is(:hover, :focus-visible) {
+  color: var(--bad);
+  background: var(--badSoft);
+}
+.sideTask > .iconButton svg {
+  width: 11px;
+  height: 11px;
+  fill: currentColor;
+}
+/* The way to end the work shows up where the pointer is, in place of the time. */
+.sideTask > .iconButton {
+  opacity: 0;
+}
+.sideTask:is(:hover, :focus-within) > .iconButton {
+  opacity: 1;
+}
+.workList .sideTask > .iconButton {
+  display: none;
+}
+.workList .sideTask:is(:hover, :focus-within) > .iconButton {
+  display: grid;
+}
+.workList .sideTask:is(:hover, :focus-within) > time {
+  display: none;
+}
+.sideTask > .spinner {
+  width: 13px;
+  height: 13px;
+  color: var(--accent);
+}
+.sideOutput {
+  max-height: 240px;
+  margin: 4px 6px 8px;
+}
+.sideOutput[data-empty='true'] {
+  color: var(--faint);
+}
+.sideLine {
+  margin: 0 0 14px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+}
+.sideLine .sideTask {
+  min-height: 36px;
+}
+.sideLine + .sideLine {
+  margin-top: -8px;
+}
+.sideLine .sideTask > .chevron {
+  color: var(--faint);
+  transition: rotate 0.15s;
+}
+.sideLine .chevron[data-open='true'] {
+  rotate: 90deg;
+}
+.sideLine[data-state='stopped'] .sideName {
+  color: var(--sub);
+}
+
+.agentSheet {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(760px, 92vw);
+  max-width: none;
+  height: 100vh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  color: var(--fg);
+  background: var(--bg);
+  box-shadow: var(--shadow);
+}
+.agentSheet[open] {
+  display: flex;
+  flex-direction: column;
+}
+.agentSheet::backdrop {
+  background: #0b1c1433;
+}
+.agentSheet > header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 8px 14px 8px 20px;
+  border-bottom: 1px solid var(--rule);
+}
+.agentSheet > header > :is(svg, .spinner) {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.agentSheet > header > .grow {
+  min-width: 0;
+}
+.agentSheet > header h2 {
+  font-size: 1rem;
+}
+.agentSheet > header p {
+  font-size: 0.82rem;
+}
+.agentSheet > header [data-id='endAgent'] {
+  color: var(--bad);
+}
+.agentSheet > header [data-id='endAgent'] svg {
+  width: 11px;
+  height: 11px;
+  fill: currentColor;
+}
+.sheetSteps {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.sheetFiles {
+  align-items: center;
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--rule);
+}
+.sheetFiles > small {
+  padding: 0 4px 0 0;
+  background: none;
+}
+
+/* Words chosen in an answer. */
+::highlight(picked) {
+  background: var(--pick);
+}
+::highlight(remarked) {
+  text-decoration: underline 2px color-mix(in srgb, var(--accent) 60%, transparent);
+  text-underline-offset: 4px;
+}
+.pickBar {
+  position: absolute;
+  z-index: 6;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--raised);
+  box-shadow: var(--shadow);
+}
+.pickBar > button {
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 11px 0 9px;
+  border-radius: 8px;
+  font-size: 0.86rem;
+  white-space: nowrap;
+}
+.pickBar > button svg {
+  width: 14px;
+  color: var(--sub);
+}
+.pickBar > button:hover svg {
+  color: var(--accent);
+}
+.pickBar form {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  width: min(360px, 78cqw);
+}
+.pickBar textarea {
+  flex: 1;
+  min-height: 30px;
+  max-height: 140px;
+  padding: 5px 8px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  resize: none;
+  field-sizing: content;
+  line-height: 1.5;
+}
+.pickBar form .iconButton {
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+}
+.pickBar form .iconButton:enabled {
+  color: var(--bg);
+  background: var(--accent);
+}
+
+/* One mark for each thing the person said. */
+.rail {
+  position: absolute;
+  z-index: 3;
+  right: 10px;
+  top: 50%;
+  translate: 0 -50%;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100% - 72px);
+}
+.rail > button {
+  flex: 0 1 12px;
+  justify-content: flex-end;
+  width: 24px;
+  height: 12px;
+  min-height: 4px;
+  padding: 0 2px 0 0;
+  border-radius: 3px;
+  background: none;
+}
+.rail > button > i {
+  width: 9px;
+  height: 2px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--fg) 24%, transparent);
+  transition:
+    width var(--quick) var(--out),
+    background-color var(--quick);
+}
+.rail > button[aria-current] > i {
+  width: 15px;
+  background: var(--accent);
+}
+.rail > button:is(:hover, :focus-visible) > i {
+  width: 18px;
+  background: var(--fg);
+}
+.railCard {
+  position: absolute;
+  right: 30px;
+  display: grid;
+  gap: 4px;
+  width: 270px;
+  padding: 11px 13px 10px;
+  border-radius: 12px;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  pointer-events: none;
+  background: var(--raised);
+  box-shadow: var(--shadow);
+}
+.railCard > :is(b, p) {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.railCard > p {
+  color: var(--sub);
+  -webkit-line-clamp: 3;
+}
+.railCard > time {
+  font-size: 0.78rem;
+  color: var(--faint);
+}
+@container center (max-width: 640px) {
+  .rail {
+    display: none;
+  }
+}
+.userText blockquote {
+  margin: 0;
+  padding-left: 11px;
+  border-left: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--sub);
+}
+.userText blockquote:not(:first-child) {
+  margin-top: 12px;
+}
+
+/* What the agent can reach */
+.sources {
+  display: grid;
+  gap: 20px;
+}
+.sources section > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 32px;
+}
+.sources h3 {
+  font-size: 0.93rem;
+  font-weight: 640;
+}
+.sources h3 em {
+  font-style: normal;
+  font-weight: 400;
+  color: var(--faint);
+}
+.sources ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sources section > ul > li + li {
+  border-top: 1px solid var(--rule);
+}
+.sources section > ul > li > div {
+  display: flex;
+  align-items: center;
+}
+.sourceTitle {
+  flex: 1;
+  justify-content: flex-start;
+  gap: 8px;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0 6px;
+  font-weight: 400;
+}
+.sourceTitle:disabled {
+  opacity: 1;
+}
+.sourceTitle:disabled > svg {
+  opacity: 0;
+}
+.sourceTitle > svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+  color: var(--faint);
+  transition: rotate 0.18s var(--out);
+}
+.sourceTitle[aria-expanded='true'] > svg {
+  rotate: 90deg;
+}
+.sourceTitle i {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--faint);
+}
+[data-state='on'] > div > .sourceTitle i {
+  background: var(--good);
+}
+[data-state='failed'] > div > .sourceTitle i {
+  background: var(--bad);
+}
+[data-state='login'] > div > .sourceTitle i {
+  background: var(--warn);
+}
+[data-state='wait'] > div > .sourceTitle i {
+  animation: breathe 1.4s ease-in-out infinite;
+}
+.sourceTitle b {
+  font-weight: 560;
+}
+.sourceTitle small {
+  margin-left: auto;
+  flex: none;
+}
+.sources li > p {
+  margin: 0 6px 9px 36px;
+  font-size: 0.86rem;
+  color: var(--sub);
+  overflow-wrap: anywhere;
+}
+.sources li > ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 0 6px 11px 36px;
+}
+.sources li > ul code {
+  padding: 1px 7px;
+  border-radius: 6px;
+  font-size: 0.84rem;
+  background: var(--hover);
+}
+.sourceSearch {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 9px;
+  border-radius: 8px;
+  background: var(--well);
+}
+.sourceSearch svg {
+  width: 14px;
+  height: 14px;
+  color: var(--faint);
+}
+.sourceSearch input {
+  width: 150px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.sourceSkills {
+  display: grid;
+  max-height: 280px;
+  overflow: auto;
+}
+.sourceSkills button {
+  justify-content: flex-start;
+  gap: 12px;
+  min-width: 0;
+  min-height: 31px;
+  padding: 0 6px;
+  font-weight: 400;
+}
+.sourceSkills code {
+  flex: none;
+  color: var(--accent);
+}
+.sourceSkills span {
+  font-size: 0.86rem;
+  color: var(--sub);
+}
+.tray [data-id='unlinked'] {
+  color: var(--warn);
+}

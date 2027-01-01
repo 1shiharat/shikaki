@@ -1,0 +1,681 @@
+/* The inbox: what waits on the left, one matter in the middle, the answer below it. */
+#contactList:not([hidden]) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0 8px;
+}
+:is(.mailSearch, .mailTabs) {
+  margin-inline: 4px;
+}
+.mailSearch {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  margin-top: 8px;
+}
+.mailSearch > svg {
+  position: absolute;
+  left: 9px;
+  width: 14px;
+  color: var(--faint);
+  pointer-events: none;
+}
+.mailSearch input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  min-height: 28px;
+  margin-right: 3px;
+  padding: 0 8px 0 28px;
+  border-color: var(--rule);
+  border-radius: 6px;
+  background: var(--hover);
+  text-overflow: ellipsis;
+}
+.mailSearch input:focus {
+  background: var(--bg);
+}
+[data-busy='true'] > .lucide-refresh-cw {
+  animation: turn 0.9s linear infinite;
+}
+.mailTabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-block: 8px 6px;
+}
+.mailTabs .segments {
+  flex: 1;
+  min-width: 0;
+}
+.mailTabs .segments button {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 25px;
+  padding: 2px 6px;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  color: var(--sub);
+}
+.mailTabs .segments button[aria-pressed='true'] {
+  font-weight: 600;
+  color: var(--fg);
+  background: var(--bg);
+  box-shadow: 0 1px 3px #0b1c1426;
+}
+.mailTabs .segments b {
+  font-weight: 600;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+.mailTabs .segments button[data-filter='needed'][aria-pressed='true'] b {
+  color: var(--accent);
+}
+.mailFilter {
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 27px;
+  margin-bottom: 5px;
+  padding: 2px 9px;
+  text-align: left;
+  font-size: 0.82rem;
+  color: var(--accent);
+  background: var(--soft);
+}
+.mailFilter svg {
+  width: 13px;
+}
+.mailList {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  margin: 0 -8px;
+  padding: 0 8px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.mailRow {
+  flex: none;
+  height: auto;
+  transition:
+    background-color var(--quick),
+    opacity 0.24s,
+    translate 0.24s var(--out);
+}
+.mailRow .rowMain {
+  align-items: flex-start;
+  gap: 9px;
+  height: auto;
+  padding: 8px 8px 9px;
+}
+.mailMark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+}
+.mailMark .providerMark {
+  width: 15px;
+  height: 15px;
+}
+.mailMark > i {
+  position: absolute;
+  top: -2px;
+  right: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--panel);
+}
+.mailRow .rowTitle > .clip {
+  font-size: 0.86rem;
+}
+.mailRow .rowTitle small {
+  color: var(--faint);
+}
+.mailRow[data-unread='true'] :is(.rowTitle > .clip, .mailSubject) {
+  font-weight: 640;
+}
+.mailSubject {
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+.mailRow .rowLine {
+  gap: 5px;
+}
+.mailRow .rowLine > svg {
+  flex: none;
+  width: 11px;
+  color: var(--accent);
+}
+.mailRow em {
+  flex: none;
+  font-style: normal;
+  font-weight: 600;
+  color: var(--accent);
+}
+.mailRow em[data-stage='due'] {
+  color: var(--bad);
+}
+.mailRow .rowActions {
+  top: 4px;
+  bottom: auto;
+}
+.mailRow .rowActions .iconButton {
+  background: var(--hover);
+}
+.mailRow[data-leaving='true'] {
+  opacity: 0;
+  translate: 14px 0;
+}
+.mailRow[data-leaving='true'] .rowMain {
+  opacity: 0.4;
+}
+.mailStamp {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+}
+.mailChat {
+  justify-content: flex-start;
+  flex: none;
+  gap: 9px;
+  min-height: 36px;
+  padding: 5px 9px;
+  text-align: left;
+}
+.mailChat svg {
+  width: 14px;
+  color: var(--sub);
+}
+.mailNone {
+  padding: 26px 12px;
+  text-align: center;
+  font-size: 0.86rem;
+  color: var(--faint);
+}
+.mailAlert {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  margin: 0 0 6px;
+  padding: 3px 4px 3px 9px;
+  border-radius: 10px;
+  font-size: 0.79rem;
+  color: var(--sub);
+  background: var(--hover);
+}
+.mailAlert svg {
+  flex: none;
+  width: 14px;
+}
+.mailAlert button {
+  min-height: 25px;
+  padding: 1px 8px;
+  color: var(--accent);
+}
+.mailAlert[data-kind='bad'] {
+  color: var(--bad);
+  background: var(--badSoft);
+}
+
+.mailroom {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.stageChip {
+  flex: none;
+  min-height: 22px;
+  padding: 0 9px;
+  border-radius: 99px;
+  font-size: 0.79rem;
+  color: var(--sub);
+  background: var(--hover);
+}
+.stageChip:is([data-stage='waiting'], [data-stage='reviewing'], [data-stage='running']) {
+  color: var(--accent);
+  background: var(--soft);
+}
+.stageChip[data-stage='due'] {
+  color: var(--bad);
+  background: var(--badSoft);
+}
+.mailroom .chatTools {
+  gap: 4px;
+}
+.mailroom .chatTools > button:not(.iconButton),
+.mailDue .date {
+  min-height: 28px;
+  padding: 3px 9px;
+  font-size: 0.86rem;
+}
+.mailroom .chatTools > button:not(.iconButton) svg {
+  width: 14px;
+}
+.mailroom [data-id='finish'] {
+  color: var(--accent);
+  background: var(--soft);
+}
+.mailDue .date {
+  color: var(--sub);
+  background: none;
+}
+.mailDue .date:hover {
+  background: var(--hover);
+}
+.mailDue[data-set='true'] .date {
+  color: var(--fg);
+}
+.mailDue .date svg {
+  width: 14px;
+}
+.mailThread {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.mailColumn {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  width: min(784px, 100% - 32px);
+  margin: 0 auto;
+  padding: 22px 0 26px;
+}
+.mailLetter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  padding: 14px 17px 16px;
+  border-radius: 15px;
+  box-shadow: 0 0 0 1px var(--rule);
+  animation: arrive 0.26s var(--out);
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: 0 5px;
+  }
+}
+.mailLetter[data-current='true']:not(:only-child) {
+  box-shadow: 0 0 0 1.5px color-mix(in oklab, var(--accent) 55%, transparent);
+}
+.mailLetter > header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.mailLetter .avatar {
+  flex: none;
+}
+.mailFrom {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.35;
+}
+.mailFrom b {
+  font-weight: 600;
+}
+.mailLetter time {
+  flex: none;
+  font-size: 0.79rem;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+.mailTools {
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity var(--quick);
+}
+.mailLetter:is(:hover, :focus-within) .mailTools {
+  opacity: 1;
+}
+.mailHeading {
+  font-weight: 600;
+}
+.mailText {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.78;
+}
+.mailText[data-short='true'] {
+  max-height: 380px;
+  overflow: hidden;
+  mask-image: linear-gradient(#000 76%, transparent);
+}
+.mailText mark {
+  padding: 2px 3px;
+  margin: 0 -3px;
+  border-radius: 5px;
+  color: inherit;
+  background: var(--soft);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.mailLink {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  border-radius: 3px;
+  font: inherit;
+  text-align: left;
+  white-space: normal;
+  word-break: break-all;
+  color: var(--accent);
+  background: none;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.mailLink:is(:hover, :active) {
+  background: none;
+  transform: none;
+  text-decoration-thickness: 2px;
+}
+.mailLetter > .quietButton {
+  justify-self: start;
+  margin-left: -8px;
+}
+.mailReceipt {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.82rem;
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+.mailReceipt svg {
+  flex: none;
+  width: 13px;
+}
+.mailReceipt:not([data-state='sent']) {
+  color: var(--bad);
+}
+.mailHint {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 7px 4px 0;
+  font-size: 0.82rem;
+  color: var(--sub);
+}
+.mailHint svg {
+  width: 14px;
+}
+.mailHint .quietButton {
+  min-height: 22px;
+  color: var(--accent);
+}
+
+.replyAsk {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 6px 8px 6px 15px;
+  border-bottom: 1px solid var(--rule);
+}
+.replyAsk > svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin: 7px 3px 0 0;
+  color: var(--accent);
+}
+.replyBox .replyAsk > :is(textarea, input),
+.replyBox .replyAsk > :is(textarea, input):focus {
+  min-width: 0;
+  min-height: 30px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  outline: 0;
+}
+.replyBox .replyAsk > textarea {
+  flex: 1;
+  max-height: 96px;
+  padding: 5px 0;
+  resize: none;
+  field-sizing: content;
+  font-size: 0.93rem;
+  line-height: 1.45;
+}
+.replyBox .replyAsk > .replyModel {
+  flex: 0 1 150px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 8px;
+  font-size: 0.79rem;
+  background: var(--hover);
+}
+.replyAsk .iconButton {
+  flex: none;
+  width: 30px;
+  height: 30px;
+}
+.askButton {
+  border-radius: 50%;
+}
+.askButton:not(:disabled) {
+  color: var(--accent);
+  background: var(--soft);
+}
+.pickButton {
+  min-width: 0;
+  min-height: 30px;
+  padding: 3px 9px;
+  gap: 6px;
+  font-size: 0.82rem;
+  color: var(--sub);
+}
+.pickButton:hover {
+  color: var(--fg);
+}
+.pickButton svg,
+.pickButton .providerMark {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.pickButton svg.lucide-chevron-down {
+  width: 12px;
+}
+.replyBox > textarea {
+  min-height: 92px;
+  max-height: 42vh;
+  line-height: 1.72;
+}
+.replyBox[data-busy='true'] > textarea {
+  color: var(--faint);
+}
+.replyBox {
+  position: relative;
+}
+/* Where the answer will appear, while the AI is writing it. */
+.writingLines {
+  position: absolute;
+  z-index: 1;
+  top: 58px;
+  left: 18px;
+  display: grid;
+  gap: 11px;
+  width: min(420px, 70%);
+  pointer-events: none;
+  animation: appear 0.2s;
+}
+.writingLines i {
+  height: 9px;
+  border-radius: 5px;
+  background: linear-gradient(90deg, var(--hover) 30%, var(--press) 50%, var(--hover) 70%) 0 0 / 300% 100%;
+  animation: sheen 1.5s linear infinite;
+}
+.writingLines i:nth-child(1) {
+  width: 46%;
+}
+.replyBox .sendBar {
+  gap: 5px;
+}
+.replyBox .sendBar .replySend {
+  min-height: 32px;
+  padding: 4px 13px;
+  border-radius: 99px;
+}
+.replySend:not(.primary) {
+  background: var(--hover);
+}
+.savedMark {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 7px;
+  color: var(--faint);
+}
+.savedMark svg {
+  width: 12px;
+}
+.savedMark .spinner {
+  width: 10px;
+  height: 10px;
+}
+.mailNote {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px 9px 16px;
+  border-radius: 13px;
+  color: var(--sub);
+  background: var(--well);
+}
+.mailNote button {
+  color: var(--accent);
+}
+.sendFacts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 18px;
+  margin: 0;
+}
+.sendFacts dt {
+  color: var(--sub);
+}
+.sendFacts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.sendFacts bdi {
+  font-weight: 620;
+}
+.sendFacts .providerMark {
+  width: 15px;
+  height: 15px;
+}
+pre.shelfText {
+  font: inherit;
+  line-height: 1.75;
+}
+.sending {
+  display: grid;
+  gap: 14px;
+  max-height: 44vh;
+  margin: 0;
+  padding: 14px 16px;
+  overflow-y: auto;
+  border-radius: 12px;
+  background: var(--hover);
+}
+.sending dt {
+  margin-bottom: 3px;
+  font-size: 0.79rem;
+  font-weight: 560;
+  color: var(--sub);
+}
+.sending dd {
+  margin: 0;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.mailEmpty {
+  display: grid;
+  flex: 1;
+  align-content: center;
+  justify-items: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+}
+.mailEmpty h2 {
+  margin: 8px 0 0;
+  font-size: 1.22rem;
+}
+.mailEmpty p {
+  max-width: 40ch;
+  color: var(--sub);
+}
+.mailEmpty > .row {
+  gap: 14px;
+  margin: 8px 0;
+}
+.mailEmpty > .row .providerMark {
+  width: 22px;
+  height: 22px;
+}
+.mailCalm {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  color: var(--accent);
+  background: var(--soft);
+}
+.mailCalm svg {
+  width: 25px;
+  height: 25px;
+}
+.pickList {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+.pickList button {
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 38px;
+  text-align: left;
+}
+.pickList small {
+  max-width: 40%;
+}
+@container center (max-width: 700px) {
+  .mailroom [data-id='startWork'] span {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mailLetter {
+    animation: none;
+  }
+  .mailRow[data-leaving='true'] {
+    translate: 0;
+  }
+}

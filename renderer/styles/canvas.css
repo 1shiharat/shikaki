@@ -1,0 +1,702 @@
+/* A canvas: cards on a dotted ground, with the tools floating above it. */
+.canvasPane {
+  position: relative;
+  height: 100%;
+  min-height: 0;
+  overflow: clip;
+  container-type: inline-size;
+  user-select: none;
+}
+.canvasPane [data-color='1'] {
+  --tint: #e5484d;
+}
+.canvasPane [data-color='2'] {
+  --tint: #ee8323;
+}
+.canvasPane [data-color='3'] {
+  --tint: #dfae0e;
+}
+.canvasPane [data-color='4'] {
+  --tint: #35a566;
+}
+.canvasPane [data-color='5'] {
+  --tint: #1f9bc4;
+}
+.canvasPane [data-color='6'] {
+  --tint: #8b5cf0;
+}
+.canvasSurface {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  touch-action: none;
+  background:
+    radial-gradient(circle at center, color-mix(in srgb, var(--fg) 17%, transparent) 1px, transparent 1.3px)
+      calc(var(--x) - var(--step) / 2) calc(var(--y) - var(--step) / 2) / var(--step) var(--step),
+    var(--well);
+}
+.canvasSurface:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--ring);
+}
+.canvasSurface::after {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border-radius: 12px;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: inset 0 0 0 2px var(--accent);
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  transition: opacity var(--quick);
+}
+.canvasSurface[data-dropping='true']::after {
+  opacity: 1;
+}
+[data-tool='hand'] .canvasSurface {
+  cursor: grab;
+}
+[data-tool='hand'] .canvasSurface *,
+[data-live='pan'] .canvasSurface * {
+  cursor: inherit;
+}
+[data-live='pan'] .canvasSurface {
+  cursor: grabbing;
+}
+:is(
+    [data-tool='note'],
+    [data-tool='rectangle'],
+    [data-tool='ellipse'],
+    [data-tool='diamond'],
+    [data-tool='line'],
+    [data-tool='pen']
+  )
+  :is(.canvasSurface, .canvasNode) {
+  cursor: crosshair;
+}
+[data-tool='plain'] :is(.canvasSurface, .canvasNode) {
+  cursor: text;
+}
+[data-tool='eraser'] :is(.canvasSurface, .canvasNode) {
+  cursor: cell;
+}
+.canvasWorld {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+.canvasWorld[data-smooth='true'] {
+  transition: transform 0.3s var(--out);
+}
+.canvasNode {
+  --shade: color-mix(in srgb, var(--tint) 19%, var(--bg));
+  --edge: color-mix(in srgb, var(--tint) 58%, var(--bg));
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  outline: none;
+  font-size: 14px;
+  cursor: default;
+}
+.canvasNode:not([data-color]) {
+  --shade: var(--raised);
+  --edge: var(--rule);
+}
+.canvasNode:is([data-kind='card'], [data-kind='file'], [data-kind='link'], [data-kind='rectangle']) {
+  border-radius: 10px;
+  background: var(--shade);
+  box-shadow:
+    0 0 0 1px var(--edge),
+    var(--lift);
+  transition: box-shadow var(--quick);
+}
+.canvasNode:not([data-color]):is([data-kind='rectangle'], [data-kind='ellipse'], [data-kind='diamond']) {
+  --edge: color-mix(in srgb, var(--sub) 62%, var(--bg));
+}
+.canvasNode[data-kind='rectangle'] {
+  border-radius: 4px;
+  box-shadow: 0 0 0 1.5px var(--edge);
+}
+.canvasNode:is([data-kind='card'], [data-kind='file'], [data-kind='link']):hover {
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--fg) 22%, var(--edge)),
+    var(--lift);
+}
+.canvasNode:focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 14px;
+  box-shadow: 0 0 0 3px var(--ring);
+  pointer-events: none;
+}
+.canvasNode[data-fresh]::before {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border-radius: 14px;
+  pointer-events: none;
+  box-shadow: 0 0 0 3px var(--accent);
+  animation: canvasFresh 2.6s var(--out) both;
+}
+@keyframes canvasFresh {
+  0% {
+    opacity: 0;
+    transform: scale(1.04);
+  }
+  14% {
+    opacity: 1;
+    transform: none;
+  }
+  60% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.canvasShape {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: var(--shade);
+  stroke: var(--edge);
+  stroke-width: 1.5;
+}
+.canvasShape * {
+  vector-effect: non-scaling-stroke;
+}
+.canvasNode > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+  animation: appear 0.2s var(--out);
+}
+.canvasText {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  padding: 11px 14px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.canvasNode[data-picked='true'] .canvasText {
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.canvasText .prose {
+  line-height: 1.6;
+}
+.canvasText .prose :is(p, ul, ol, blockquote, .code, .tableBox) {
+  margin: 0.5em 0;
+}
+.canvasText .prose > :is(p, ul, ol, h3, h4):first-child {
+  margin-top: 0;
+}
+.canvasText .prose > :last-child {
+  margin-bottom: 0;
+}
+.canvasText .prose h3 {
+  font-size: 1.28em;
+}
+.canvasText .prose h3[data-level='1'] {
+  font-size: 1.62em;
+}
+.canvasNode textarea {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  padding: 11px 14px;
+  border: 0;
+  border-radius: inherit;
+  resize: none;
+  font: inherit;
+  line-height: 1.6;
+  background: none;
+  box-shadow: none;
+  overflow: hidden;
+  user-select: text;
+}
+.canvasNode[data-kind='plain'] :is(.canvasText, textarea) {
+  padding: 7px 8px;
+}
+.canvasNode[data-kind='plain'][data-color] {
+  color: color-mix(in srgb, var(--tint) 78%, var(--fg));
+}
+.canvasNode[data-kind='plain']:hover {
+  border-radius: 6px;
+  background: var(--hover);
+}
+.canvasNode:is([data-kind='rectangle'], [data-kind='ellipse'], [data-kind='diamond'])
+  :is(.canvasText, textarea) {
+  align-content: center;
+  text-align: center;
+}
+.canvasNode[data-kind='ellipse'] :is(.canvasText, textarea) {
+  padding: 8% 14%;
+}
+.canvasNode[data-kind='diamond'] :is(.canvasText, textarea) {
+  padding: 14% 22%;
+}
+.canvasNode[data-writing] {
+  z-index: 2;
+}
+.canvasNode[data-kind='group'] {
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--tint, var(--fg)) 5%, transparent);
+  box-shadow: inset 0 0 0 calc(1.5px * var(--far))
+    color-mix(in srgb, var(--tint, var(--faint)) 52%, transparent);
+}
+.canvasLabel {
+  position: absolute;
+  bottom: calc(100% + 5px);
+  left: 0;
+  max-width: 100%;
+  height: calc(24px * var(--far));
+  padding: 0 calc(8px * var(--far));
+  border: 0;
+  border-radius: calc(7px * var(--far));
+  font-size: calc(13px * var(--far));
+  font-weight: 600;
+  line-height: calc(24px * var(--far));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: color-mix(in srgb, var(--tint, var(--sub)) 72%, var(--fg));
+  background: color-mix(in srgb, var(--tint, var(--faint)) 13%, var(--bg));
+}
+input.canvasLabel {
+  width: max(100%, 160px);
+  user-select: text;
+}
+.canvasFile {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  border-radius: inherit;
+  overflow: hidden;
+}
+.canvasFile header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  height: 36px;
+  padding: 0 5px 0 11px;
+  font-weight: 600;
+  font-size: 13px;
+  border-bottom: 1px solid var(--edge);
+}
+.canvasFile header > svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--sub);
+}
+.canvasFile header > span {
+  flex: 1;
+}
+.canvasFile header button svg {
+  width: 15px;
+  height: 15px;
+}
+.canvasFile > small {
+  padding: 9px 12px;
+  line-height: 1.5;
+  color: var(--sub);
+  overflow-wrap: anywhere;
+  overflow: hidden;
+}
+.canvasFile[data-link] header {
+  border-bottom: 0;
+}
+.canvasFile[data-link] > small {
+  padding-top: 0;
+}
+.canvasFile pre {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: hidden;
+  font: 12px/1.55 var(--mono);
+  color: var(--sub);
+}
+.canvasNode[data-picked='true'] pre {
+  overflow: auto;
+}
+.canvasLines,
+.canvasInk {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.canvasLines g {
+  --tone: var(--tint, var(--faint));
+  stroke: var(--tone);
+  stroke-width: calc(2px * var(--far));
+}
+.canvasInk g {
+  stroke: var(--tint, var(--fg));
+}
+.canvasLines g[data-picked='true'] {
+  stroke: var(--accent);
+}
+.canvasReach {
+  stroke: transparent;
+  stroke-width: calc(16px * var(--far));
+}
+[data-tool='select'] :is(.canvasLines, .canvasInk) .canvasReach {
+  pointer-events: stroke;
+}
+.canvasLines g:not([data-picked='true']):hover {
+  stroke: color-mix(in oklab, var(--tone) 70%, var(--fg));
+}
+.canvasInk g[data-rubbed] {
+  opacity: 0.22;
+}
+:is(.canvasLines, .canvasInk) g[data-fresh] {
+  animation: canvasGlow 2.6s var(--out);
+}
+@keyframes canvasGlow {
+  0%,
+  55% {
+    filter: drop-shadow(0 0 5px var(--accent));
+  }
+}
+.canvasEdgeLabel {
+  position: absolute;
+  /* The ground it stands on has no width of its own, which would break every word. */
+  width: max-content;
+  max-width: 220px;
+  padding: 1px 8px;
+  border-radius: 7px;
+  font-size: 13px;
+  line-height: 20px;
+  text-align: center;
+  color: var(--sub);
+  background: var(--well);
+  transform: translate(-50%, -50%);
+}
+input.canvasEdgeLabel {
+  width: 160px;
+  height: 28px;
+  color: var(--fg);
+  background: var(--bg);
+  user-select: text;
+}
+.canvasHandles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.canvasFrame,
+.canvasMarquee,
+.canvasGuide,
+.canvasGrips,
+.canvasPort,
+.canvasEnd,
+.canvasSize {
+  position: absolute;
+}
+.canvasFrame {
+  border-radius: 3px;
+  box-shadow: 0 0 0 1.5px var(--accent);
+}
+.canvasFrame[data-ink] {
+  margin: -5px;
+  padding: 5px;
+  box-sizing: content-box;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent);
+}
+.canvasMarquee {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.canvasGuide {
+  background: #e5488f;
+}
+.canvasGrips i {
+  position: absolute;
+  pointer-events: auto;
+}
+.canvasGrips i:is([data-grip='n'], [data-grip='s']) {
+  left: 6px;
+  right: 6px;
+  height: 9px;
+  cursor: ns-resize;
+}
+.canvasGrips i:is([data-grip='w'], [data-grip='e']) {
+  top: 6px;
+  bottom: 6px;
+  width: 9px;
+  cursor: ew-resize;
+}
+.canvasGrips i[data-grip*='n'] {
+  top: -5px;
+}
+.canvasGrips i[data-grip*='s'] {
+  bottom: -5px;
+}
+.canvasGrips i:is([data-grip='w'], [data-grip$='w']) {
+  left: -5px;
+}
+.canvasGrips i:is([data-grip='e'], [data-grip$='e']) {
+  right: -5px;
+}
+.canvasGrips i:is([data-grip='nw'], [data-grip='ne'], [data-grip='sw'], [data-grip='se']) {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--bg);
+  box-shadow: 0 0 0 1.5px var(--accent);
+}
+.canvasGrips i:is([data-grip='nw'], [data-grip='se']) {
+  cursor: nwse-resize;
+}
+.canvasGrips i:is([data-grip='ne'], [data-grip='sw']) {
+  cursor: nesw-resize;
+}
+.canvasPort {
+  --out: 12px;
+  width: 24px;
+  min-width: 0;
+  height: 24px;
+  min-height: 0;
+  margin: -12px;
+  padding: 0;
+  border-radius: 50%;
+  pointer-events: auto;
+  cursor: crosshair;
+  background: none;
+  animation: appear 0.16s;
+}
+.canvasPort[data-port='top'] {
+  translate: 0 calc(var(--out) * -1);
+}
+.canvasPort[data-port='right'] {
+  translate: var(--out) 0;
+}
+.canvasPort[data-port='bottom'] {
+  translate: 0 var(--out);
+}
+.canvasPort[data-port='left'] {
+  translate: calc(var(--out) * -1) 0;
+}
+.canvasPort:hover:not(:disabled) {
+  background: none;
+}
+.canvasPort::after {
+  content: '';
+  display: block;
+  width: 9px;
+  height: 9px;
+  margin: auto;
+  border-radius: 50%;
+  background: var(--bg);
+  box-shadow: 0 0 0 1.5px var(--accent);
+  transition:
+    scale var(--quick) var(--spring),
+    background var(--quick);
+}
+.canvasPort:is(:hover, [data-aim])::after {
+  scale: 1.45;
+  background: var(--accent);
+}
+[data-live='line'] .canvasPort {
+  --out: 0px;
+  pointer-events: none;
+}
+.canvasEnd {
+  width: 13px;
+  height: 13px;
+  margin: -6.5px;
+  border-radius: 50%;
+  pointer-events: auto;
+  cursor: grab;
+  background: var(--bg);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.canvasSize {
+  padding: 1px 7px;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  color: var(--bg);
+  background: var(--accent);
+  transform: translateX(-50%);
+}
+.canvasBar {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--raised);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--fg) 12%, transparent),
+    0 6px 20px -4px color-mix(in srgb, var(--fg) 20%, transparent);
+}
+.canvasBar .iconButton {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+.canvasBar .iconButton svg {
+  width: 16px;
+  height: 16px;
+}
+.canvasTools {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  max-width: calc(100% - 16px);
+  transform: translateX(-50%);
+}
+.canvasPens {
+  animation: rise 0.2s var(--out);
+}
+.canvasNib i {
+  border-radius: 50%;
+  background: currentColor;
+}
+.canvasExtent {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  padding: 3px;
+}
+.canvasExtent .iconButton {
+  width: 26px;
+  height: 26px;
+  min-height: 26px;
+}
+.canvasExtent .iconButton svg {
+  width: 14px;
+  height: 14px;
+}
+.canvasZoom {
+  min-width: 46px;
+  min-height: 26px;
+  padding: 0 4px;
+  font-size: 0.8rem;
+  color: var(--sub);
+}
+.canvasChosen {
+  position: absolute;
+  z-index: 3;
+  animation: appear 0.14s var(--out);
+}
+.canvasSwatches {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 7px;
+}
+.canvasSwatch {
+  display: block;
+  flex: none;
+  width: 18px;
+  min-width: 18px;
+  height: 18px;
+  min-height: 18px;
+  padding: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--tint, var(--bg)) 82%, var(--bg));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 24%, transparent);
+  transition: scale var(--quick) var(--spring);
+}
+button.canvasSwatch:hover:not(:disabled) {
+  background: var(--tint, var(--bg));
+  scale: 1.18;
+}
+.canvasSwatch[aria-pressed='true'] {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--fg) 24%, transparent),
+    0 0 0 2px var(--raised),
+    0 0 0 4px var(--accent);
+}
+.canvasNotice {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 200px);
+  min-height: 34px;
+  padding: 2px 5px 2px 12px;
+  border-radius: 11px;
+  font-size: 0.86rem;
+  background: var(--raised);
+  box-shadow: var(--shadow);
+  animation: drop 0.22s var(--out);
+}
+.canvasNotice[role='alert'] {
+  color: var(--bad);
+}
+.canvasNotice svg {
+  width: 15px;
+  height: 15px;
+}
+.canvasNotice button {
+  min-height: 26px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+.canvasEmpty {
+  position: absolute;
+  top: calc(50% - 24px);
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  width: min(340px, 86%);
+  text-align: center;
+  line-height: 1.7;
+  color: var(--sub);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.canvasEmpty button {
+  gap: 7px;
+  pointer-events: auto;
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+.canvasEmpty svg {
+  width: 15px;
+  height: 15px;
+}
+@container (max-width: 460px) {
+  .canvasWide,
+  .canvasTools .lookRule {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .canvasPane,
+  .canvasPane * {
+    animation-duration: 0.01s !important;
+    transition: none !important;
+  }
+}

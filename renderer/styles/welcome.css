@@ -1,0 +1,262 @@
+/* The first minutes: who uses it, the folder, the AI, and one small task to try. */
+.welcome {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  padding: 32px 20px;
+  overflow-y: auto;
+}
+.welcomeBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  width: min(560px, 100%);
+  margin: auto;
+  animation: rise 0.3s var(--out);
+}
+.welcomeBody[data-wide='true'] {
+  width: min(640px, 100%);
+}
+.welcomeBody > header {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  margin-bottom: 8px;
+  text-align: center;
+}
+.welcomeBody > header h2 {
+  margin: 13px 0 0;
+  font-size: 1.64rem;
+  letter-spacing: -0.025em;
+}
+.welcomeBody > header p {
+  max-width: 64ch;
+  color: var(--sub);
+  text-wrap: balance;
+}
+.welcomeBody > footer {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.welcomeBody > .segments {
+  justify-self: center;
+}
+.welcomeBody .segments button[aria-pressed='true'] {
+  font-weight: 600;
+  color: var(--fg);
+  background: var(--bg);
+  box-shadow: 0 1px 3px #0b1c1426;
+}
+.welcomeChoices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 14px;
+}
+.welcomeChoices button {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: 5px;
+  min-height: 172px;
+  padding: 20px;
+  border-radius: 18px;
+  text-align: left;
+  white-space: normal;
+  background: var(--raised);
+  box-shadow: 0 0 0 1px var(--rule);
+  transition:
+    box-shadow var(--quick),
+    translate 0.2s var(--out);
+}
+.welcomeChoices .settingIcon {
+  margin-bottom: 11px;
+}
+.welcomeChoices b {
+  font-size: 1.07rem;
+  font-weight: 620;
+}
+.welcomeChoices small {
+  font-size: 0.89rem;
+  line-height: 1.6;
+}
+.welcomeChoices button > svg {
+  position: absolute;
+  top: 28px;
+  right: 20px;
+  width: 17px;
+  color: var(--faint);
+  transition:
+    color var(--quick),
+    translate 0.2s var(--out);
+}
+.welcomeChoices button:is(:hover, :focus-visible) {
+  translate: 0 -2px;
+  background: var(--raised);
+  box-shadow:
+    0 0 0 1.5px color-mix(in oklab, var(--accent) 60%, transparent),
+    0 14px 30px -18px color-mix(in oklab, var(--fg) 40%, transparent);
+}
+.welcomeChoices button:is(:hover, :focus-visible) > svg {
+  color: var(--accent);
+  translate: 3px 0;
+}
+.welcomeChoices button:active {
+  translate: 0;
+}
+.folderCard {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  min-height: 138px;
+  padding: 20px;
+  border-radius: 18px;
+  border: 1.5px dashed color-mix(in oklab, var(--accent) 45%, var(--rule));
+  white-space: normal;
+  background: color-mix(in oklab, var(--soft) 45%, transparent);
+}
+.folderCard svg {
+  width: 27px;
+  height: 27px;
+  margin-bottom: 5px;
+  color: var(--accent);
+  transition: scale 0.24s var(--spring);
+}
+.folderCard b {
+  font-size: 1.04rem;
+  font-weight: 620;
+}
+.folderCard:is(:hover, :focus-visible) {
+  border-color: var(--accent);
+  background: var(--soft);
+}
+.folderCard:hover svg {
+  scale: 1.14;
+}
+.sampleLine {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 10px;
+  justify-self: center;
+  margin-top: -10px;
+}
+.markRow {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+.markRow .providerMark {
+  width: 16px;
+  height: 16px;
+}
+[data-busy='true'] > .lucide-rotate-cw {
+  animation: turn 0.9s linear infinite;
+}
+.welcomeShares {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 9px 16px;
+  margin: 0;
+  padding: 14px 17px;
+  border-radius: 14px;
+  font-size: 0.86rem;
+  line-height: 1.6;
+  background: var(--well);
+}
+.welcomeShares dt {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 1.6em;
+  font-weight: 580;
+}
+.welcomeShares dt svg {
+  width: 14px;
+  color: var(--sub);
+}
+.welcomeShares dd {
+  margin: 0;
+  color: var(--sub);
+}
+.guideCard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  flex: none;
+  width: min(784px, 100% - 32px);
+  margin: 14px auto 0;
+  padding: 9px 11px 12px 16px;
+  border-radius: 15px;
+  box-shadow: 0 0 0 1px var(--rule);
+  animation: rise 0.3s var(--out);
+}
+/* On a page the card opens the sheet, so it takes the width of what follows. */
+.pageView > .guideCard {
+  width: 100%;
+  margin: 0 auto 24px;
+}
+.pageView > .guideCard:has(+ .orgSheet) {
+  max-width: 960px;
+}
+.pageView > .guideCard:has(+ .wide) {
+  max-width: 1120px;
+}
+.guideCard > :is(header, footer) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.guideCard > header b {
+  font-weight: 620;
+}
+.guideCard > .shelfText {
+  max-height: 22vh;
+}
+.guideTrials,
+.guideSteps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.guideTrials button,
+.guideSteps button {
+  min-height: 34px;
+  padding: 5px 13px;
+}
+.guideTrials button,
+.guideSteps button:not(.primary) {
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+.guideTrials svg {
+  color: var(--accent);
+}
+.guideSteps i {
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.6;
+}
+.guideSteps [data-state='done'] button {
+  color: var(--sub);
+}
+.guideSteps [data-state='done'] svg {
+  color: var(--accent);
+}
+.loadState {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 10px;
+  min-height: 180px;
+  color: var(--sub);
+  animation: appear 0.3s 0.15s ease-out backwards;
+}
+.loadState > svg {
+  width: 24px;
+  height: 24px;
+  color: var(--bad);
+}

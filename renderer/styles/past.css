@@ -1,0 +1,316 @@
+/* The window with the conversations of other programs: places, conversations, a look inside. */
+.modal[data-id='past'] {
+  width: min(1080px, 94vw);
+}
+.modalBox > .past {
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / 204px minmax(260px, 1fr) minmax(0, 1.25fr);
+  height: min(680px, 76vh);
+  padding: 0;
+  overflow: hidden;
+  border-top: 1px solid var(--rule);
+}
+.pastSide {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 10px 8px 8px;
+  background: var(--panel);
+  border-right: 1px solid var(--rule);
+}
+.pastSide > h3 {
+  margin: 14px 0 4px;
+  padding-left: 8px;
+}
+.pastSide button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 30px;
+  padding: 0 8px;
+  text-align: left;
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+}
+.pastSide button:hover {
+  background: var(--hover);
+}
+.pastSide button[aria-pressed='true'] {
+  background: var(--soft);
+}
+.pastSide button :is(svg, .providerMark) {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: var(--sub);
+}
+.pastSide button[data-missing='true'] {
+  color: var(--sub);
+}
+.pastSide small {
+  color: var(--faint);
+}
+.pastFolders {
+  flex: 1;
+  min-height: 0;
+  margin-right: -6px;
+  padding-right: 6px;
+  overflow-y: auto;
+}
+.pastAuto {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px -8px 0;
+  padding: 10px 14px 2px 16px;
+  font-size: 0.86rem;
+  color: var(--sub);
+  border-top: 1px solid var(--rule);
+}
+.pastMain {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-right: 1px solid var(--rule);
+}
+.pastTools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 8px 6px 12px;
+}
+.pastSearch {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  position: relative;
+}
+.pastSearch svg {
+  position: absolute;
+  left: 9px;
+  width: 15px;
+  height: 15px;
+  color: var(--faint);
+  pointer-events: none;
+}
+.pastSearch input {
+  width: 100%;
+  padding-left: 31px;
+}
+.pastAll {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 14px 6px 18px;
+  font-size: 0.82rem;
+  color: var(--sub);
+}
+.pastAll small {
+  margin-left: auto;
+  color: var(--faint);
+}
+.pastList {
+  flex: 1;
+  min-height: 0;
+  padding: 0 8px 10px;
+  overflow-y: auto;
+  scroll-padding: 6px;
+  transition: opacity var(--calm);
+}
+.pastRow {
+  display: flex;
+  align-items: center;
+  height: 50px;
+  padding-left: 10px;
+  border-radius: 10px;
+  content-visibility: auto;
+  contain-intrinsic-height: 50px;
+}
+.pastRow:hover {
+  background: var(--hover);
+}
+.pastRow[data-on='true'] {
+  background: var(--soft);
+}
+.pastRow:has(> button:focus-visible) {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.pastRow > button:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.pastKnown {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  padding: 1px;
+  color: var(--good);
+}
+.pastRow > button {
+  display: grid;
+  flex: 1;
+  gap: 1px;
+  min-width: 0;
+  height: 100%;
+  align-content: center;
+  justify-items: stretch;
+  justify-content: stretch;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0 10px;
+  text-align: left;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  border-radius: 10px;
+}
+.pastRow b {
+  font-weight: 500;
+}
+.pastRow small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--sub);
+}
+.pastRow small .providerMark {
+  width: 12px;
+  height: 12px;
+  flex: none;
+}
+.pastRow em {
+  flex: none;
+  padding: 0 6px;
+  font-style: normal;
+  font-size: 0.76rem;
+  border-radius: 5px;
+  background: var(--press);
+}
+.pastRow time {
+  flex: none;
+  margin-left: auto;
+  color: var(--faint);
+}
+.pastLook {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.pastLook > header {
+  display: flex;
+  align-items: start;
+  gap: 8px;
+  padding: 12px 10px 10px 18px;
+  border-bottom: 1px solid var(--rule);
+}
+.pastLook > header > div {
+  min-width: 0;
+}
+.pastLook h3 {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 0.96rem;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.pastLook header p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  font-size: 0.82rem;
+  color: var(--sub);
+}
+.pastLook header .providerMark {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+.pastTalk {
+  flex: 1;
+  min-height: 0;
+  padding: 14px 18px;
+  overflow-y: auto;
+  user-select: text;
+  animation: appear var(--calm) var(--out);
+}
+.pastTalk > .spinner {
+  display: block;
+  margin: 30% auto 0;
+}
+.pastLook > footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 10px 18px;
+  border-top: 1px solid var(--rule);
+}
+.pastNote {
+  width: 100%;
+  font-size: 0.82rem;
+  color: var(--sub);
+}
+.pastPlace {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: 0.86rem;
+  color: var(--sub);
+}
+.pastPlace svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.pastPlace select {
+  max-width: 200px;
+}
+.pastBlank {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 6px;
+  min-height: 100%;
+  padding: 24px;
+  text-align: center;
+  color: var(--sub);
+}
+.pastBlank svg {
+  width: 24px;
+  height: 24px;
+  margin-bottom: 4px;
+  color: var(--faint);
+}
+.pastBlank small {
+  max-width: 30em;
+  color: var(--faint);
+}
+.pastFoot {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--rule);
+  background: var(--well);
+  animation: appear var(--calm) var(--out);
+}
+/* With little room the look inside lies over the list, and its cross leads back. */
+@media (max-width: 940px) {
+  .modalBox > .past {
+    grid-template-columns: 184px minmax(0, 1fr);
+  }
+  .past > .pastBlank {
+    display: none;
+  }
+  .past[data-look='true'] > .pastMain {
+    display: none;
+  }
+}

@@ -1,0 +1,201 @@
+/* A spoken conversation: who has the word shows as a light behind the input. */
+.talkGlow {
+  --hue: var(--accent);
+  position: relative;
+  height: 0;
+  pointer-events: none;
+}
+.talkGlow[data-phase='speaking'] {
+  --hue: #d98324;
+}
+.talkGlow[data-phase='off'],
+.talkGlow[data-phase='connecting'] {
+  --hue: var(--faint);
+}
+.talkGlow i {
+  position: absolute;
+  bottom: -26px;
+  left: 8%;
+  width: 40%;
+  height: 84px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--hue) 52%, transparent), transparent);
+  filter: blur(12px);
+  opacity: calc(0.34 + var(--loud, 0) * 0.66);
+  scale: 1 calc(0.55 + var(--loud, 0) * 0.9);
+  transform-origin: bottom;
+  transition: --hue 0.4s;
+  animation: drift 7s ease-in-out infinite alternate;
+}
+.talkGlow i:nth-child(2) {
+  left: 32%;
+  animation-duration: 9s;
+  animation-direction: alternate-reverse;
+}
+.talkGlow i:nth-child(3) {
+  left: 54%;
+  animation-duration: 11s;
+}
+.talkGlow[data-phase='speaking'] i {
+  animation:
+    drift 7s ease-in-out infinite alternate,
+    voice 0.9s ease-in-out infinite alternate;
+}
+.talkGlow[data-phase='speaking'] i:nth-child(2) {
+  animation-delay:
+    0s,
+    -0.4s;
+}
+.talkGlow[data-phase='speaking'] i:nth-child(3) {
+  animation-delay:
+    0s,
+    -0.7s;
+}
+.talkGlow[data-phase='processing'] i {
+  opacity: 0.22;
+}
+@keyframes drift {
+  from {
+    translate: -6% 0;
+  }
+  to {
+    translate: 9% -6px;
+  }
+}
+@keyframes voice {
+  from {
+    opacity: 0.35;
+    scale: 1 0.6;
+  }
+  to {
+    opacity: 0.85;
+    scale: 1 1.15;
+  }
+}
+.composerBox[data-talking] textarea::placeholder {
+  color: var(--sub);
+}
+.composerBox[data-talking='draft'] textarea::placeholder {
+  color: var(--fg);
+}
+.talkStart svg {
+  transition: scale 0.2s var(--out);
+}
+.talkStart:hover svg {
+  scale: 1.14;
+}
+.talkControls {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  animation: appear 0.2s var(--out);
+}
+.talkControls [data-id='talkMic'][aria-pressed='true'] {
+  color: var(--bad);
+  background: var(--badSoft);
+}
+.talkMenu {
+  width: 20px;
+  margin-left: -3px;
+}
+.talkMenu svg {
+  width: 12px;
+}
+.talkHush,
+.talkEnd {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  margin-left: 4px;
+  padding: 0 13px;
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 1px var(--rule);
+  font-size: 0.86rem;
+  font-weight: 560;
+  white-space: nowrap;
+}
+.talkHush {
+  color: #9a560c;
+  background: var(--warnSoft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #d98324 38%, transparent);
+  animation: appear 0.2s var(--out);
+}
+.talkHush svg {
+  width: 14px;
+  height: 14px;
+}
+.talkEnd:hover {
+  background: var(--hover);
+}
+.talkBars {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 14px;
+  color: var(--accent);
+}
+.talkBars i {
+  width: 3px;
+  height: 100%;
+  border-radius: 2px;
+  background: currentColor;
+  scale: 1 calc(0.24 + var(--loud, 0) * 0.76);
+}
+.talkBars i:nth-child(2) {
+  scale: 1 calc(0.4 + var(--loud, 0) * 0.6);
+}
+.talkEnd[data-phase='speaking'] .talkBars {
+  color: #d98324;
+}
+.talkEnd[data-phase='speaking'] .talkBars i {
+  animation: bars 0.5s ease-in-out infinite alternate;
+}
+.talkEnd[data-phase='connecting'] .talkBars,
+.talkEnd[data-phase='processing'] .talkBars {
+  color: var(--faint);
+}
+.talkEnd[data-phase='connecting'] .talkBars i,
+.talkEnd[data-phase='processing'] .talkBars i {
+  animation: bars 1s ease-in-out infinite alternate;
+}
+.talkEnd .talkBars i:nth-child(2) {
+  animation-delay: -0.35s;
+}
+.talkEnd .talkBars i:nth-child(3) {
+  animation-delay: -0.7s;
+}
+@keyframes bars {
+  from {
+    scale: 1 0.25;
+  }
+  to {
+    scale: 1 0.95;
+  }
+}
+.talkNotice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  padding: 7px 7px 7px 12px;
+  border-radius: 11px;
+  background: var(--warnSoft);
+  font-size: 0.89rem;
+  animation: rise 0.22s var(--out);
+}
+.talkNotice > svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--warn);
+}
+.talkNotice > span {
+  flex: 1;
+}
+@media (max-width: 520px) {
+  .talkHush {
+    padding: 0 9px;
+    font-size: 0;
+  }
+}

@@ -1,0 +1,274 @@
+/* The shelf of reusable parts: cards, what is inside one, and making a new one. */
+.libraryPage {
+  gap: 18px;
+}
+.shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.shelfCard {
+  --tone: var(--accent);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-radius: 15px;
+  background: var(--raised);
+  box-shadow: 0 0 0 1px var(--rule);
+  transition:
+    box-shadow var(--quick),
+    translate 0.2s var(--out);
+}
+.shelfCard:hover {
+  translate: 0 -1px;
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--fg) 18%, transparent),
+    0 8px 22px -12px color-mix(in oklab, var(--fg) 34%, transparent);
+}
+.shelfCard:has(.shelfOpen:active) {
+  translate: 0;
+}
+.shelfOpen {
+  display: grid;
+  flex: 1;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
+  justify-content: stretch;
+  align-items: center;
+  gap: 8px 11px;
+  width: 100%;
+  min-height: 112px;
+  padding: 14px 14px 6px;
+  border-radius: 15px;
+  text-align: left;
+  white-space: normal;
+}
+.shelfOpen:is(:hover, :active) {
+  background: none;
+  transform: none;
+}
+.shelfOpen b {
+  font-weight: 600;
+}
+.shelfOpen p {
+  display: -webkit-box;
+  grid-column: 1 / -1;
+  overflow: hidden;
+  font-size: 0.89rem;
+  line-height: 1.6;
+  color: var(--sub);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.shelfCard footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 2px 8px 8px 14px;
+}
+.shelfCard footer small {
+  flex: 1;
+  color: var(--faint);
+}
+.emptyCard .row {
+  justify-content: center;
+}
+.shelfHead {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+}
+.shelfHead p {
+  color: var(--fg);
+}
+.shelfText {
+  max-height: 320px;
+  margin: 0;
+  padding: 13px 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--well);
+}
+.shelfText:has(> .prose) {
+  white-space: normal;
+}
+.planSteps {
+  display: grid;
+  gap: 9px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.planSteps li {
+  display: flex;
+  gap: 11px;
+  counter-increment: step;
+}
+.planSteps li::before,
+.stepList li > i {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font: 650 0.79rem/1 var(--font);
+  color: var(--accent);
+  background: var(--soft);
+}
+.planUses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 13px;
+}
+.shelfColors {
+  display: flex;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px var(--rule);
+}
+.shelfColors i {
+  flex: 1;
+}
+.reach {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 0.89rem;
+  overflow-wrap: anywhere;
+}
+.reach svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+.versionLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+}
+.versionLine > svg {
+  width: 15px;
+  color: var(--faint);
+}
+.compareItems {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+}
+.compareItems > section {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  min-width: 0;
+}
+.toolTry {
+  display: grid;
+  gap: 10px;
+}
+.publishBox {
+  display: grid;
+  gap: 13px;
+  padding: 15px 16px;
+  border-radius: 13px;
+  box-shadow: 0 0 0 1px var(--rule);
+}
+.publishBox h3 {
+  font-size: 0.96rem;
+  font-weight: 620;
+}
+.publishBox output {
+  font-variant-numeric: tabular-nums;
+}
+.publishBox input[type='range'] {
+  height: 32px;
+}
+.libraryPage .segments button {
+  white-space: nowrap;
+}
+.shelfText .prose > :first-child > :first-child {
+  margin-top: 0;
+}
+.shelfText .prose > :last-child > :last-child {
+  margin-bottom: 0;
+}
+.kindPick {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  gap: 7px;
+}
+.kindPick button {
+  display: grid;
+  justify-items: start;
+  justify-content: stretch;
+  align-content: start;
+  gap: 3px;
+  min-height: 92px;
+  padding: 11px;
+  border-radius: 12px;
+  text-align: left;
+  white-space: normal;
+  box-shadow: 0 0 0 1px var(--rule);
+}
+.kindPick button > svg {
+  width: 17px;
+  height: 17px;
+  margin-bottom: 3px;
+  color: var(--sub);
+}
+.kindPick b {
+  font-weight: 580;
+}
+.kindPick small {
+  line-height: 1.45;
+}
+.kindPick [aria-checked='true'] {
+  background: var(--soft);
+  box-shadow: 0 0 0 1.5px var(--accent);
+}
+.kindPick [aria-checked='true'] > svg {
+  color: var(--accent);
+}
+.stepList {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.stepList li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.stepList input {
+  flex: 1;
+}
+.stepList .iconButton {
+  opacity: 0;
+}
+.stepList li:is(:hover, :focus-within) .iconButton {
+  opacity: 1;
+}
+.field .addStep {
+  justify-self: start;
+  min-height: 30px;
+  margin-left: 24px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .shelfCard:hover {
+    translate: 0;
+  }
+}

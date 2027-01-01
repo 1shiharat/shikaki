@@ -1,0 +1,1879 @@
+/* Bots: faces, their list, and what belongs to one of them. */
+.face {
+  --hue: 155;
+  --chroma: 0.105;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 34%;
+  background: oklch(0.925 calc(var(--chroma) * 0.42) var(--hue));
+  color: oklch(0.6 var(--chroma) var(--hue));
+}
+:root[data-scheme='dark'] .face {
+  background: oklch(0.33 calc(var(--chroma) * 0.5) var(--hue));
+  color: oklch(0.74 var(--chroma) var(--hue));
+}
+.face[data-hue='teal'] {
+  --hue: 192;
+}
+.face[data-hue='sky'] {
+  --hue: 240;
+}
+.face[data-hue='iris'] {
+  --hue: 280;
+  --chroma: 0.12;
+}
+.face[data-hue='plum'] {
+  --hue: 325;
+}
+.face[data-hue='rose'] {
+  --hue: 12;
+  --chroma: 0.125;
+}
+.face[data-hue='clay'] {
+  --hue: 45;
+}
+.face[data-hue='amber'] {
+  --hue: 82;
+}
+.face svg,
+.face img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.faceBody {
+  fill: currentColor;
+  transform-origin: 24px 40px;
+}
+.faceLine {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+.faceEyes {
+  fill: #fff;
+  transform-origin: 24px 25.5px;
+}
+:root[data-scheme='dark'] .faceEyes {
+  fill: oklch(0.24 0.03 var(--hue));
+}
+.facePlate {
+  fill: color-mix(in oklab, currentColor 45%, #fff);
+}
+.faceVisor {
+  fill: oklch(0.32 0.05 var(--hue));
+}
+:root[data-scheme='dark'] .faceVisor {
+  fill: oklch(0.27 0.04 var(--hue));
+}
+.faceGlow {
+  fill: oklch(0.93 0.09 var(--hue));
+}
+.faceGlass {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.5;
+}
+:root[data-scheme='dark'] .faceGlass {
+  stroke: oklch(0.24 0.03 var(--hue));
+}
+.faceMouth {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+:root[data-scheme='dark'] .faceMouth {
+  stroke: oklch(0.24 0.03 var(--hue));
+}
+.faceFull {
+  fill: #fff;
+  stroke: none;
+}
+:root[data-scheme='dark'] .faceFull {
+  fill: oklch(0.24 0.03 var(--hue));
+}
+.faceMark {
+  fill: color-mix(in oklab, currentColor 55%, #fff);
+}
+:root[data-scheme='dark'] .faceMark {
+  fill: color-mix(in oklab, currentColor 60%, #000);
+}
+
+/* The face tells what a bot is doing before a word is read. */
+.faceBox {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+}
+.faceState {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--under, var(--panel));
+  animation: grow var(--calm) var(--spring);
+}
+.faceBox[data-state='waiting'] .faceState {
+  background: var(--warn);
+}
+.faceBox[data-state='failed'] .faceState {
+  background: var(--bad);
+}
+.faceBox[data-state='paused'] .faceState {
+  display: none;
+}
+.faceBox[data-state='paused'] .face {
+  filter: saturate(0.25);
+  opacity: 0.7;
+}
+.faceBox[data-state='paused'] .faceEyes {
+  scale: 1 0.18;
+}
+.faceEyes {
+  transition: scale 0.25s var(--out);
+}
+.faceBox[data-state='running'] .faceBody {
+  animation: nod 1.5s ease-in-out infinite;
+}
+.faceBox[data-state='running'] .faceEyes {
+  animation: glance 3.4s ease-in-out infinite;
+}
+.faceBox[data-state='running'] .faceSway {
+  transform-origin: 24px 15px;
+  animation: sway 1.5s ease-in-out infinite;
+}
+.faceBox[data-state='waiting'] .faceBody {
+  animation: hop 2.6s var(--out) infinite;
+}
+
+/* The list above the conversations. */
+.bots {
+  flex: none;
+  margin: 12px 8px 0;
+}
+.bots > header {
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+}
+.botsHead {
+  flex: 1;
+  justify-content: flex-start;
+  gap: 6px;
+  min-height: 26px;
+  padding: 0 8px;
+  font-size: 0.79rem;
+  font-weight: 600;
+  color: var(--faint);
+}
+.botsHead:hover {
+  color: var(--sub);
+  background: none;
+}
+.botsHead:active:not(:disabled) {
+  transform: none;
+}
+.restRow {
+  justify-content: flex-start;
+  gap: 6px;
+  width: 100%;
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: 0.79rem;
+  color: var(--faint);
+}
+.restRow:hover {
+  color: var(--sub);
+}
+.restRow:active:not(:disabled) {
+  transform: none;
+}
+.restRow small {
+  margin-left: auto;
+  font-size: inherit;
+  opacity: 0;
+  transition: opacity var(--quick);
+}
+.restRow:is(:hover, :focus-visible) small {
+  opacity: 1;
+}
+.bots > header .iconButton {
+  width: 26px;
+  height: 26px;
+  min-height: 26px;
+}
+.bots ul {
+  display: grid;
+  gap: 1px;
+  /* Six fit. The others scroll, so that the conversations keep their room. */
+  max-height: min(277px, 38vh);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.bots li {
+  position: relative;
+}
+.botRow {
+  justify-content: flex-start;
+  gap: 9px;
+  width: 100%;
+  height: 44px;
+  padding: 0 7px;
+  text-align: left;
+  border-radius: 6px;
+}
+.botRow:active:not(:disabled) {
+  transform: none;
+}
+.botRow[aria-current='true'] {
+  --under: color-mix(in srgb, var(--accent) 20%, var(--panel));
+  background: var(--pick);
+  box-shadow: var(--pickLine);
+  transition: none;
+}
+.botRow[aria-current='true'] .rowTitle > .clip {
+  font-weight: 600;
+}
+.botRow:focus-visible {
+  outline-offset: -2px;
+}
+.botRow:hover .face:not(.hueDots .face) {
+  scale: 1.05;
+}
+.botRow .face {
+  transition: scale 0.25s var(--spring);
+}
+.botTitle small[data-state='waiting'] {
+  color: var(--warn);
+}
+.botTitle small[data-state='failed'] {
+  color: var(--bad);
+}
+.rowLine[data-state='running'],
+.botTitle small[data-state='running'] {
+  color: var(--accent);
+}
+.rowLine[data-state='paused'] {
+  color: var(--faint);
+}
+.bots li[data-before='true']::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: -1px 8px auto;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+.botEnd {
+  height: 0;
+}
+.faceBlank {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 34%;
+  color: var(--accent);
+  border: 1.5px dashed color-mix(in oklab, var(--accent) 45%, var(--rule));
+}
+.faceBlank svg {
+  width: 14px;
+  height: 14px;
+}
+.botNone:hover .faceBlank {
+  border-color: var(--accent);
+  background: var(--soft);
+}
+
+/* The top of a bot. */
+.botHeader {
+  --under: var(--bg);
+}
+.botTitle {
+  display: grid;
+  flex: 0 1 auto;
+  min-width: 0;
+  line-height: 1.25;
+}
+.botTitle strong {
+  font-weight: 620;
+}
+.botTitle small {
+  font-size: 0.78rem;
+  color: var(--sub);
+}
+.botHeader .branchChip {
+  flex: none;
+}
+.botTabs {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--hover);
+}
+.botTabs button {
+  gap: 6px;
+  min-height: 25px;
+  padding: 2px 10px;
+  border-radius: 7px;
+  font-size: 0.82rem;
+  white-space: nowrap;
+  color: var(--sub);
+}
+.botTabs button:hover {
+  color: var(--fg);
+  background: none;
+}
+.botTabs button[aria-current='page'] {
+  font-weight: 560;
+  color: var(--fg);
+  background: var(--bg);
+  box-shadow: 0 1px 2px #0000001a;
+}
+.botTabs svg {
+  width: 13px;
+  height: 13px;
+}
+@container center (max-width: 760px) {
+  .botTabs span {
+    display: none;
+  }
+}
+@container center (max-width: 520px) {
+  .botTitle small {
+    display: none;
+  }
+}
+
+.botIntro {
+  padding-top: 9vh;
+}
+.botIntro .faceBox {
+  animation: grow 0.4s var(--spring);
+}
+.botIntro > p {
+  max-width: 44ch;
+  color: var(--sub);
+  line-height: 1.65;
+}
+.livePulse:has(.faceBox)::before {
+  display: none;
+}
+.steps :is(summary, .stepRow) > b {
+  flex: none;
+  font-weight: 560;
+}
+.resting {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: var(--well);
+  box-shadow: 0 0 0 1px var(--rule);
+  animation: rise var(--calm) var(--out);
+}
+.resting .grow {
+  display: grid;
+}
+.resting b {
+  font-weight: 560;
+}
+.resting small {
+  color: var(--sub);
+}
+
+/* Making one, and changing how it works. */
+.createTop {
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.createWords {
+  display: grid;
+  gap: 12px;
+}
+.createWords label {
+  display: grid;
+  gap: 6px;
+  font-size: 0.89rem;
+  font-weight: 560;
+}
+.createWords :is(input, textarea) {
+  font-weight: 400;
+}
+.createWords textarea {
+  min-height: 7.4em;
+  line-height: 1.6;
+}
+.createWords > small {
+  margin-top: -6px;
+  color: var(--sub);
+}
+.faceField {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 14px 8px 8px;
+  border-radius: 14px;
+  background: var(--well);
+  transition: box-shadow var(--quick);
+}
+.faceField[data-over='true'] {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.faceRoll {
+  position: relative;
+  padding: 0;
+  border-radius: 34%;
+}
+.faceRoll:hover {
+  background: none;
+}
+.faceRoll > i {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--sub);
+  background: var(--bg);
+  box-shadow:
+    0 0 0 1px var(--rule),
+    var(--lift);
+  transition:
+    color var(--quick),
+    rotate 0.4s var(--spring);
+}
+.faceRoll:hover > i {
+  color: var(--accent);
+  rotate: 24deg;
+}
+.faceRoll > i svg {
+  width: 15px;
+  height: 15px;
+}
+.faceTurn {
+  display: grid;
+  animation: grow 0.32s var(--spring);
+}
+.hueDots {
+  display: grid;
+  grid-template-columns: repeat(4, 20px);
+  gap: 7px;
+}
+.hueDots .face {
+  width: 20px;
+  height: 20px;
+  min-height: 20px;
+  padding: 0;
+  border-radius: 50%;
+  background: currentColor !important;
+  transition:
+    box-shadow var(--quick),
+    scale 0.25s var(--spring);
+}
+.hueDots .face:hover {
+  scale: 1.14;
+}
+.hueDots .face[aria-checked='true'] {
+  box-shadow:
+    0 0 0 2px var(--bg),
+    0 0 0 3.5px currentColor;
+}
+.faceField .quietButton svg {
+  width: 14px;
+  height: 14px;
+}
+.sampleChips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.sampleChips .sideLabel {
+  padding: 0;
+  margin-right: 4px;
+}
+.sampleChips button {
+  min-height: 27px;
+  padding: 0 11px;
+  border-radius: 14px;
+  font-size: 0.86rem;
+  color: var(--sub);
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+.sampleChips button:hover {
+  color: var(--fg);
+}
+.sampleChips button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--soft);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 40%, transparent);
+}
+.wayFold {
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px var(--rule);
+}
+.wayFold > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 12px;
+  list-style: none;
+  border-radius: 12px;
+}
+.wayFold > summary:hover {
+  background: var(--hover);
+}
+.wayFold > summary b {
+  font-weight: 560;
+}
+.wayFold > summary small {
+  margin-left: auto;
+  color: var(--sub);
+}
+.offWhat {
+  max-width: 380px;
+  color: var(--sub);
+}
+.wayFold > .wayRows {
+  padding: 0 14px 6px;
+}
+.wayRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 42px;
+  padding: 6px 0;
+  font-size: 0.89rem;
+}
+.wayRow + .wayRow {
+  border-top: 1px solid var(--rule);
+}
+.wayRow > span {
+  display: grid;
+  min-width: 0;
+}
+.wayRow small {
+  font-size: 0.79rem;
+  line-height: 1.45;
+  color: var(--sub);
+}
+.wayRow select {
+  flex: none;
+  max-width: 56%;
+  font-size: 0.86rem;
+}
+.wayRow select[data-access='full'] {
+  color: var(--bad);
+}
+.botAbout .placeGrid {
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+  gap: 18px;
+  padding-top: 20px;
+}
+.botAbout .keptText {
+  max-height: 420px;
+}
+.botLooks {
+  display: grid;
+  gap: 12px;
+}
+.botLooks > input {
+  text-align: center;
+  font-size: 1.05rem;
+  font-weight: 620;
+  border-color: transparent;
+  background: none;
+}
+.botLooks > input:hover:not(:focus) {
+  background: var(--hover);
+}
+.botLooks > input:focus {
+  background: var(--bg);
+}
+.palette .faceState {
+  width: 6px;
+  height: 6px;
+}
+@container place (max-width: 760px) {
+  .botAbout .placeGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 560px) {
+  .createTop {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.botIntro > p {
+  text-wrap: pretty;
+}
+
+/* What sets a bot going by itself. */
+.routinePage {
+  display: grid;
+  gap: 14px;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 22px 28px 48px;
+}
+.routinePage > header {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 4px;
+}
+.routinePage > header p {
+  flex: 1;
+  margin: 0;
+  font-size: 0.89rem;
+  line-height: 1.6;
+  color: var(--sub);
+  text-wrap: pretty;
+}
+.routinePage > header button {
+  flex: none;
+}
+.routineWords {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.routineWords > i,
+.routineIdeas i {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  color: var(--accent);
+  background: var(--soft);
+}
+.routineWords > i svg,
+.routineIdeas i svg {
+  width: 17px;
+  height: 17px;
+}
+.routineWords > span,
+.routineIdeas button > span {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+.routineWords b,
+.routineIdeas b {
+  font-weight: 600;
+}
+.routineWords small,
+.routineIdeas small {
+  font-size: 0.82rem;
+  color: var(--sub);
+}
+.routineWords em {
+  font-style: normal;
+  color: var(--warn);
+}
+.routineList {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.routineList > li,
+.routineOffer {
+  min-width: 0;
+  border-radius: 14px;
+  background: var(--raised);
+  box-shadow: 0 0 0 1px var(--rule);
+  animation: rise var(--calm) var(--out);
+  transition: box-shadow var(--quick);
+}
+.routineList > li:hover {
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--fg) 14%, transparent),
+    var(--lift);
+}
+.routineTop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 10px 0 8px;
+}
+.routineMain {
+  flex: 1;
+  justify-content: flex-start;
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 6px;
+  border-radius: 10px;
+}
+.routineMain:active:not(:disabled) {
+  transform: none;
+}
+.routineMain .routineWords {
+  flex: 1;
+}
+.routineBody {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 2px 16px 10px 60px;
+  font-size: 0.89rem;
+  line-height: 1.6;
+  color: var(--sub);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.routineList > li[data-on='false'] :is(.routineWords, .routineBody) {
+  opacity: 0.55;
+}
+.routineLast {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 16px 0 22px;
+  font-size: 0.82rem;
+  font-weight: 400;
+  text-align: left;
+  color: var(--sub);
+  border-top: 1px solid var(--rule);
+  border-radius: 0 0 14px 14px;
+}
+.routineLast:active:not(:disabled) {
+  transform: none;
+}
+.routineLast:disabled {
+  opacity: 1;
+  color: var(--faint);
+}
+.routineLast .stateMark {
+  width: 16px;
+}
+.routineLast time {
+  color: var(--faint);
+}
+.routineNext {
+  flex: none;
+  margin-left: 4px;
+  padding: 2px 8px;
+  border-radius: 7px;
+  font-variant-numeric: tabular-nums;
+  background: var(--hover);
+}
+.routineOffer {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px 12px;
+  background: color-mix(in oklab, var(--soft) 55%, var(--raised));
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--accent) 30%, transparent);
+}
+.routineOffer p {
+  margin: 0;
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
+.offerMark {
+  font-size: 0.79rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+.routineIdeas h2 {
+  margin: 10px 2px 12px;
+  font-size: 0.96rem;
+  font-weight: 620;
+}
+.routineIdeas ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.routineIdeas button {
+  gap: 12px;
+  width: 100%;
+  min-height: 62px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--raised);
+  box-shadow: 0 0 0 1px var(--rule);
+}
+.routineIdeas button > svg {
+  color: var(--faint);
+  transition: rotate 0.25s var(--spring);
+}
+.routineIdeas button:hover {
+  background: var(--raised);
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--accent) 40%, transparent),
+    var(--lift);
+}
+.routineIdeas button:hover > svg {
+  color: var(--accent);
+  rotate: 90deg;
+}
+
+/* Writing one down. */
+.routineSides {
+  width: fit-content;
+}
+.routineHours {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.routineHours :is(select, input) {
+  width: auto;
+}
+.routineHours .quickWeek {
+  display: flex;
+  gap: 3px;
+}
+.routineHours .quickWeek button {
+  min-width: 34px;
+  min-height: 30px;
+  padding: 0 7px;
+  border-radius: 8px;
+  font-size: 0.84rem;
+  color: var(--sub);
+}
+.routineHours .quickWeek button[aria-pressed='true'] {
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--soft);
+}
+.routineTimes {
+  min-height: 1.4em;
+  margin: -6px 0 0;
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--sub);
+}
+.routineTimes[data-bad='true'] {
+  color: var(--bad);
+}
+.routineForm .wayRows {
+  padding: 0 14px;
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px var(--rule);
+}
+.happenings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 8px;
+}
+.happenings button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+  align-content: start;
+  justify-items: start;
+  height: auto;
+  padding: 11px 12px;
+  border-radius: 12px;
+  text-align: left;
+  white-space: normal;
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+.happenings button > svg {
+  margin-bottom: 5px;
+  color: var(--sub);
+}
+.happenings b {
+  font-size: 0.87rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.happenings small {
+  font-size: 0.79rem;
+  line-height: 1.5;
+  color: var(--sub);
+}
+.happenings button[aria-checked='true'] {
+  background: var(--soft);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.happenings button[aria-checked='true'] > svg {
+  color: var(--accent);
+}
+.routineReads {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.6;
+  color: var(--sub);
+}
+.routineForm textarea {
+  min-height: 5.6em;
+  line-height: 1.6;
+}
+.routineForm .field > small {
+  font-weight: 400;
+  color: var(--sub);
+}
+
+/* In the conversation: why it began, and that there was nothing to say. */
+.causeLine {
+  margin: 0 0 14px;
+}
+.causeLine > button {
+  gap: 8px;
+  max-width: 100%;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 9px;
+  font-size: 0.86rem;
+  color: var(--sub);
+  background: var(--well);
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+.causeLine > button > svg:first-child {
+  width: 14px;
+  height: 14px;
+  color: var(--accent);
+}
+.causeLine > button b {
+  flex: none;
+  max-width: 100%;
+  font-weight: 600;
+  color: var(--fg);
+}
+.causeLine > button b:has(+ span) {
+  max-width: 45%;
+}
+.causeLine > button[aria-expanded='true'] .chevron {
+  rotate: 90deg;
+}
+.causeTold {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  font-size: 0.86rem;
+  line-height: 1.65;
+  color: var(--sub);
+  box-shadow: 0 0 0 1px var(--rule);
+  animation: rise var(--calm) var(--out);
+}
+.causeTold p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.causeTold blockquote {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  padding-left: 12px;
+  border-left: 2px solid var(--rule);
+}
+.causeTold > .quietButton {
+  justify-self: start;
+}
+.causeTold blockquote b {
+  color: var(--fg);
+}
+.causeTold pre {
+  overflow: auto;
+  max-height: 220px;
+  margin: 6px 0 0;
+  padding: 0;
+  font-size: 0.8rem;
+  white-space: pre-wrap;
+  background: none;
+}
+@container place (max-width: 520px) {
+  .routinePage {
+    padding-inline: 16px;
+  }
+  .routinePage > header {
+    flex-wrap: wrap;
+  }
+  .routineBody {
+    margin-left: 16px;
+  }
+}
+
+/* What a bot takes care of. */
+.itemSection {
+  display: grid;
+  gap: 8px;
+}
+.itemSection > h2 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 8px 2px 0;
+  font-size: 0.89rem;
+  font-weight: 620;
+}
+.itemSection > h2 > button {
+  gap: 7px;
+  min-height: 26px;
+  margin-left: -8px;
+  padding: 0 8px;
+  font: inherit;
+}
+.itemSection > h2 button[aria-expanded='true'] .chevron {
+  rotate: 90deg;
+}
+.itemSection h2 small {
+  min-width: 18px;
+  padding: 0 6px;
+  border-radius: 9px;
+  font-size: 0.78rem;
+  font-weight: 560;
+  text-align: center;
+  color: var(--sub);
+  background: var(--hover);
+}
+.itemSection[data-section='needs'] h2 small {
+  color: var(--warn);
+  background: var(--warnSoft);
+}
+.itemCard {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px 14px 14px 16px;
+  border-radius: 14px;
+  background: var(--raised);
+  box-shadow: 0 0 0 1px var(--rule);
+  animation: rise var(--calm) var(--out);
+}
+.itemCard[data-kind='needs'] {
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--warn) 38%, var(--rule));
+}
+.itemCard > header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+.itemCard > header b {
+  min-width: 0;
+  font-weight: 620;
+  overflow-wrap: anywhere;
+}
+.itemCard time,
+.itemRow time {
+  flex: none;
+  font-size: 0.79rem;
+  color: var(--faint);
+}
+.itemWhose {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  max-width: 140px;
+  overflow: hidden;
+  font-size: 0.82rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--sub);
+}
+.itemNote {
+  margin: 0;
+  font-size: 0.89rem;
+  line-height: 1.65;
+  color: var(--sub);
+}
+.itemNote .prose {
+  font-size: inherit;
+}
+.itemNote .prose > :first-child {
+  margin-top: 0;
+}
+.itemNote .prose > :last-child {
+  margin-bottom: 0;
+}
+.itemCard > .itemQuestion {
+  margin: 0;
+  color: var(--fg);
+  font-weight: 560;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+.itemChoices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.itemChoices button {
+  min-height: 32px;
+  padding: 0 14px;
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 34%, var(--rule));
+}
+.itemChoices button:first-child,
+.itemChoices button:hover {
+  color: var(--accent);
+  background: var(--soft);
+}
+.itemAnswer {
+  display: flex;
+  align-items: end;
+  gap: 6px;
+  padding: 5px 6px 5px 14px;
+  border-radius: 20px;
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--rule);
+  transition: box-shadow var(--quick);
+}
+.itemAnswer:focus-within {
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--fg) 34%, var(--rule));
+}
+.itemAnswer textarea {
+  flex: 1;
+  min-height: 0;
+  max-height: 30vh;
+  padding: 4px 0;
+  border: 0;
+  outline: none;
+  background: none;
+  box-shadow: none;
+  resize: none;
+  line-height: 1.55;
+  field-sizing: content;
+}
+.itemAnswer .iconButton {
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  border-radius: 50%;
+  color: var(--bg);
+  background: var(--fg);
+}
+.itemAnswer .iconButton:disabled {
+  color: var(--faint);
+  background: var(--hover);
+}
+.itemHand {
+  padding: 8px 9px 8px 18px;
+  border-radius: 23px;
+  background: var(--raised);
+  box-shadow:
+    0 0 0 1px var(--rule),
+    var(--lift);
+}
+.itemHand:focus-within {
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--fg) 30%, var(--rule)),
+    var(--lift);
+}
+.itemList {
+  margin: 0;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--raised);
+  box-shadow: 0 0 0 1px var(--rule);
+  list-style: none;
+}
+.itemRow > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 6px;
+  border-radius: 10px;
+}
+.itemRow > div:first-child:hover {
+  background: var(--hover);
+}
+.itemRow [data-id='itemMenu'] {
+  opacity: 0;
+}
+.itemRow:is(:hover, :focus-within) [data-id='itemMenu'] {
+  opacity: 1;
+}
+.itemMain {
+  flex: 1;
+  justify-content: flex-start;
+  gap: 10px;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0 4px 0 10px;
+  font-weight: 400;
+}
+.itemMain:hover {
+  background: none;
+}
+.itemMain:active:not(:disabled) {
+  transform: none;
+}
+.itemMain > span:not(.stateMark) {
+  flex: 0 1 auto;
+}
+.itemMain > small {
+  flex: 1;
+  min-width: 40px;
+  text-align: left;
+  color: var(--faint);
+}
+.itemMark {
+  width: 14px;
+  height: 14px;
+  color: var(--faint);
+}
+.itemMain .stateMark {
+  width: 14px;
+}
+.itemRow[data-state='done'] .itemMark {
+  color: var(--good);
+}
+.itemRow > .itemNote {
+  padding: 2px 16px 12px 34px;
+}
+.itemsNone {
+  margin: 6px 4px;
+  font-size: 0.89rem;
+  line-height: 1.65;
+  color: var(--sub);
+}
+.roundsCard {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 8px;
+  padding: 14px 16px;
+  border: 1px dashed color-mix(in oklab, var(--fg) 16%, transparent);
+  border-radius: 14px;
+}
+.roundsCard > i {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  color: var(--accent);
+  background: var(--soft);
+}
+.roundsCard > span {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+}
+.roundsCard b {
+  font-weight: 600;
+}
+.roundsCard small {
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: var(--sub);
+}
+.roundsCard button {
+  flex: none;
+}
+.itemSection > .roundsCard {
+  margin-top: 0;
+}
+
+/* All bots on one page. */
+.todayLink .botRow {
+  height: 32px;
+  font-size: 0.89rem;
+}
+.todayLink .botRow > svg {
+  flex: none;
+  width: 16px;
+  margin-inline: 7px;
+  color: var(--sub);
+}
+.todayLink .botRow > .grow {
+  text-align: left;
+}
+.todayLink .botRow[aria-current='true'] {
+  font-weight: 600;
+}
+.todaySun {
+  width: 17px;
+  height: 17px;
+  color: var(--accent);
+}
+.todayTalk {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 50px;
+  border-radius: 14px;
+  background: var(--raised);
+  box-shadow: 0 0 0 1px var(--rule);
+}
+button.todayTalk,
+.todayTalk > button:first-child {
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 6px 14px;
+  text-align: left;
+}
+.todayTalk > button:first-child {
+  flex: 1;
+  min-width: 0;
+  min-height: 50px;
+  border-radius: 14px;
+}
+.todayTalk > .iconButton {
+  margin-right: 8px;
+}
+.todayTalk[data-state='waiting'] {
+  --under: var(--raised);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--warn) 38%, var(--rule));
+}
+.todayTalk span:not(.faceBox, .faceState) {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.todayTalk b {
+  font-weight: 600;
+}
+.todayTalk small {
+  font-size: 0.82rem;
+  color: var(--sub);
+}
+.todayTalk time {
+  color: var(--accent);
+}
+.todayQuiet {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 34px 0 18px;
+  text-align: center;
+}
+.todayQuiet > span {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.todayQuiet h2 {
+  font-size: 1.2rem;
+  font-weight: 640;
+}
+.todayQuiet p {
+  margin: 0;
+  color: var(--sub);
+}
+
+/* A request to a bot within another conversation, and what the bot says to it. */
+.handoff {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 26px;
+}
+.handAsk {
+  display: grid;
+  justify-items: end;
+  min-width: 0;
+}
+.handAsk > small {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0 6px 5px 0;
+  font-size: 0.79rem;
+  color: var(--sub);
+}
+.handAsk > small svg {
+  width: 13px;
+  height: 13px;
+  color: var(--accent);
+}
+.handAsk .folding {
+  max-width: 92%;
+  padding: 11px 16px;
+  border-radius: 14px;
+  background: var(--muted);
+}
+/* What a bot asked of another one stands on its own side. */
+.handoff[data-by] .handAsk {
+  justify-items: start;
+}
+.handoff[data-by] .handAsk .folding {
+  background: var(--well);
+}
+.folding {
+  min-width: 0;
+}
+.folding[data-folded='true'] {
+  overflow: hidden;
+  mask-image: linear-gradient(#000 72%, transparent);
+}
+.handBack {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 9px 9px 9px 13px;
+  border-radius: 14px;
+  background: var(--raised);
+  box-shadow: 0 0 0 1px var(--rule);
+  transition: box-shadow 0.2s;
+  animation: rise var(--calm) var(--out);
+}
+.handBack > header {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  min-height: 30px;
+}
+.handBack > header b {
+  min-width: 0;
+  font-weight: 620;
+}
+.handBack > header time {
+  flex: none;
+  font-size: 0.79rem;
+  color: var(--faint);
+}
+.handBack > header .iconButton {
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+}
+.handBack > header .iconButton svg {
+  width: 15px;
+  height: 15px;
+}
+.handBack > header .primary {
+  min-height: 30px;
+}
+.handState {
+  flex: none;
+  font-size: 0.82rem;
+  color: var(--sub);
+  animation: rise 0.18s var(--out);
+}
+.handFace {
+  display: grid;
+}
+.handoff[data-state='working'] .handFace {
+  animation: handWork 1.6s ease-in-out infinite;
+}
+.handoff[data-state='working'] .handState {
+  color: var(--accent);
+}
+.handoff[data-state='asks'] .handBack {
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--warn) 45%, var(--rule));
+}
+.handoff[data-state='asks'] .handState {
+  color: var(--warn);
+}
+.handoff[data-state='failed'] .handState,
+.handTrouble {
+  color: var(--bad);
+}
+.handoff:is([data-state='gone'], [data-state='interrupted']) .handFace {
+  opacity: 0.55;
+}
+.handBack > .folding {
+  padding: 0 6px 5px 0;
+}
+.handBack .prose > :first-child {
+  margin-top: 0;
+}
+.handBack .prose > :last-child {
+  margin-bottom: 0;
+}
+.handBack > .quietButton {
+  justify-self: start;
+}
+.handTrouble {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@keyframes handWork {
+  50% {
+    translate: 0 -2px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .handoff[data-state='working'] .handFace {
+    animation: none;
+  }
+}
+
+/* Several bots in one conversation. */
+.faces {
+  --size: 20px;
+  width: 30px;
+  height: 30px;
+}
+.faces > .faceBox {
+  grid-area: 1 / 1;
+}
+.faces > .faceBox .face {
+  box-shadow: 0 0 0 1.5px var(--under, var(--panel));
+}
+.faces > .faceBox:nth-of-type(1) {
+  place-self: start;
+}
+.faces > .faceBox:nth-of-type(2) {
+  place-self: end;
+}
+.faces[data-many='3'] > .faceBox:nth-of-type(1) {
+  place-self: start center;
+}
+.faces[data-many='3'] > .faceBox:nth-of-type(2) {
+  place-self: end start;
+}
+.faces[data-many='3'] > .faceBox:nth-of-type(3) {
+  place-self: end;
+}
+.bots .faces[data-many='3'] > .faceBox .face {
+  width: 17px !important;
+  height: 17px !important;
+}
+.menuIcon .faces .faceBox {
+  width: 13px;
+}
+.menuIcon .faces {
+  width: 18px;
+  height: 18px;
+}
+.roomIntro .faces {
+  display: flex;
+  width: auto;
+  height: auto;
+}
+.roomIntro .faces > .faceBox {
+  --under: var(--bg);
+  animation: grow 0.4s var(--spring) backwards;
+}
+.roomIntro .faces > .faceBox + .faceBox {
+  margin-left: -10px;
+}
+.roomIntro .faces > .faceBox .face {
+  box-shadow: 0 0 0 3px var(--bg);
+}
+.roomIntro .faces > .faceBox:nth-of-type(2) {
+  animation-delay: 60ms;
+}
+.roomIntro .faces > .faceBox:nth-of-type(3) {
+  animation-delay: 120ms;
+}
+.roomIntro .faces > .faceBox:nth-of-type(n + 4) {
+  animation-delay: 180ms;
+}
+.roomPeople {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+.roomPeople .iconButton {
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+}
+@container center (max-width: 620px) {
+  .roomPeople .iconButton:nth-child(n + 4) {
+    display: none;
+  }
+}
+
+/* Choosing who is there, and who answers. */
+.roomForm > p {
+  margin: 0;
+  font-size: 0.89rem;
+  line-height: 1.6;
+  color: var(--sub);
+  text-wrap: pretty;
+}
+.roomForm .field > span small {
+  margin-left: 8px;
+  font-weight: 400;
+  color: var(--sub);
+}
+.roomPick {
+  display: grid;
+  gap: 2px;
+  max-height: 250px;
+  padding: 4px;
+  overflow-y: auto;
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+.roomPick > button {
+  justify-content: flex-start;
+  gap: 11px;
+  min-height: 46px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  text-align: left;
+}
+.roomPick > button:active:not(:disabled) {
+  transform: none;
+}
+.roomPick .grow {
+  display: grid;
+  min-width: 0;
+}
+.roomPick b {
+  font-weight: 560;
+}
+.roomPick small {
+  font-size: 0.79rem;
+  font-weight: 400;
+  color: var(--sub);
+}
+.roomPick > button[aria-pressed='true'] {
+  --under: var(--soft);
+  background: var(--soft);
+}
+.takenParts {
+  display: grid;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--well);
+}
+.takenParts h3 {
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+.takenParts small {
+  font-size: 0.79rem;
+  color: var(--sub);
+}
+.takenParts section > ul:not(.skillChips) {
+  display: grid;
+  gap: 10px;
+  max-height: 260px;
+  margin: 8px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.takenParts section > ul:not(.skillChips) > li {
+  display: flex;
+  align-items: start;
+  gap: 10px;
+}
+.takenParts li > svg {
+  margin-top: 3px;
+}
+.takenParts li p {
+  margin: 2px 0 0;
+  font-size: 0.86rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.takenParts li > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--sub);
+}
+.takenParts li > span {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.takenParts li b {
+  font-size: 0.89rem;
+  font-weight: 560;
+}
+.takenParts .skillChips {
+  margin: 6px 0 0;
+}
+.takenParts .skillChips li {
+  background: var(--raised);
+}
+.skillPicker .roomPick {
+  max-height: min(46vh, 420px);
+  align-content: start;
+}
+.skillPicker .findBox {
+  width: 100%;
+}
+.skillFrom {
+  flex: none;
+}
+.skillsNone {
+  padding: 18px 12px;
+  color: var(--sub);
+}
+.skillChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+}
+.skillChips li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 28px;
+  padding: 0 2px 0 10px;
+  border-radius: 9px;
+  font-size: 0.86rem;
+  background: var(--well);
+}
+.skillChips li[data-gone='true'] > span {
+  color: var(--faint);
+  text-decoration: line-through;
+}
+.skillChips small {
+  flex: none;
+  font-size: 0.79rem;
+  color: var(--warn);
+}
+.skillChips .iconButton {
+  width: 24px;
+  height: 24px;
+  min-height: 24px;
+}
+.skillChips svg {
+  width: 13px;
+  height: 13px;
+}
+.roomTick {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 7px;
+  color: var(--bg);
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--fg) 22%, transparent);
+  transition:
+    background var(--quick),
+    box-shadow var(--quick);
+}
+.roomPick > button[aria-pressed='true'] .roomTick {
+  background: var(--accent);
+  box-shadow: none;
+}
+.roomTick svg {
+  width: 13px;
+  height: 13px;
+  animation: grow 0.2s var(--spring);
+}
+.roomWho {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(138px, 1fr));
+  gap: 8px;
+}
+.roomWho > button {
+  display: grid;
+  gap: 3px;
+  align-content: start;
+  justify-items: start;
+  height: auto;
+  padding: 11px 12px;
+  border-radius: 12px;
+  text-align: left;
+  white-space: normal;
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+.roomWho > button > svg {
+  margin-bottom: 4px;
+  color: var(--sub);
+}
+.roomWho b {
+  font-size: 0.87rem;
+  font-weight: 600;
+}
+.roomWho small {
+  font-size: 0.79rem;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--sub);
+}
+.roomWho > button[aria-checked='true'] {
+  background: var(--soft);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.roomWho > button[aria-checked='true'] > svg {
+  color: var(--accent);
+}
+.roomMode {
+  gap: 6px;
+}
+.roomMode svg {
+  width: 14px;
+  height: 14px;
+}
+.roomMode svg:last-child {
+  width: 12px;
+  height: 12px;
+  color: var(--faint);
+}
+
+/* What they say reads as a talk: a face, a name and the words. */
+.handoff[data-room] {
+  margin-bottom: 20px;
+}
+.handoff[data-room] .handBack {
+  gap: 3px;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.handoff[data-room] .handBack > :is(.folding, .quietButton) {
+  margin-left: 35px;
+}
+.handoff[data-room] .handBack > header small {
+  flex: 0 1 auto;
+  font-size: 0.79rem;
+  color: var(--sub);
+}
+.handoff[data-room] .handBack > header .iconButton {
+  opacity: 0;
+}
+.handoff[data-room]:is(:hover, :focus-within) .handBack > header .iconButton,
+.handoff[data-room][data-state='working'] .handBack > header .iconButton {
+  opacity: 1;
+}
+.roomQuiet {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+  margin: 0 0 12px 3px;
+  font-size: 0.86rem;
+  color: var(--faint);
+  animation: rise var(--calm) var(--out);
+}
+.roomQuiet b {
+  font-weight: 560;
+  color: var(--sub);
+}
+.roomQuiet .face {
+  opacity: 0.6;
+}

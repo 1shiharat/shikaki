@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>org.shikaki.studio.voice</string>
+<key>NSMicrophoneUsageDescription</key><string>Dictation and spoken conversations, heard on this Mac only</string>
+<key>NSSpeechRecognitionUsageDescription</key><string>Convert speech into text on this Mac</string>
+</dict></plist>

@@ -1,0 +1,5 @@
+{
+  "name": "Coder",
+  "permissions": ["provider"],
+  "provider": {"connection": "Ollama", "model": "qwen2.5-coder"}
+}

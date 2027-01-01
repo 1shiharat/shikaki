@@ -1,0 +1,643 @@
+<!doctype html>
+<html lang="{{lang}}">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <title>
+      {{Shikaki｜組織が自分で持つ、エージェント開発環境||Shikaki | The agentic development environment your
+      organization owns}}
+    </title>
+    <meta
+      name="description"
+      content="{{依頼、差分、テスト結果、承認をひとつの仕事に残すデスクトップアプリ。Claude Code や Codex をそのまま使えます。1台から、ログインなしで始められます。||A desktop app that keeps the request, the diff, the test results and the approval together as one piece of work. Bring Claude Code, Codex and more. Start on one computer without an account.}}"
+    />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="color-scheme" content="light" />
+    <link rel="canonical" href="https://1shiharat.github.io/shikaki/{{ja.html||}}" />
+    <link rel="alternate" hreflang="en" href="https://1shiharat.github.io/shikaki/" />
+    <link rel="alternate" hreflang="ja" href="https://1shiharat.github.io/shikaki/ja.html" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Shikaki" />
+    <meta
+      property="og:description"
+      content="{{AIが替わっても、人が替わっても、仕事は続く。||The agent changes. The owner changes. The work goes on.}}"
+    />
+    <meta property="og:image" content="https://1shiharat.github.io/shikaki/share-{{lang}}.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="preload" href="bold.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="style.css" />
+    <script src="site.js" defer></script>
+  </head>
+  <body>
+    {{sprite}}
+    <a class="skip" href="#main">{{本文へ移る||Skip to content}}</a>
+    <nav class="bar" aria-label="{{サイト||Site}}">
+      <a class="brand" href="#main"><img src="icon.svg" alt="" width="28" height="28" />Shikaki</a>
+      <div class="places">
+        <a href="#agents">{{使えるAI||Agents}}</a>
+        <a href="#access">{{許可||Permissions}}</a>
+        <a href="#team">{{組織で使う||For teams}}</a>
+        <a href="#features">{{機能||Features}}</a>
+      </div>
+      <a class="language" href="{{index.html||ja.html}}" lang="{{en||ja}}" hreflang="{{en||ja}}"
+        >{{English||日本語}}</a
+      >
+      <a class="source" href="https://github.com/1shiharat/shikaki">GitHub</a>
+      <a class="button small" href="#download">{{ダウンロード||Download}}</a>
+    </nav>
+
+    <main id="main">
+      <header class="hero">
+        <svg class="fold" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+          <path pathLength="1" d="M1660 90H1130L830 330l720 300-300 270H-60" />
+        </svg>
+        <h1>
+          {{<span>AIが替わっても、</span><span>人が替わっても、</span><br /><span>仕事は続く。</span>||<span
+            >The agent changes.</span
+          >
+          <span>The owner changes.</span><br /><span>The work goes on.</span>}}
+        </h1>
+        <div class="opening">
+          <p>
+            {{Shikaki
+            は、組織が自分で持つエージェント開発環境です。依頼、差分、テスト結果、承認をひとつの仕事に残し、次の人とAIがそこから再開できます。||Shikaki
+            is the agentic development environment your organization owns. It keeps the request, the diff, the
+            test results and the approval together, so the next person and the next agent can pick up from
+            there.}}
+          </p>
+          <div class="begin">
+            <div class="actions">
+              <a
+                class="button"
+                href="https://github.com/1shiharat/shikaki/releases/download/v{{version}}/Shikaki-{{version}}-mac-arm64.dmg"
+                >{{icon download}}{{Mac版をダウンロード||Download for Mac}}</a
+              >
+              <a class="button quiet" href="https://github.com/1shiharat/shikaki"
+                >{{ソースを見る||View source}}</a
+              >
+            </div>
+            <small
+              >{{Apple シリコン、macOS 13以降。無料、MITライセンス。||Apple silicon, macOS 13 or later. Free,
+              MIT licensed.}}</small
+            >
+          </div>
+        </div>
+
+        <section
+          class="demo"
+          id="demo"
+          data-step="1"
+          aria-label="{{ひとつの仕事が、別の人とAIに渡って承認されるまで||One piece of work, from the first request to approval by way of another person and another agent}}"
+        >
+          <div class="steps">
+            <button type="button" data-go="1" aria-pressed="true">
+              <b>{{頼む||Ask}}</b><span>{{Sky が Codex に||Sky, with Codex}}</span>
+            </button>
+            <button type="button" data-go="2" aria-pressed="false">
+              <b>{{確かめる||Check}}</b><span>{{差分とテスト結果||Diff and test results}}</span>
+            </button>
+            <button type="button" data-go="3" aria-pressed="false">
+              <b>{{引き継ぐ||Hand off}}</b><span>{{Morgan が Claude Code で||Morgan, with Claude Code}}</span>
+            </button>
+            <button type="button" data-go="4" aria-pressed="false">
+              <b>{{承認する||Approve}}</b><span>{{頼んだ Sky が確認||Sky, who asked for it}}</span>
+            </button>
+            <button
+              type="button"
+              class="pause"
+              data-pause
+              hidden
+              aria-label="{{自動再生を止める||Pause}}"
+              data-play="{{自動で再生する||Play}}"
+              data-stop="{{自動再生を止める||Pause}}"
+            >
+              <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" /></svg
+              ><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+            </button>
+          </div>
+
+          <div class="window">
+            <aside class="side">
+              <div class="lights" aria-hidden="true"><i></i><i></i><i></i></div>
+              <div class="modes">
+                <span>{{icon message-square}}{{チャット||Chat}}</span
+                ><span>{{icon sparkles}}{{おまかせ||Inbox}}</span
+                ><span class="on">{{icon code-xml}}{{開発||Code}}</span>
+              </div>
+              <div class="new">{{icon square-pen}}{{新しい会話||New chat}}</div>
+              <p class="group">{{icon folder-git-2}}Studio</p>
+              <p class="branch">{{icon git-branch}}dialog-focus</p>
+              <div class="chat on">
+                <b>{{ダイアログのキーボード操作||Dialog keyboard navigation}}</b
+                ><small data-at="1">Codex · {{作業中||Working}}</small
+                ><small data-at="2 4">Codex · {{完了||Done}}</small
+                ><small data-at="3">Claude Code · {{完了||Done}}</small>
+              </div>
+              <div class="chat" data-at="1 2 4">
+                <b>{{README のサンプルを更新||Update the README sample}}</b
+                ><small>{{最初の依頼を書く||Write the first request}}</small>
+              </div>
+              <div class="person">
+                <span class="face sky" data-at="1 2 4">S</span><span class="face morgan" data-at="3">M</span>
+                <span><b data-at="1 2 4">Sky</b><b data-at="3">Morgan</b><small>Studio</small></span>
+              </div>
+            </aside>
+
+            <div class="talk">
+              <p class="title">{{ダイアログのキーボード操作||Dialog keyboard navigation}}</p>
+              <div class="log">
+                <p class="say" data-at="1 2">
+                  {{Escでダイアログを閉じたら、開いたボタンにフォーカスを戻して。||When Escape closes a
+                  dialog, return focus to the button that opened it.}}
+                </p>
+                <div class="card" data-at="1 2">
+                  <p class="cardTitle">{{icon list-checks}}<b>{{計画||Plan}}</b><i class="meter"></i></p>
+                  <p class="task">{{icon circle-check}}{{閉じる処理を確認||Read how dialogs close}}</p>
+                  <p class="task late">
+                    {{icon circle-check}}{{フォーカスの戻り先を保存||Remember where focus was}}
+                  </p>
+                </div>
+                <p class="working" data-at="1">
+                  <i></i><i></i><i></i>{{dialog.ts を読んでいます||Reading dialog.ts}}
+                </p>
+                <div class="card code" data-at="2">
+                  <p class="cardTitle">
+                    {{icon file-diff}}src/dialog.ts<span class="plus">+2</span><span class="minus">−1</span>
+                  </p>
+                  <pre><del>- dialog.close()</del><ins>+ dialog.close()</ins><ins>+ opener?.focus()</ins></pre>
+                </div>
+                <p data-at="2">
+                  {{閉じたあと、開いたボタンにフォーカスが戻るようにしました。||Focus now returns to the
+                  button that opened the dialog.}}
+                </p>
+
+                <div class="card packet" data-at="3">
+                  <p class="cardTitle">{{icon send}}<b>{{Sky からの引き継ぎ||Handed off by Sky}}</b></p>
+                  <dl>
+                    <div>
+                      <dt>{{現状||Progress}}</dt>
+                      <dd>{{ダイアログは対応済み||Dialogs are done}}</dd>
+                    </div>
+                    <div>
+                      <dt>{{決めたこと||Decisions}}</dt>
+                      <dd>{{開いたボタンへ戻す||Return to the opener}}</dd>
+                    </div>
+                    <div class="ask">
+                      <dt>{{未解決||Open questions}}</dt>
+                      <dd>{{メニューもEscで閉じるか||Should Escape close menus too?}}</dd>
+                    </div>
+                    <div>
+                      <dt>{{ファイル||Files}}</dt>
+                      <dd><code>src/dialog.ts</code></dd>
+                    </div>
+                  </dl>
+                </div>
+                <p class="say" data-at="3">
+                  {{メニューにも同じ動きを入れて、テストを足して。||Do the same for menus, and add a test.}}
+                </p>
+                <p data-at="3">
+                  {{メニューもEscで閉じ、元のボタンに戻るようにしました。テストを2件追加しました。||Menus now
+                  close on Escape and return focus as well. I added two tests.}}
+                </p>
+                <div class="card" data-at="3">
+                  <p class="cardTitle">
+                    {{icon file-diff}}src/menu.ts<span class="plus">+3</span><span class="minus">−1</span>
+                  </p>
+                </div>
+
+                <div class="card packet" data-at="4">
+                  <p class="cardTitle">
+                    {{icon inbox}}<b>{{Morgan から確認の依頼||Morgan asks for your review}}</b>
+                  </p>
+                  <dl>
+                    <div class="ask">
+                      <dt>{{成果||Result}}</dt>
+                      <dd>
+                        {{メニューもEscで閉じ、元のボタンへ戻る||Escape closes menus and returns focus}}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>{{ファイル||Files}}</dt>
+                      <dd><code>src/dialog.ts</code><br /><code>src/menu.ts</code></dd>
+                    </div>
+                  </dl>
+                </div>
+                <p class="verdict" data-at="4">
+                  {{icon circle-check}}{{証拠を確かめて承認しました||You checked the evidence and approved
+                  it}}
+                </p>
+              </div>
+              <div class="composer">
+                <span
+                  >{{依頼を入力（@ でファイル、/ で命令）||Ask anything (@ for files, / for commands)}}</span
+                >
+                <div>
+                  {{icon plus}}<span class="access"
+                    >{{icon pencil}}{{フォルダ内を編集||Edit this folder}}</span
+                  ><b data-at="1 2 4">Codex</b><b class="swap" data-at="3">Claude Code</b
+                  ><i class="go">{{icon arrow-up}}</i>
+                </div>
+              </div>
+            </div>
+
+            <aside class="work">
+              <p class="tab">{{icon list-checks}}{{仕事||Work}}</p>
+              <ol class="progress">
+                <li>{{作業中||In progress}}</li>
+                <li>{{確認待ち||To review}}</li>
+                <li>{{完了||Done}}</li>
+              </ol>
+              <h2>{{やること||Goal}}</h2>
+              <p>{{キーボードだけで操作できるようにする||Make every dialog work from the keyboard}}</p>
+              <h2>{{担当||Owner}}</h2>
+              <p class="owner">
+                <span data-at="1 2"><i class="face sky">S</i>Sky, Codex</span
+                ><span class="swap" data-at="3 4"><i class="face morgan">M</i>Morgan, Claude Code</span>
+              </p>
+              <h2>{{確認の記録||Evidence}}</h2>
+              <p class="none" data-at="1">{{まだありません||Nothing yet}}</p>
+              <p class="proof" data-at="2 3 4">
+                {{icon flask-conical}}<span
+                  >{{ダイアログの操作||Dialog navigation}}<b>{{4件成功||4 passed}}</b></span
+                >
+              </p>
+              <p class="proof" data-at="4">
+                {{icon flask-conical}}<span
+                  >{{メニューの操作||Menu navigation}}<b>{{2件成功||2 passed}}</b></span
+                >
+              </p>
+              <p class="stamp" data-at="4">{{icon circle-check}}{{Sky が承認しました||Approved by Sky}}</p>
+            </aside>
+          </div>
+          <p class="note">
+            {{アプリの画面をもとに作った動く見本です。人物と内容は架空です。<a
+              href="https://github.com/1shiharat/shikaki/blob/main/docs/SCREENS.md"
+              >実際の画面を見る</a
+            >||A moving example drawn from the app, with fictional people and content.
+            <a href="https://github.com/1shiharat/shikaki/blob/main/docs/SCREENS.md">See real screenshots</a
+            >}}
+          </p>
+        </section>
+      </header>
+
+      <section class="agents" id="agents">
+        <h2>{{<span>いつものAIを、</span><span>そのまま使う。</span>||Bring the agents you already use.}}</h2>
+        <p class="lead">
+          {{契約もログインも、今のままで構いません。会話ごとに、仕事に合うAIを選べます。||Keep your
+          subscriptions and sign-ins as they are. Choose the agent that fits the work, chat by chat.}}
+        </p>
+        <div class="depth">
+          <div class="near">
+            <h3>{{アプリの中で対話||Fully inside the app}}</h3>
+            <p><span>Claude Code</span> <span>Codex</span></p>
+            <small
+              >{{許可と質問のカード、計画、サブエージェント、使用量まで画面で扱えます。||Permission and
+              question cards, plans, subagents and usage are part of the screen.}}</small
+            >
+          </div>
+          <div class="mid">
+            <h3>{{ACPでつなぐ||Connected through ACP}}</h3>
+            <p>
+              <span>OpenCode</span> <span>Gemini CLI</span> <span>GitHub Copilot</span> <span>Cursor</span>
+              <span>Antigravity</span> <span>Grok</span> <span>Qwen Code</span> <span>Droid</span>
+              <span>Kiro</span> <span>Goose</span> <span>Cline</span> <span>Kimi</span>
+            </p>
+            <small
+              >{{ほか12種類。端末で動かすCLIも18種類登録しています。||And 12 more. Another 18 command-line
+              agents run in the terminal.}}</small
+            >
+          </div>
+          <div class="far">
+            <h3>{{APIキーか、手元のモデル||API keys and local models}}</h3>
+            <p>
+              <span>OpenAI</span> <span>Anthropic</span> <span>Google</span> <span>OpenRouter</span>
+              <span>Azure OpenAI</span> <span>Amazon Bedrock</span> <span>Vertex AI</span> <span>Groq</span>
+              <span>Mistral</span> <span>DeepSeek</span> <span>xAI</span> <span>Ollama</span>
+              <span>LM Studio</span>
+            </p>
+          </div>
+        </div>
+        <p class="fine">
+          {{実物で動作を確かめたのは Claude Code、Codex、OpenCode
+          です。ほかは模擬の相手でテストしています。||Claude Code, Codex and OpenCode have been checked with
+          the real programs. The others have been tested against stand-ins.}}
+        </p>
+      </section>
+
+      <section class="access-section" id="access">
+        <div>
+          <h2>
+            {{<span>どこまで任せるかは、</span><span>会話ごとに決める。</span>||Decide how far each chat may
+            go.}}
+          </h2>
+          <p class="lead">
+            {{許可は3段階です。押して、AIの動きがどう変わるか試してください。||There are three levels. Try
+            them to see what the agent may do.}}
+          </p>
+          <p class="fine">
+            {{「全て許可」は、組織やフォルダの方針で使えなくできます。||An organization or folder policy can
+            rule out “Allow everything”.}}
+          </p>
+        </div>
+        <div class="gate" data-level="edit">
+          <div class="levels" role="group" aria-label="{{許可||Access}}">
+            <button type="button" data-level="read" aria-pressed="false">{{読み取りのみ||Read only}}</button>
+            <button type="button" data-level="edit" aria-pressed="true">
+              {{フォルダ内を編集||Edit this folder}}
+            </button>
+            <button type="button" data-level="full" aria-pressed="false">
+              {{全て許可||Allow everything}}
+            </button>
+          </div>
+          <ul
+            aria-live="polite"
+            data-go="{{そのまま進む||Goes ahead}}"
+            data-ask="{{カードで聞く||Asks you first}}"
+            data-no="{{しない||Not allowed}}"
+          >
+            <li data-read="go" data-edit="go" data-full="go">
+              {{icon file-search}}<span>{{フォルダのファイルを読む||Read files in the folder}}</span
+              ><b class="go">{{そのまま進む||Goes ahead}}</b>
+            </li>
+            <li data-read="no" data-edit="go" data-full="go">
+              {{icon file-pen}}<span>{{フォルダのファイルを書き換える||Change files in the folder}}</span
+              ><b class="go">{{そのまま進む||Goes ahead}}</b>
+            </li>
+            <li data-read="no" data-edit="ask" data-full="go">
+              {{icon terminal}}<span
+                >{{許可の要るコマンドを実行する||Run a command that needs permission}}</span
+              ><b class="ask">{{カードで聞く||Asks you first}}</b>
+            </li>
+            <li data-read="no" data-edit="ask" data-full="go">
+              {{icon folder-output}}<span
+                >{{フォルダの外を書き換える||Change something outside the folder}}</span
+              ><b class="ask">{{カードで聞く||Asks you first}}</b>
+            </li>
+          </ul>
+          <p class="fine">{{Claude Code と Codex の場合||With Claude Code and Codex}}</p>
+        </div>
+      </section>
+
+      <section class="team" id="team">
+        <h2>
+          {{<span>1人で始めて、</span><span>必要になったら</span><span>組織につなぐ。</span>||Start alone.
+          Connect a team when you need one.}}
+        </h2>
+        <p class="lead">
+          {{つなぐ先は、自分たちで用意したサーバーです。何が外に出て、何が手元に残るかを先に見せます。||The
+          server is one you run yourselves. See what leaves the computer, and what stays, before you
+          connect.}}
+        </p>
+        <div class="border" data-mode="team">
+          <div class="levels" role="group" aria-label="{{使い方||How you use it}}">
+            <button type="button" data-mode="solo" aria-pressed="false">{{1人で使う||On my own}}</button>
+            <button type="button" data-mode="team" aria-pressed="true">{{組織で使う||With a team}}</button>
+          </div>
+          <div class="sides">
+            <div class="stay">
+              <h3>{{icon laptop}}{{このPCに残る||Stays on this computer}}</h3>
+              <ul>
+                <li>{{会話の本文||Conversations}}</li>
+                <li>{{ファイルと差分||Files and diffs}}</li>
+                <li>{{端末の出力||Terminal output}}</li>
+                <li>{{APIキー||API keys}}</li>
+              </ul>
+            </div>
+            <div class="leave" aria-live="polite">
+              <h3>{{icon server}}{{組織のサーバーへ||Goes to your server}}</h3>
+              <ul data-for="team">
+                <li>{{使ったAIとモデル||Agent and model}}</li>
+                <li>{{アカウントの種別||Account type}}</li>
+                <li>{{トークンと時刻||Tokens and time}}</li>
+                <li>{{成否と所要時間||Result and duration}}</li>
+                <li>{{端末とプロジェクトの番号||Device and project ID}}</li>
+              </ul>
+              <p data-for="solo" hidden>
+                {{送るものはありません。アカウントもサーバーも不要です。||Nothing. You need no account and no
+                server.}}
+              </p>
+            </div>
+          </div>
+          <p class="fine">
+            {{本文を集めるのは、組織と本人の両方が同意したときだけです。自分で送った引き継ぎや成果物は、相手に届きます。外部のAIを使う場合、依頼の内容はそのAIの提供元に送られます。||Conversation
+            text is collected only when both the organization and the person agree. Handoffs and documents you
+            send do reach the recipient. When you use an external agent, your request goes to its provider.}}
+          </p>
+        </div>
+        <div class="duties">
+          <div>
+            <h3>{{費用を見る||See the cost}}</h3>
+            <p>
+              {{人、チーム、AI、モデルごとの回数と推定費用。単価が分からないものは「不明」と出します。||Requests
+              and estimated cost by person, team, agent and model. An unknown price is shown as unknown.}}
+            </p>
+          </div>
+          <div>
+            <h3>{{方針を決める||Set the policy}}</h3>
+            <p>
+              {{使ってよいAIとモデル、予算の警告と上限、必要な承認を決めます。||Choose the agents and models
+              people may use, budget warnings and limits, and required approvals.}}
+            </p>
+          </div>
+          <div>
+            <h3>{{手順を配る||Share what worked}}</h3>
+            <p>
+              {{うまくいった手順やスキルを、別の人が確認してからチームに配ります。||Turn a good fix into a
+              playbook. Someone else reviews it before the team gets it.}}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="features" id="features">
+        <h2>
+          {{<span>開発の道具も、</span><span>同じ画面に。</span>||The rest of your tools, in the same
+          window.}}
+        </h2>
+        <div class="palette">
+          <label class="find" hidden
+            >{{icon search}}<input
+              type="search"
+              autocomplete="off"
+              placeholder="{{機能を探す||Find a feature}}"
+              aria-label="{{機能を探す||Find a feature}}"
+          /></label>
+          <ul>
+            <li>
+              {{icon git-branch}}<b>{{作業ツリー||Worktrees}}</b
+              ><span
+                >{{同じ依頼を複数のAIに同時に頼み、結果を比べる||Give several agents the same request at once
+                and compare}}</span
+              >
+            </li>
+            <li>
+              {{icon file-diff}}<b>{{変更とGit||Changes and Git}}</b
+              ><span
+                >{{差分の確認からコミット、push、競合の解消まで||From reviewing a diff to commit, push and
+                conflicts}}</span
+              >
+            </li>
+            <li>
+              {{icon git-pull-request}}<b>{{PRと課題||Pull requests and issues}}</b
+              ><span
+                >{{GitHubのレビュー待ちから作業を始める||Start work from what is waiting on GitHub}}</span
+              >
+            </li>
+            <li>
+              {{icon globe}}<b>{{ブラウザ||Browser}}</b
+              ><span>{{要素を選んでAIに直してもらう||Point at an element and ask for a change}}</span>
+            </li>
+            <li>
+              {{icon square-terminal}}<b>{{端末||Terminal}}</b
+              ><span>{{1つのタブを8枚まで分割||Up to eight panes in one tab}}</span>
+            </li>
+            <li>
+              {{icon inbox}}<b>{{おまかせ||Inbox}}</b
+              ><span
+                >{{届いた連絡を読み、AIの下書きを確認して送る||Read messages, check the drafted reply and send
+                it}}</span
+              >
+            </li>
+            <li>
+              {{icon calendar-clock}}<b>{{予定||Schedules}}</b
+              ><span>{{決めた時刻や間隔でAIに頼む||Ask an agent at a set time or interval}}</span>
+            </li>
+            <li>
+              {{icon bot}}<b>{{ボット||Bots}}</b
+              ><span
+                >{{役割と記憶を持ち、きっかけに応じて動くAI||Agents with a role and memory that act on a
+                trigger}}</span
+              >
+            </li>
+            <li>
+              {{icon shapes}}<b>{{キャンバス||Canvas}}</b
+              ><span>{{付箋や図を、AIと同じ面に描く||Draw notes and diagrams alongside the agent}}</span>
+            </li>
+            <li>
+              {{icon smartphone}}<b>{{スマホ||Phone}}</b
+              ><span
+                >{{同じLANのスマホから、許可や質問に答える||Answer permissions and questions on the same
+                network}}</span
+              >
+            </li>
+            <li>
+              {{icon audio-lines}}<b>{{声で話す||Voice}}</b
+              ><span>{{Macの中だけで聞き取りと読み上げ||Speech is heard and spoken on your Mac only}}</span>
+            </li>
+            <li>
+              {{icon rotate-ccw-clock}}<b>{{過去の会話||Past chats}}</b
+              ><span
+                >{{Claude Code と Codex の会話を引き継ぐ||Continue chats from Claude Code and Codex}}</span
+              >
+            </li>
+            <li>
+              {{icon puzzle}}<b>{{拡張||Extensions}}</b
+              ><span>{{MCP、スキル、プラグイン、テーマ||MCP, skills, plugins and themes}}</span>
+            </li>
+            <li>
+              {{icon languages}}<b>{{9言語||Nine languages}}</b
+              ><span>{{明るい、暗い、高コントラストの表示||Light, dark and high contrast}}</span>
+            </li>
+          </ul>
+          <p class="empty" hidden>
+            {{見つかりません。別の言葉で探してください。||Nothing found. Try another word.}}
+          </p>
+        </div>
+        <p>
+          <a class="more" href="https://github.com/1shiharat/shikaki/blob/main/docs/GUIDE.md"
+            >{{使い方をすべて読む||Read the full guide}}{{icon arrow-right}}</a
+          >
+        </p>
+      </section>
+
+      <section class="download" id="download">
+        <div class="get">
+          <img src="icon.svg" alt="" width="88" height="88" />
+          <h2>{{まずは、1台から。||Start with one computer.}}</h2>
+          <a
+            class="button"
+            href="https://github.com/1shiharat/shikaki/releases/download/v{{version}}/Shikaki-{{version}}-mac-arm64.dmg"
+            >{{icon download}}{{Mac版をダウンロード||Download for Mac}}</a
+          >
+          <p>
+            {{バージョン {{version}}、Apple シリコン、macOS
+            13以降。Appleの公証済み。更新はGitHubから自動で届き、設定で止められます。||Version {{version}},
+            Apple silicon, macOS 13 or later. Notarized by Apple. Updates come from GitHub by themselves, and
+            you can turn that off in Settings.}}
+          </p>
+          <p>
+            <a
+              href="https://github.com/1shiharat/shikaki/releases/download/v{{version}}/Shikaki-{{version}}-mac-arm64.sha256"
+              >SHA-256</a
+            ><a href="https://github.com/1shiharat/shikaki/releases">{{すべての版||All releases}}</a>
+          </p>
+        </div>
+        <div class="others">
+          <dl>
+            <div>
+              <dt>Windows</dt>
+              <dd>
+                {{準備中です。インストーラーは作成できていますが、実機で確かめてから公開します。||Not
+                available yet. The installer builds, and we will release it after testing on real computers.}}
+              </dd>
+            </div>
+            <div>
+              <dt>{{Intel Mac、Linux||Intel Mac and Linux}}</dt>
+              <dd>{{ソースから起動してください。動作は未確認です。||Run it from source. Not tested yet.}}</dd>
+            </div>
+            <div>
+              <dt>{{ソースから||From source}}</dt>
+              <dd>
+                {{Node.js 24とGitを用意してください。||You need Node.js 24 and Git.}}
+                <div class="shell">
+                  <pre><code>git clone https://github.com/1shiharat/shikaki
+cd shikaki
+npm ci
+npm start</code></pre>
+                  <button type="button" data-copy hidden data-done="{{コピーしました||Copied}}">
+                    {{コピー||Copy}}
+                  </button>
+                </div>
+                <a href="https://github.com/1shiharat/shikaki/blob/main/{{README.ja.md||README.md}}"
+                  >{{OSごとの準備||Setup for each system}}</a
+                >
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <p class="brand"><img src="icon.svg" alt="" width="24" height="24" />Shikaki</p>
+      <div>
+        <a href="https://github.com/1shiharat/shikaki/blob/main/docs/GUIDE.md">{{使い方||Guide}}</a>
+        <a href="https://github.com/1shiharat/shikaki/blob/main/docs/SECURITY.md"
+          >{{安全設計||Security model}}</a
+        >
+        <a href="https://github.com/1shiharat/shikaki/blob/main/docs/VERIFICATION.md"
+          >{{確かめた範囲||What has been tested}}</a
+        >
+        <a href="https://github.com/1shiharat/shikaki/blob/main/docs/CODE_SIGNING.md">Code signing policy</a>
+        <a href="https://github.com/1shiharat/shikaki/issues">GitHub Issues</a>
+        <a href="https://github.com/1shiharat/shikaki/blob/main/SECURITY.md"
+          >{{脆弱性の報告||Report a vulnerability}}</a
+        >
+      </div>
+      <p>
+        {{copyright}}<br />{{独立したプロジェクトです。製品名は各社の商標です。書体は LINE Seed JP（<a
+          href="OFL.txt"
+          >OFL 1.1</a
+        >）。||An independent project. Product names are trademarks of their owners. Set in LINE Seed JP (<a
+          href="OFL.txt"
+          >OFL 1.1</a
+        >).}}
+      </p>
+    </footer>
+  </body>
+</html>

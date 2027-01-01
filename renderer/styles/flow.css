@@ -1,0 +1,196 @@
+/* A workflow: its phases below each other, everyone at work in them, and one record at a time. */
+.flowBar {
+  flex: none;
+  height: 2px;
+  margin-top: -1px;
+  background: transparent;
+}
+.flowBar b {
+  display: block;
+  height: 100%;
+  border-radius: 0 2px 2px 0;
+  background: var(--accent);
+  transition: width 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.flowBar[data-live='false'] b {
+  opacity: 0.35;
+}
+.flowBody {
+  flex: 1;
+  min-height: 0;
+  padding: 16px 20px 28px;
+  overflow-y: auto;
+}
+.flowAbout {
+  margin: 0 0 16px;
+  color: var(--sub);
+}
+.flowPhase {
+  position: relative;
+  padding: 0 0 18px 20px;
+}
+/* The line that leads from one phase to the next. */
+.flowPhase::before {
+  content: '';
+  position: absolute;
+  top: 9px;
+  bottom: -9px;
+  left: 4px;
+  width: 1px;
+  background: var(--rule);
+}
+.flowPhase:last-of-type::before,
+.flowPhase:has(+ .flowScript)::before {
+  display: none;
+}
+.flowPhase::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  left: 0;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--bg);
+}
+.flowPhase[data-begun='false']::after {
+  background: var(--bg);
+  box-shadow:
+    inset 0 0 0 1.5px var(--faint),
+    0 0 0 3px var(--bg);
+}
+.flowPhase[data-begun='false'] h3 {
+  color: var(--sub);
+  font-weight: 500;
+}
+.flowPhase h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 4px;
+  font-size: 0.92rem;
+  line-height: 1.4;
+}
+.flowPhase h3 small {
+  color: var(--sub);
+  font-weight: 400;
+}
+.flowPhase ul {
+  margin: 0 0 0 -8px;
+  padding: 0;
+  list-style: none;
+}
+.flowPhase li > button {
+  width: 100%;
+  min-height: 44px;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  text-align: left;
+  color: var(--fg);
+}
+.flowPhase li > button:hover:enabled {
+  background: var(--hover);
+}
+.flowPhase li > button:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.flowPhase li > button > :is(svg, .spinner) {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.flowPhase li > button > .spinner {
+  color: var(--accent);
+}
+.flowPhase li > button > svg {
+  color: var(--faint);
+}
+.flowPhase li > button > .okText {
+  color: var(--accent);
+}
+.flowPhase li > button > .warnText {
+  color: var(--bad);
+}
+.flowPhase li .grow {
+  display: grid;
+  min-width: 0;
+}
+.flowPhase li small {
+  color: var(--sub);
+  font-size: 0.8rem;
+}
+.flowPhase li > button > small {
+  flex: none;
+}
+.flowPhase li [data-state='waiting'],
+.flowPhase li [data-state='stopped'] {
+  color: var(--sub);
+}
+.flowPhase li .chevron {
+  width: 12px;
+  opacity: 0;
+  transition: opacity var(--quick);
+}
+.flowPhase li > button:enabled:is(:hover, :focus-visible) .chevron {
+  opacity: 1;
+}
+.flowPhase > .quietButton {
+  margin-left: -8px;
+}
+.flowScript {
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+}
+.flowScript .row {
+  margin-left: -8px;
+}
+.flowScript pre {
+  max-height: 420px;
+  margin: 8px 0 0;
+}
+
+.askPhases {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 6px 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: phase;
+  font-size: 0.88rem;
+}
+.askPhases li {
+  position: relative;
+  counter-increment: phase;
+}
+.askPhases li::before {
+  content: counter(phase) ' ';
+  color: var(--accent);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.askPhases li + li::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: -13px;
+  width: 8px;
+  height: 1px;
+  background: var(--faint);
+}
+.askNote,
+.askFrom {
+  color: var(--sub);
+  font-size: 0.84rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .flowBar b {
+    transition: none;
+  }
+}

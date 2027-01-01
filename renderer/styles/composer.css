@@ -1,0 +1,1135 @@
+.dock {
+  width: min(816px, 100% - 24px);
+  margin: 0 auto;
+  padding: 0 0 18px;
+  flex: none;
+}
+.retryBar,
+.editedBar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 32px;
+  margin: 0 auto 8px;
+  padding: 3px 5px;
+  border-radius: 11px;
+  font-size: 0.86rem;
+  background: var(--well);
+}
+.retryBar {
+  padding: 3px 13px 3px 10px;
+}
+.editedBar > button {
+  min-height: 26px;
+  padding: 2px 8px;
+  flex: none;
+}
+.editedBar > button svg {
+  width: 14px;
+  color: var(--accent);
+}
+.editedBar .fileChips {
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+.composer {
+  position: relative;
+}
+.tray {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0 14px -12px;
+  padding: 4px 6px 16px;
+  border: 1px solid color-mix(in srgb, var(--rule) 80%, transparent);
+  border-bottom: 0;
+  border-radius: 14px 14px 0 0;
+  background: color-mix(in srgb, var(--fg) 4%, var(--bg));
+}
+.tray button {
+  gap: 6px;
+  min-width: 0;
+  min-height: 26px;
+  padding: 0 7px;
+  border-radius: 6px;
+  font-size: 0.86rem;
+  font-weight: 400;
+  color: var(--sub);
+}
+.tray button:is(:hover, [aria-expanded='true']) {
+  color: var(--fg);
+  background: var(--hover);
+}
+.tray button .clip {
+  max-width: 180px;
+}
+.tray svg {
+  width: 14px;
+  height: 14px;
+}
+.tray button > svg:last-child:not(:first-child) {
+  width: 11px;
+  height: 11px;
+  color: var(--faint);
+}
+.tray [data-kept='true'] > svg {
+  color: var(--accent);
+}
+@container center (max-width: 520px) {
+  .tray [data-id='placeChip'] span {
+    display: none;
+  }
+  .tray button .clip {
+    max-width: 110px;
+  }
+}
+.composerBox {
+  position: relative;
+  border-radius: 20px;
+  background: var(--card);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--rule) 90%, transparent),
+    0 1px 2px #0000000a,
+    0 6px 18px #0000000d;
+  transition: box-shadow 0.14s ease;
+}
+:root[data-scheme='dark'] .composerBox {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--fg) 8%, transparent),
+    0 8px 24px #00000047;
+}
+/* The caret says where one writes. The edge only grows darker. */
+.composerBox:has(textarea:focus) {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--fg) 26%, var(--bg)),
+    0 1px 2px #0000000a,
+    0 6px 18px #0000000d;
+}
+:root[data-scheme='dark'] .composerBox:has(textarea:focus) {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--fg) 20%, transparent),
+    0 8px 24px #00000047;
+}
+.composerBox[data-recording='true'] {
+  box-shadow:
+    0 0 0 1.5px var(--bad),
+    0 0 0 5px color-mix(in oklab, var(--bad) 12%, transparent);
+}
+.composer[data-dropping='true'] .composerBox {
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 0 0 7px color-mix(in oklab, var(--accent) 16%, transparent);
+}
+.composerBox > textarea {
+  min-height: 62px;
+  max-height: clamp(168px, 38dvh, 280px);
+  padding: 14px 16px 10px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  resize: none;
+  field-sizing: content;
+  font-size: 1rem;
+  line-height: 1.7;
+}
+.sendBar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px 10px;
+}
+.sendBar .iconButton {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+}
+.sendButton,
+.stopButton {
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  margin-left: 3px;
+  flex: none;
+  border-radius: 50%;
+}
+.sendButton.primary {
+  color: var(--bg);
+  background: var(--fg);
+}
+.sendButton.primary svg {
+  stroke-width: 2.4;
+}
+.sendButton.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--fg) 85%, var(--card));
+}
+.sendButton.primary:active:not(:disabled) {
+  background: color-mix(in srgb, var(--fg) 76%, var(--card));
+  transform: none;
+}
+.sendButton.primary:disabled {
+  color: var(--sub);
+  background: color-mix(in srgb, var(--fg) 10%, transparent);
+  opacity: 1;
+}
+.stopButton {
+  color: var(--bad);
+  background: color-mix(in srgb, #d32222 11%, transparent);
+}
+.stopButton:hover {
+  background: color-mix(in srgb, #d32222 19%, transparent);
+}
+.stopButton:active:not(:disabled) {
+  transform: none;
+}
+.stopButton svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+[data-id='voice'][aria-pressed='true'] {
+  color: #fff;
+  background: #bd362d;
+}
+.suggestions {
+  position: absolute;
+  inset: auto 0 calc(100% + 8px);
+  z-index: 8;
+  display: grid;
+  max-height: 268px;
+  padding: 4px;
+  overflow: auto;
+  border-radius: 10px;
+  background: var(--raised);
+  box-shadow: var(--shadow);
+}
+.suggestions button {
+  justify-content: flex-start;
+  gap: 9px;
+  min-height: 34px;
+  text-align: left;
+}
+.suggestions button:is(:hover, :active) {
+  background: none;
+  transform: none;
+}
+.suggestions button.on {
+  color: inherit;
+  background: var(--soft);
+}
+.suggestions svg {
+  width: 15px;
+  color: var(--sub);
+}
+.suggestions .face svg {
+  width: 100%;
+  color: inherit;
+}
+.suggestions b {
+  flex: 0 1 auto;
+}
+.suggestions small {
+  flex: 1;
+}
+.suggestions button[aria-disabled='true'] {
+  opacity: 0.5;
+}
+.attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 11px 13px 0;
+}
+.attachment {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  max-width: 210px;
+  padding: 4px 28px 4px 5px;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  background: var(--hover);
+}
+.attachment img {
+  width: 32px;
+  height: 32px;
+  object-fit: cover;
+  border-radius: 7px;
+}
+.attachment > svg {
+  width: 15px;
+  margin-left: 5px;
+  color: var(--sub);
+}
+.attachment .iconButton {
+  position: absolute;
+  right: 4px;
+  width: 20px;
+  height: 20px;
+  min-height: 20px;
+}
+.attachment .iconButton svg {
+  width: 12px;
+}
+.gateBar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 28px -12px;
+  padding: 8px 10px 20px 14px;
+  border-radius: 14px 14px 0 0;
+  font-size: 0.89rem;
+  white-space: pre-line;
+  color: var(--warn);
+  background: var(--warnSoft);
+}
+.gateBar > svg {
+  width: 16px;
+  height: 16px;
+}
+.gateBar > span {
+  flex: 1;
+}
+.gateBar button {
+  min-height: 26px;
+  flex: none;
+  background: color-mix(in oklab, var(--warn) 12%, transparent);
+}
+.gateNote {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 0.79rem;
+}
+.gateNote svg {
+  width: 13px;
+  height: 13px;
+  color: var(--accent);
+}
+
+.queued {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  margin: 0 12px 5px;
+  padding: 3px 5px 3px 8px;
+  border-radius: 11px;
+  font-size: 0.89rem;
+  background: var(--well);
+  transition:
+    box-shadow var(--quick),
+    opacity var(--quick);
+}
+.queued[data-mark='before'] {
+  box-shadow: 0 -3px 0 -1px var(--accent);
+}
+.queued[data-mark='after'] {
+  box-shadow: 0 3px 0 -1px var(--accent);
+}
+.queued[draggable='true']:hover .grip {
+  color: var(--sub);
+}
+.queued[data-dragged='true'] {
+  opacity: 0.4;
+}
+.queued > .row {
+  gap: 2px;
+  min-height: 28px;
+}
+.queued .grip {
+  display: flex;
+  margin-right: 4px;
+  color: var(--faint);
+  cursor: grab;
+}
+.queued .grip svg {
+  width: 14px;
+  height: 14px;
+}
+.queued .clip {
+  padding: 0 8px;
+}
+.queued textarea {
+  flex: 1;
+  margin: 3px 6px;
+}
+.queueTools {
+  display: flex;
+}
+.queueTools .iconButton {
+  width: 26px;
+  min-height: 26px;
+  height: 26px;
+}
+.queueTools svg {
+  width: 14px;
+  height: 14px;
+}
+.queueFiles {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.queueFiles svg {
+  width: 12px;
+  height: 12px;
+}
+.queued[data-editing='true'] {
+  padding: 6px;
+  background: var(--raised);
+  box-shadow: 0 0 0 1px var(--ring);
+}
+.queued[data-editing='true'] .row {
+  align-items: flex-end;
+}
+.queued:not(:hover, :focus-within, [data-editing='true']) .queueTools > :not(:last-child) {
+  display: none;
+}
+
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  color: var(--sub);
+}
+.modelChip,
+.accessChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  min-width: 0;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition:
+    background-color var(--quick),
+    color var(--quick);
+}
+.modelChip {
+  flex: 0 1 auto;
+}
+.modelChip:hover,
+.modelChip[aria-expanded='true'],
+.accessChip:hover {
+  color: var(--fg);
+  background: var(--hover);
+}
+.modelChip .providerMark {
+  width: 14px;
+  height: 14px;
+}
+.modelChip .clip {
+  max-width: 150px;
+}
+.modelChip > svg {
+  width: 12px;
+  height: 12px;
+  transition: rotate 0.2s var(--out);
+}
+.modelChip[aria-expanded='true'] > svg {
+  rotate: 180deg;
+}
+.accessChip {
+  flex: none;
+  white-space: nowrap;
+}
+.accessChip svg {
+  width: 14px;
+  height: 14px;
+}
+.accessChip svg:last-child {
+  width: 12px;
+  height: 12px;
+}
+/* Nothing is checked any more. That has to stay in view for as long as it holds. */
+.accessChip[data-access='full'],
+.accessChip[data-access='full']:hover {
+  color: var(--warn);
+  background: var(--warnSoft);
+}
+.pickBadge {
+  max-width: 90px;
+  padding: 0 6px;
+  border-radius: 8px;
+  color: var(--accent);
+  background: var(--soft);
+}
+@container center (max-width: 560px) {
+  .modelChip small {
+    display: none;
+  }
+}
+/* A name cut down to half a letter says nothing. The mark and the tooltip still do. */
+@container center (max-width: 360px) {
+  .modelChip .clip {
+    display: none;
+  }
+}
+
+.providerMark {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  vertical-align: middle;
+}
+.providerMark svg {
+  width: 100%;
+  height: 100%;
+}
+.providerMark b {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 28%;
+  font-size: 9px;
+  line-height: 1;
+  white-space: nowrap;
+  letter-spacing: -0.05em;
+  color: var(--accent);
+  background: var(--soft);
+}
+.providerMark b::before {
+  content: attr(data-initials);
+}
+.modelPicker {
+  position: fixed;
+  z-index: 40;
+  width: min(440px, calc(100vw - 24px));
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  background: var(--raised);
+  box-shadow: var(--shadow);
+}
+.pickHead {
+  gap: 9px;
+  padding: 0 8px 0 14px;
+  border-bottom: 1px solid var(--rule);
+}
+.pickHead > svg {
+  width: 15px;
+  color: var(--sub);
+}
+.pickHead input {
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.pickHead button {
+  font-size: 0.82rem;
+  color: var(--sub);
+}
+.pickGrid {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  flex: 0 1 292px;
+  min-height: 150px;
+  grid-template-rows: minmax(0, 1fr);
+}
+.pickRail {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px;
+  overflow: auto;
+  scrollbar-width: none;
+  border-right: 1px solid var(--rule);
+}
+.pickRail button {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  padding: 0;
+  border-radius: 10px;
+  opacity: 0.6;
+}
+.pickRail button:hover {
+  opacity: 1;
+}
+.pickRail button[aria-pressed='true'] {
+  opacity: 1;
+  background: var(--soft);
+}
+.pickBody {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.pickList {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  overflow: auto;
+  padding: 6px;
+}
+.pickList > .row {
+  padding: 4px 9px 6px;
+  font-size: 0.79rem;
+  color: var(--faint);
+}
+.pickList > p {
+  padding: 24px;
+  text-align: center;
+}
+/* The list gives way when there is little room. What is chosen below it stays whole. */
+.modelPicker > :not(.pickGrid) {
+  flex: none;
+}
+.pickList button {
+  display: flex;
+  flex: none;
+  width: 100%;
+  min-height: 36px;
+  justify-content: flex-start;
+  text-align: left;
+}
+.pickList button[aria-pressed='true'] {
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--soft);
+}
+.pickBody form {
+  padding: 7px;
+  border-top: 1px solid var(--rule);
+}
+.pickLevel {
+  gap: 14px;
+  padding: 8px 14px;
+  font-size: 0.86rem;
+  white-space: nowrap;
+  border-top: 1px solid var(--rule);
+}
+.pickLevel input {
+  flex: 1;
+}
+/* What a costly effort does, and what else the agent lets one choose. */
+.pickNote {
+  margin: -2px 14px 8px;
+  font-size: 0.82rem;
+  color: var(--sub);
+}
+.pickTraits {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 6px 14px;
+  padding: 9px 14px 10px;
+  font-size: 0.86rem;
+  border-top: 1px solid var(--rule);
+}
+.pickTraits label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  align-content: start;
+  gap: 2px 10px;
+}
+.pickTraits select {
+  min-height: 28px;
+  padding-block: 2px;
+  font-size: 0.84rem;
+}
+.pickTraits small {
+  display: -webkit-box;
+  grid-column: 1 / -1;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  color: var(--sub);
+}
+.modeChip,
+.modeChip:hover {
+  color: var(--accent);
+  background: var(--soft);
+}
+.accessChip .clip {
+  max-width: 120px;
+}
+.pickFoot {
+  min-height: 36px;
+  padding: 0 8px 0 14px;
+  font-size: 0.82rem;
+  color: var(--sub);
+  border-top: 1px solid var(--rule);
+  background: var(--well);
+}
+.pickFoot button {
+  min-height: 26px;
+  color: var(--accent);
+}
+.pickAccounts {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  overflow: auto;
+}
+.pickAccounts > button {
+  justify-self: start;
+}
+.pickAccounts section {
+  padding: 6px 12px;
+}
+
+.scheduleTrigger {
+  position: relative;
+  color: var(--sub);
+}
+.scheduleTrigger b {
+  position: absolute;
+  top: 0;
+  right: -1px;
+  min-width: 14px;
+  padding: 0 3px;
+  border-radius: 7px;
+  font-size: 0.68rem;
+  line-height: 14px;
+  color: var(--bg);
+  background: var(--accent);
+}
+#chatJobs {
+  position: fixed;
+  inset: auto;
+  position-area: top span-right;
+  position-try-fallbacks: flip-inline, flip-block;
+  margin: 0 0 8px;
+  width: min(360px, calc(100vw - 16px));
+  max-height: min(560px, 100% - 12px);
+  padding: 16px;
+  overflow-y: auto;
+  border: 0;
+  border-radius: 16px;
+  color: var(--fg);
+  background: var(--raised);
+  box-shadow: var(--shadow);
+}
+#chatJobs :is(p, label, small) {
+  font-size: 0.86rem;
+  line-height: 1.6;
+  color: var(--sub);
+}
+#chatJobs p {
+  margin: 6px 0 10px;
+}
+#chatJobs ul {
+  max-height: 176px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+#chatJobs li {
+  padding: 8px 0;
+  border-top: 1px solid var(--rule);
+}
+#chatJobs strong.clip {
+  display: block;
+}
+#chatJobs form {
+  display: grid;
+  gap: 9px;
+  padding: 11px 0;
+  border-block: 1px solid var(--rule);
+}
+#chatJobs label > input:not([type='checkbox']) {
+  margin-top: 5px;
+}
+#chatJobs :is(input:not([type='checkbox']), textarea) {
+  display: block;
+  width: 100%;
+  color: var(--fg);
+}
+#chatJobs [aria-pressed='true'] {
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--soft);
+}
+#chatJobs .quickWeek {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+}
+#chatJobs .quickWeek button {
+  padding: 0;
+}
+#chatJobs [data-id='manageSchedule'] {
+  margin-top: 6px;
+  color: var(--sub);
+}
+.jobWarning {
+  padding: 4px 9px;
+  border-radius: 8px;
+  font-size: 0.86rem;
+  color: var(--warn);
+  background: var(--warnSoft);
+  overflow-wrap: anywhere;
+}
+
+.question {
+  margin: 0 0 10px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  overflow-wrap: anywhere;
+  background: var(--raised);
+  box-shadow:
+    0 0 0 1.5px color-mix(in oklab, var(--warn) 55%, transparent),
+    var(--lift);
+}
+.question > strong {
+  align-items: flex-start;
+}
+.question > strong svg {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  color: var(--warn);
+}
+.questionBody {
+  display: grid;
+  gap: 8px;
+  max-height: 34vh;
+  margin-top: 10px;
+  overflow: auto;
+}
+.question pre {
+  margin: 0;
+  padding: 10px 13px;
+  border-radius: 10px;
+  max-height: 24vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-size: 0.86rem;
+  line-height: 1.6;
+  background: var(--well);
+}
+.askCommand {
+  color: var(--fg);
+  background: var(--well);
+}
+.askPaths {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.askPaths li {
+  padding: 5px 10px;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+  background: var(--well);
+}
+.questionBody summary {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  font-size: 0.86rem;
+  color: var(--sub);
+  cursor: pointer;
+  list-style: none;
+}
+.questionBody summary svg {
+  width: 13px;
+  height: 13px;
+}
+.questionBody details pre {
+  margin-top: 8px;
+}
+.questionItems {
+  max-height: 34vh;
+  overflow: auto;
+}
+.question fieldset {
+  min-width: 0;
+  margin: 12px 0 0;
+  padding: 0 3px 3px;
+  border: 0;
+}
+.question legend {
+  padding: 0;
+  margin-bottom: 7px;
+  font-weight: 600;
+}
+.choices {
+  display: grid;
+  gap: 6px;
+}
+.choices label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 13px;
+  border-radius: 11px;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px var(--rule);
+  transition:
+    background-color var(--quick),
+    box-shadow var(--quick);
+}
+.choices label:hover {
+  background: var(--hover);
+}
+.choices label:has(:checked) {
+  background: var(--soft);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.choices label:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.choices input {
+  margin-top: 3px;
+  flex: none;
+}
+.choices small {
+  display: block;
+  margin-top: 1px;
+}
+.answerText {
+  width: 100%;
+  margin-top: 7px;
+}
+.questionActions {
+  justify-content: flex-end;
+  margin-top: 13px;
+}
+.questionActions button:not(.primary) {
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+
+.room {
+  position: relative;
+}
+.roomRing {
+  min-width: 28px;
+  min-height: 28px;
+  gap: 4px;
+  padding: 0 6px;
+  border-radius: 14px;
+  font-size: 0.8rem;
+  color: var(--sub);
+}
+.roomRing svg {
+  width: 16px;
+  height: 16px;
+  rotate: -90deg;
+}
+.roomRing circle {
+  fill: none;
+  stroke: color-mix(in oklab, var(--fg) 14%, transparent);
+  stroke-width: 2.4;
+}
+.roomRing circle + circle {
+  stroke: var(--sub);
+  stroke-linecap: round;
+  transition: stroke-dasharray 0.5s var(--out);
+}
+.room[data-level='low'] .roomRing {
+  color: var(--warn);
+}
+.room[data-level='full'] .roomRing {
+  color: var(--bad);
+}
+.room:not([data-level='fine']) .roomRing circle + circle {
+  stroke: currentColor;
+}
+.roomCard {
+  position: absolute;
+  z-index: 8;
+  right: -60px;
+  bottom: calc(100% + 10px);
+  display: grid;
+  gap: 10px;
+  width: 288px;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--raised);
+  box-shadow: var(--shadow);
+}
+.roomCard header {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.88rem;
+}
+.roomBar {
+  display: flex;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--press);
+}
+.roomBar i {
+  background: var(--accent);
+}
+.roomBar i + i {
+  background: color-mix(in oklab, var(--accent) 38%, var(--bg));
+}
+.room[data-level='low'] .roomBar i:first-child {
+  background: var(--warn);
+}
+.room[data-level='full'] .roomBar i:first-child {
+  background: var(--bad);
+}
+.roomCard dl {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  font-size: 0.86rem;
+}
+.roomCard dl div {
+  display: flex;
+  justify-content: space-between;
+}
+.roomCard dt {
+  color: var(--sub);
+}
+.roomCard dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.roomTotal > dt {
+  margin-bottom: 1px;
+  color: var(--fg);
+  font-weight: 560;
+}
+* + .roomTotal {
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+}
+.roomCard p {
+  font-size: 0.86rem;
+}
+.roomCard > button {
+  justify-content: center;
+}
+
+.heldBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 12px 5px;
+  padding: 3px 4px 3px 10px;
+  font-size: 0.86rem;
+  color: var(--sub);
+}
+.heldBar svg {
+  width: 15px;
+  height: 15px;
+}
+.heldBar .spinner {
+  flex: none;
+  width: 13px;
+  height: 13px;
+}
+.heldBar b {
+  margin-right: 8px;
+  font-weight: 500;
+  color: var(--fg);
+}
+.heldBar[data-state='failed'] > svg {
+  color: var(--bad);
+}
+.heldBar button {
+  min-height: 26px;
+  color: var(--accent);
+}
+.queued[data-told='true'] {
+  background: color-mix(in oklab, var(--accent) 8%, var(--panel));
+}
+.queued[data-told='true'] .spinner {
+  width: 13px;
+  height: 13px;
+  margin: 0 6px 0 4px;
+}
+.addedMark {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 4px;
+  color: var(--faint);
+}
+.addedMark svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* What will go with the next message. */
+.remarkList {
+  display: grid;
+  max-height: 176px;
+  margin: 0;
+  padding: 9px 9px 0 11px;
+  overflow-y: auto;
+  list-style: none;
+}
+.remarkList li {
+  display: grid;
+  grid-template-columns: 26px minmax(60px, 0.7fr) minmax(90px, 1fr) 26px;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  animation: rise 0.18s var(--out);
+}
+.remarkList li + li {
+  border-top: 1px solid color-mix(in srgb, var(--rule) 60%, transparent);
+}
+.remarkList .iconButton {
+  width: 26px;
+  height: 26px;
+  min-height: 26px;
+}
+.remarkList .iconButton svg {
+  width: 14px;
+}
+.remarkWhat {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  min-width: 0;
+}
+.remarkList q {
+  font-size: 0.86rem;
+  color: var(--sub);
+  quotes: none;
+}
+.remarkList input {
+  min-height: 28px;
+  padding: 0 8px;
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+}
+.remarkList input:hover {
+  background: var(--hover);
+}
+.composerBox > textarea[data-next='true'] {
+  padding-right: 66px;
+}
+.takeNext {
+  position: absolute;
+  right: 14px;
+  z-index: 1;
+  min-height: 22px;
+  margin-top: 16px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 0.76rem;
+  color: var(--sub);
+  background: var(--hover);
+  animation: rise 0.22s var(--out);
+}

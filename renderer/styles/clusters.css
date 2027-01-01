@@ -1,0 +1,328 @@
+/* Eight colors that tell clusters of tabs apart. The names say the same to those who cannot see them. */
+[data-hue='green'] {
+  --hue: #1f8f5f;
+}
+[data-hue='blue'] {
+  --hue: #2f74d0;
+}
+[data-hue='violet'] {
+  --hue: #7f56d6;
+}
+[data-hue='pink'] {
+  --hue: #cc4a90;
+}
+[data-hue='red'] {
+  --hue: #cf4642;
+}
+[data-hue='orange'] {
+  --hue: #c76a15;
+}
+[data-hue='yellow'] {
+  --hue: #a08209;
+}
+[data-hue='gray'] {
+  --hue: #6c7672;
+}
+:root[data-scheme='dark'] {
+  [data-hue='green'] {
+    --hue: #58c893;
+  }
+  [data-hue='blue'] {
+    --hue: #7cb0f5;
+  }
+  [data-hue='violet'] {
+    --hue: #b397f3;
+  }
+  [data-hue='pink'] {
+    --hue: #ef8fbf;
+  }
+  [data-hue='red'] {
+    --hue: #f28d86;
+  }
+  [data-hue='orange'] {
+    --hue: #eea35d;
+  }
+  [data-hue='yellow'] {
+    --hue: #d9c04e;
+  }
+  [data-hue='gray'] {
+    --hue: #a3aeaa;
+  }
+}
+.hueDot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--hue);
+}
+
+/* The head and its tabs stand on one band, so that where a cluster ends is seen at a glance. */
+.clusterHead {
+  position: relative;
+  display: flex;
+  flex: none;
+  max-width: 170px;
+  height: 26px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--hue) 13%, transparent);
+}
+.clusterHead > button {
+  gap: 4px;
+  min-width: 26px;
+  height: 100%;
+  min-height: 0;
+  padding: 0 9px 0 5px;
+  border-radius: 6px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--hue) 82%, var(--fg));
+  background: none;
+}
+.clusterHead > button:not(:has(span, small)) {
+  padding: 0 5px;
+}
+.clusterHead > button:hover {
+  background: color-mix(in srgb, var(--hue) 16%, transparent);
+}
+.clusterHead svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+  transition: rotate var(--quick);
+}
+.clusterHead [aria-expanded='true'] svg {
+  rotate: 90deg;
+}
+.clusterHead small {
+  min-width: 17px;
+  padding: 0 5px;
+  border-radius: 9px;
+  font-size: 0.75rem;
+  line-height: 16px;
+  text-align: center;
+  color: var(--bg);
+  background: var(--hue);
+}
+.clusterHead[data-folded='false'] {
+  border-radius: 6px 0 0 6px;
+}
+.tabChip[data-hue]:not(.on) {
+  background: color-mix(in srgb, var(--hue) 13%, transparent);
+}
+.tabChip[data-hue]:not(.on):hover {
+  background: color-mix(in srgb, var(--hue) 22%, transparent);
+}
+/* The gap between tabs is filled, but only within one cluster. */
+.clusterHead[data-folded='false'] + .tabChip[data-hue],
+.tabChip[data-hue] + .tabChip[data-hue] {
+  margin-left: -2px;
+}
+.tabChip[data-hue]:not(.on) {
+  border-radius: 0;
+}
+.tabChip[data-hue]:not(:has(+ .tabChip[data-hue])):not(.on) {
+  border-radius: 0 6px 6px 0;
+}
+.tabChip.on[data-hue]::after,
+.tabGroup[data-focus='true'] .tabChip.on[data-hue]::after {
+  content: '';
+  position: absolute;
+  inset: 0 9px auto;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--hue);
+}
+.clusterHead[data-mark='true']::before {
+  content: '';
+  position: absolute;
+  inset: 3px auto 3px -3px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.clusterHead[data-into='true'] {
+  outline: 2px solid var(--hue);
+  outline-offset: -1px;
+}
+.tabChip[data-picked] {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+.clusterCard {
+  width: 262px;
+}
+.clusterHues {
+  display: flex;
+  justify-content: space-between;
+}
+.clusterHues button {
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--hue);
+  transition: box-shadow var(--quick);
+}
+.clusterHues button:hover {
+  background: var(--hue);
+  box-shadow:
+    0 0 0 2px var(--raised),
+    0 0 0 4px color-mix(in srgb, var(--hue) 40%, transparent);
+}
+.clusterHues button[aria-checked='true'] {
+  box-shadow:
+    0 0 0 2px var(--raised),
+    0 0 0 4px var(--hue);
+}
+.clusterActs {
+  display: grid;
+  margin: 0 -6px -4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--rule);
+}
+.clusterActs button {
+  justify-content: flex-start;
+  gap: 9px;
+  height: 32px;
+  padding: 0 8px;
+}
+.clusterActs svg {
+  width: 15px;
+  height: 15px;
+  color: var(--sub);
+}
+
+.tabFinder {
+  position: fixed;
+  inset: auto;
+  width: min(400px, calc(100vw - 16px));
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 14px;
+  color: var(--fg);
+  background: var(--raised);
+  box-shadow: var(--shadow);
+}
+.tabFinder:popover-open {
+  display: flex;
+  flex-direction: column;
+}
+.tabFinder .paletteInput {
+  flex: none;
+}
+.tabFinder .paletteInput input {
+  height: 42px;
+  font-size: 0.95rem;
+}
+.tabFinder .paletteInput svg {
+  width: 16px;
+  height: 16px;
+}
+.finderList {
+  min-height: 0;
+  max-height: 520px;
+  padding: 4px 6px 6px;
+  overflow: auto;
+  scroll-padding: 32px 6px;
+}
+.finderList h3 {
+  padding: 9px 9px 3px;
+  font-size: 0.79rem;
+  color: var(--faint);
+}
+.finderList .quiet {
+  padding: 22px;
+  text-align: center;
+}
+.finderRow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 34px;
+  padding-right: 4px;
+  border-radius: 8px;
+}
+.finderRow[data-at='true'] {
+  background: var(--soft);
+}
+.finderRow[data-hue]::before {
+  content: '';
+  position: absolute;
+  inset: 7px auto 7px 1px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--hue);
+}
+.finderRow > button:first-child {
+  flex: 1;
+  justify-content: flex-start;
+  gap: 9px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 8px 0 9px;
+  text-align: left;
+}
+.finderRow > button:first-child:is(:hover, :active) {
+  background: none;
+  transform: none;
+}
+.finderRow > button:first-child > span:not(.menuIcon) {
+  flex: 0 1 auto;
+}
+.finderRow [aria-current] {
+  font-weight: 600;
+  color: var(--accent);
+}
+.finderRow small {
+  flex: 1 1 0;
+  font-weight: 400;
+  text-align: right;
+  color: var(--faint);
+}
+.finderRow :is(svg, .siteIcon) {
+  width: 15px;
+  height: 15px;
+}
+.finderAct {
+  width: 26px;
+  height: 26px;
+  min-height: 0;
+  padding: 0;
+  flex: none;
+  color: var(--sub);
+}
+.finderAct svg {
+  width: 14px;
+  height: 14px;
+}
+.finderRow:not([data-at='true'], :focus-within) .finderAct {
+  display: none;
+}
+.tabFinder > footer {
+  flex: none;
+  padding: 6px;
+  border-top: 1px solid var(--rule);
+}
+.tabFinder > footer > button {
+  justify-content: flex-start;
+  gap: 9px;
+  width: 100%;
+  height: 32px;
+  padding: 0 9px;
+}
+.finderName {
+  display: flex;
+  gap: 6px;
+  padding: 1px 3px;
+}
+.finderName input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+}
+.finderName button {
+  height: 32px;
+}

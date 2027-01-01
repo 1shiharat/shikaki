@@ -1,0 +1,768 @@
+/* What is kept for a folder and about the person. */
+.place {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  outline: none;
+  container: place / inline-size;
+  user-select: text;
+  animation: appear var(--calm) var(--out);
+}
+.chatTitle > small {
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  color: var(--faint);
+}
+.placeGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+  gap: 32px;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 26px 28px 48px;
+}
+.placeWork {
+  min-width: 0;
+}
+.placeWork > h2 {
+  margin: 26px 0 6px;
+  padding-left: 10px;
+}
+.placeStart {
+  padding: 12px 12px 10px 16px;
+  border-radius: 20px;
+  background: var(--raised);
+  box-shadow:
+    0 0 0 1px var(--rule),
+    var(--lift);
+  transition: box-shadow var(--quick);
+}
+.placeStart:focus-within {
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--fg) 30%, var(--rule)),
+    var(--lift);
+}
+.placeStart textarea {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  resize: none;
+  font-size: 1rem;
+  line-height: 1.6;
+  field-sizing: content;
+  min-height: 3.2em;
+  max-height: 40vh;
+}
+.placeStart small {
+  color: var(--faint);
+}
+.placeTalks {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.placeTalks button {
+  display: flex;
+  gap: 11px;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 10px;
+  text-align: left;
+  border-radius: 10px;
+}
+.placeTalks button:active:not(:disabled) {
+  transform: none;
+}
+.placeTalks .providerMark {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.placeTalks .grow {
+  display: grid;
+}
+.placeTalks b {
+  font-weight: 500;
+}
+.placeTalks time {
+  font-size: 0.8rem;
+  color: var(--faint);
+}
+.placeEmpty {
+  padding: 18px 10px;
+}
+.placeKept {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  min-width: 0;
+}
+
+.keptCard {
+  position: relative;
+  min-width: 0;
+  padding: 12px 14px 14px;
+  border-radius: 14px;
+  background: var(--raised);
+  box-shadow: 0 0 0 1px var(--rule);
+}
+.keptCard > header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+.keptCard > header > svg {
+  width: 16px;
+  height: 16px;
+  color: var(--sub);
+}
+.keptCard > header h2 {
+  font-size: 0.96rem;
+  font-weight: 620;
+}
+.keptCard > header > small {
+  min-width: 18px;
+  padding: 0 6px;
+  border-radius: 9px;
+  text-align: center;
+  background: var(--hover);
+}
+.keptHelp {
+  margin: 1px 0 10px;
+  font-size: 0.84rem;
+  line-height: 1.55;
+}
+.keptText {
+  max-height: 188px;
+  overflow: hidden;
+  font-size: 0.92rem;
+}
+.keptText[data-long='true']:not([data-open='true']) {
+  mask-image: linear-gradient(#000 74%, transparent);
+}
+.keptText[data-open='true'] {
+  max-height: none;
+}
+.keptForm {
+  display: grid;
+  gap: 8px;
+}
+.keptForm textarea {
+  font-size: 0.92rem;
+  line-height: 1.6;
+  field-sizing: content;
+  min-height: 8em;
+  max-height: 46vh;
+}
+.addRow {
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 34px;
+  padding: 0 8px;
+  color: var(--sub);
+  font-size: 0.89rem;
+}
+.addRow:hover {
+  color: var(--fg);
+}
+.keptCard > .addRow {
+  margin: 0 -6px -4px;
+  width: calc(100% + 12px);
+}
+.keptAdd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.keptAdd button {
+  min-height: 28px;
+  padding: 0 11px 0 9px;
+  border-radius: 14px;
+  font-size: 0.86rem;
+  color: var(--sub);
+  background: var(--hover);
+}
+.keptAdd button:hover:not(:disabled) {
+  color: var(--fg);
+  background: var(--press);
+}
+.keptAdd svg {
+  width: 14px;
+  height: 14px;
+}
+.keptWait {
+  height: 34px;
+  border-radius: 9px;
+  background: var(--hover);
+  animation: breathe 1.4s ease-in-out infinite;
+}
+.keptDrop {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 6px;
+  border-radius: 14px;
+  border: 1.5px dashed var(--accent);
+  color: var(--accent);
+  font-weight: 560;
+  background: color-mix(in oklab, var(--soft) 88%, transparent);
+  pointer-events: none;
+  animation: appear var(--quick) var(--out);
+}
+.sourceList {
+  display: grid;
+  gap: 1px;
+  margin: 0 -6px;
+  padding: 0;
+  list-style: none;
+}
+.sourceList li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 6px;
+  border-radius: 9px;
+}
+.sourceList li:hover {
+  background: var(--hover);
+}
+.sourceName {
+  flex: 1;
+  justify-content: flex-start;
+  gap: 10px;
+  min-width: 0;
+  min-height: 42px;
+  padding: 3px 6px;
+  text-align: left;
+}
+.sourceName:hover,
+.sourceName:active:not(:disabled) {
+  background: none;
+  transform: none;
+}
+.sourceName svg {
+  color: var(--sub);
+}
+.sourceName .grow {
+  display: grid;
+  line-height: 1.4;
+}
+.sourceName small {
+  font-size: 0.78rem;
+  color: var(--faint);
+}
+.sourceName small.warnText {
+  color: var(--warn);
+}
+.sourceList li[data-off='true'] .sourceName {
+  opacity: 0.5;
+}
+.sourceText {
+  display: grid;
+  gap: 8px;
+}
+.sourceText input {
+  font-weight: 560;
+}
+.sourceText pre {
+  max-height: 58vh;
+  margin: 0;
+  padding: 12px 14px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 0.9rem/1.65 var(--font);
+  border-radius: 10px;
+  background: var(--well);
+}
+
+.memoryList,
+.offerList,
+.offers ul,
+.offerCard ul {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.keptCard .memoryList {
+  margin: 0 -6px;
+}
+.memoryRow {
+  display: flex;
+  align-items: center;
+  position: relative;
+  border-radius: 9px;
+}
+.memoryRow:not([data-editing]):hover {
+  background: var(--hover);
+}
+.memoryText {
+  display: grid;
+  flex: 1;
+  justify-content: stretch;
+  justify-items: start;
+  gap: 2px;
+  min-width: 0;
+  padding: 7px 8px;
+  text-align: left;
+}
+.memoryText:hover,
+.memoryText:active:not(:disabled) {
+  background: none;
+  transform: none;
+}
+.memoryText > span {
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.memoryText small,
+.offerRow small {
+  font-size: 0.78rem;
+  color: var(--faint);
+}
+.memoryText small svg {
+  width: 11px;
+  height: 11px;
+  margin-left: 6px;
+  vertical-align: -1px;
+}
+:is(.memoryText, .offerRow) em {
+  margin-right: 7px;
+  font-style: normal;
+  color: var(--sub);
+}
+:is(.memoryText, .offerRow) em[data-kind='rule'] {
+  color: var(--accent);
+}
+/* The tools lie over the end of the line, so that a resting list is only text. */
+.memoryActions {
+  display: flex;
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  border-radius: 8px;
+  background: var(--raised);
+  box-shadow: 0 0 0 1px var(--rule);
+  opacity: 0;
+  transition: opacity var(--quick);
+}
+.memoryRow:is(:hover, :focus-within) .memoryActions {
+  opacity: 1;
+}
+.memoryEditor {
+  display: grid;
+  flex: 1;
+  gap: 7px;
+  min-width: 0;
+  padding: 8px;
+  border-radius: 11px;
+  background: var(--well);
+}
+.memoryEditor textarea {
+  resize: none;
+  field-sizing: content;
+  min-height: 3.9em;
+}
+.memoryEditor select {
+  min-height: 28px;
+  font-size: 0.86rem;
+}
+.offers {
+  margin: 0 -4px 10px;
+  padding: 9px 10px 4px;
+  border-radius: 11px;
+  background: color-mix(in oklab, var(--soft) 55%, var(--raised));
+}
+.offers h3 {
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+.offerRow {
+  padding: 8px 0 6px;
+  transition:
+    opacity 0.18s,
+    translate 0.18s var(--out);
+}
+.offerRow + .offerRow {
+  border-top: 1px solid color-mix(in oklab, var(--fg) 8%, transparent);
+}
+.offerRow[data-answer] {
+  opacity: 0.35;
+  translate: 6px 0;
+}
+.offerRow p {
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+.offerRow .row {
+  gap: 3px;
+  margin-top: 3px;
+}
+.offerRow .row button:not(.iconButton) {
+  min-height: 26px;
+  padding: 0 9px 0 7px;
+  font-size: 0.84rem;
+}
+.offerRow .row svg {
+  width: 14px;
+  height: 14px;
+}
+.offerYes {
+  color: var(--accent);
+  background: var(--soft);
+  font-weight: 560;
+}
+.offerYes:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--accent) 22%, var(--bg));
+}
+.offerList .offerRow {
+  padding: 10px 16px;
+}
+.keptChoice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px -14px -14px;
+  padding: 11px 14px;
+  font-size: 0.89rem;
+  border-top: 1px solid var(--rule);
+}
+.keptChoice span {
+  display: grid;
+}
+.keptChoice select {
+  flex: none;
+  font-size: 0.86rem;
+}
+
+.memoryChanges {
+  display: grid;
+  gap: 8px;
+  max-height: min(56vh, 520px);
+  margin: 0 -4px;
+  padding: 1px 4px 4px;
+  overflow-y: auto;
+  list-style: none;
+}
+dialog[data-id='memoryChanges'] .keptHelp {
+  margin-bottom: 0;
+}
+.memoryChanges > li {
+  padding: 7px 8px 10px 14px;
+  border-radius: 12px;
+  background: var(--raised);
+  box-shadow: 0 0 0 1px var(--rule);
+}
+.memoryChanges > li > header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+}
+.memoryChanges > li > header b {
+  font-size: 0.89rem;
+  font-weight: 600;
+}
+.memoryChanges :is(time, small) {
+  font-size: 0.8rem;
+  color: var(--faint);
+}
+.memoryChanges small {
+  padding-right: 8px;
+}
+.memoryChanges .quietButton {
+  min-height: 28px;
+  gap: 5px;
+  font-size: 0.84rem;
+}
+.memoryChanges button svg {
+  width: 14px;
+  height: 14px;
+}
+.memoryChanges ul {
+  display: grid;
+  gap: 5px;
+  padding: 0 6px 0 0;
+  list-style: none;
+}
+.memoryChanges ul > li {
+  display: flex;
+  gap: 8px;
+  font-size: 0.89rem;
+  line-height: 1.5;
+}
+.memoryChanges ul > li > svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 0.24em;
+  color: var(--faint);
+}
+.memoryChanges ul > li[data-act='new'] > svg {
+  color: var(--good);
+}
+.memoryChanges ul > li[data-act='gone'] > svg {
+  color: var(--bad);
+}
+.memoryChanges ul > li > span {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.memoryChanges del {
+  color: var(--faint);
+  text-decoration-color: color-mix(in oklab, var(--faint) 60%, transparent);
+}
+.memoryChanges ins {
+  color: var(--fg);
+  text-decoration: none;
+}
+.memoryChanges > li[data-undone='true'] ul {
+  opacity: 0.5;
+}
+
+.tidyMemory {
+  margin: 10px -14px -14px;
+  padding: 4px 14px 10px;
+  border-top: 1px solid var(--rule);
+}
+.tidyMemory .wayRow > .row {
+  flex: none;
+  gap: 6px;
+}
+.tidyMemory .wayRow select {
+  max-width: none;
+}
+.tidyMemory input[type='time'] {
+  width: auto;
+  min-height: 32px;
+  padding: 0 8px;
+  font-size: 0.86rem;
+}
+.tidyLast {
+  gap: 6px;
+  min-height: 32px;
+  font-size: 0.84rem;
+}
+.tidyLast .quietButton {
+  min-width: 0;
+  min-height: 28px;
+  font-size: 0.84rem;
+}
+.tidyLast [data-id='tidyLast'] {
+  margin-left: -8px;
+}
+.tidyLast .stateMark {
+  width: 16px;
+}
+.tidyLast :is(time, small) {
+  font-size: 0.8rem;
+  color: var(--faint);
+}
+.tidyLast [data-id='tidyNow'] {
+  flex: none;
+  min-height: 30px;
+  font-size: 0.86rem;
+}
+
+.offerBox {
+  position: relative;
+  margin-right: 6px;
+}
+.offerChip {
+  min-height: 26px;
+  max-width: 210px;
+  gap: 5px;
+  padding: 0 9px 0 8px;
+  border-radius: 13px;
+  font-size: 0.82rem;
+  color: var(--accent);
+  background: var(--soft);
+  animation: appear var(--calm) var(--out);
+}
+.offerChip:hover {
+  background: color-mix(in oklab, var(--accent) 20%, var(--bg));
+}
+.offerChip svg {
+  width: 13px;
+  height: 13px;
+}
+.offerCard {
+  position: absolute;
+  z-index: 9;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(380px, 80vw);
+  max-height: min(520px, 70vh);
+  padding: 14px 16px 8px;
+  overflow-y: auto;
+  border-radius: 14px;
+  background: var(--raised);
+  box-shadow: var(--shadow);
+  animation: appear var(--calm) var(--out);
+}
+.offerCard > p {
+  margin-bottom: 4px;
+  font-size: 0.86rem;
+}
+.offerCard > footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+  margin: 4px -8px 0;
+  padding-top: 5px;
+  border-top: 1px solid var(--rule);
+}
+
+.group .memoryRow {
+  border-radius: 0;
+}
+.group .memoryList .memoryRow + .memoryRow {
+  border-top: 1px solid var(--rule);
+}
+.group .memoryText {
+  padding: 10px 100px 10px 16px;
+}
+.group .memoryActions {
+  top: 50%;
+  right: 12px;
+  translate: 0 -50%;
+}
+.group .addRow {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 0 0 14px 14px;
+}
+.group .memoryRow[data-editing] {
+  padding: 8px;
+}
+.keptRoom {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.keptRoom i {
+  width: 72px;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--press);
+}
+.keptRoom b {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width var(--calm) var(--out);
+}
+
+.bring ol {
+  display: grid;
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.bring ol > li {
+  counter-increment: step;
+}
+.bring h3 {
+  margin-bottom: 7px;
+  font-size: 0.93rem;
+}
+.bring h3::before {
+  content: counter(step);
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-right: 8px;
+  border-radius: 50%;
+  font-size: 0.78rem;
+  color: var(--accent);
+  background: var(--soft);
+}
+.bringAsk {
+  display: flex;
+  align-items: start;
+  gap: 12px;
+  padding: 11px 12px 11px 14px;
+  border-radius: 11px;
+  background: var(--well);
+}
+.bringAsk p {
+  flex: 1;
+  user-select: text;
+}
+.bringAsk button {
+  flex: none;
+  background: var(--raised);
+  box-shadow: 0 0 0 1px var(--rule);
+}
+.bringList {
+  max-height: 34vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  border-radius: 11px;
+  box-shadow: 0 0 0 1px var(--rule);
+}
+.bringList li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 10px 7px 12px;
+}
+.bringList li + li {
+  border-top: 1px solid var(--rule);
+}
+.bringList li[data-known='true'] {
+  color: var(--sub);
+}
+.bringList .grow {
+  overflow-wrap: anywhere;
+}
+.bringList small {
+  display: block;
+}
+.bringList select {
+  flex: none;
+  font-size: 0.84rem;
+}
+.bring > footer {
+  position: sticky;
+  bottom: 0;
+  margin-top: 18px;
+  padding-top: 10px;
+  background: var(--raised);
+}
+@container place (max-width: 760px) {
+  .placeGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+    padding-inline: 18px;
+  }
+}
+@container center (max-width: 620px) {
+  .offerChip span {
+    display: none;
+  }
+}
+.sourceList .onHover {
+  opacity: 0;
+}
+.sourceList li:is(:hover, :focus-within) .onHover {
+  opacity: 1;
+}

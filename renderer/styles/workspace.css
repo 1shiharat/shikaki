@@ -1,0 +1,2065 @@
+.areaBox {
+  display: flex;
+  flex: 0 1 48%;
+  min-width: 320px;
+  min-height: 0;
+  padding: 8px 8px 8px 0;
+  background: var(--ground);
+}
+/* The gutter beside the card is the handle. */
+.areaHandle {
+  width: 8px;
+  margin: 0;
+}
+.areaHandle::after {
+  inset: 0 3px;
+  border-radius: 1px;
+}
+.workArea {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--frame);
+  border-radius: 12px;
+  background: var(--bg);
+}
+.workArea[data-dropping='true']::after {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  z-index: 9;
+  border-radius: 12px;
+  border: 2px dashed var(--accent);
+  background: color-mix(in oklab, var(--accent) 9%, transparent);
+  pointer-events: none;
+}
+.treeDrawer {
+  position: relative;
+  display: flex;
+  flex: none;
+  min-width: 0;
+  background: var(--panel);
+  border-right: 1px solid var(--rule);
+}
+.treeDrawer[data-over='true'] {
+  position: absolute;
+  inset: var(--strip) auto 0 0;
+  z-index: 8;
+  max-width: calc(100% - 40px);
+  box-shadow: var(--shadow);
+  animation: slideIn 0.2s var(--out);
+}
+.treeDrawer:last-child {
+  border-right: 0;
+}
+.treeHandle {
+  position: absolute;
+  inset: 0 -4px 0 auto;
+  margin: 0;
+}
+.tabGroup {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.tabGroups {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.tabGroups[data-way='column'] {
+  flex-direction: column;
+}
+.tabGroup + .tabGroup {
+  border-left: 1px solid var(--rule);
+}
+.tabGroups[data-way='column'] > .tabGroup {
+  min-height: 0;
+}
+.tabGroups[data-way='column'] > .tabGroup + .tabGroup {
+  border-left: 0;
+  border-top: 1px solid var(--rule);
+}
+.splitHandle {
+  position: absolute;
+  inset: 0 -4px 0 auto;
+  margin: 0;
+}
+.splitHandle[data-lying] {
+  inset: auto 0 -4px;
+  margin: 0;
+}
+.tabStrip {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: var(--strip);
+  flex: none;
+  padding: 0 0 0 6px;
+  container: strip / inline-size;
+  background: var(--panel);
+  border-bottom: 1px solid var(--rule);
+}
+/* Only the tabs pass by. The buttons around them always stay. */
+.tabRun {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 1 auto;
+  min-width: 0;
+  height: 100%;
+  padding: 0 3px;
+  overflow-x: auto;
+  scroll-padding: 0 30px;
+  scrollbar-width: none;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--before, 0),
+    #000 calc(100% - var(--after, 0px)),
+    transparent
+  );
+}
+.tabStrip .grow {
+  flex: 1 1 8px;
+  height: 100%;
+}
+.stripEnd {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  height: 100%;
+  flex: none;
+  padding: 0 6px 0 4px;
+  background: var(--panel);
+}
+.stripButton {
+  width: 26px;
+  height: 26px;
+  min-height: 26px;
+  padding: 0;
+  flex: none;
+  border-radius: 6px;
+  color: var(--sub);
+}
+.stripButton:hover {
+  color: var(--fg);
+}
+.stripButton[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--soft);
+}
+.tabChip {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 0 1 auto;
+  min-width: 112px;
+  max-width: 190px;
+  height: 26px;
+  border-radius: 6px;
+  color: var(--sub);
+  transition:
+    background-color var(--quick),
+    color var(--quick),
+    opacity var(--quick);
+}
+.tabChip.pinned {
+  flex: none;
+  width: 34px;
+  min-width: 34px;
+}
+/* Somebody gave it this name. The tip still tells what it is. */
+.tabChip .clip[data-named] {
+  text-decoration: underline dotted color-mix(in oklab, currentColor 55%, transparent);
+  text-underline-offset: 3px;
+}
+.aiPill {
+  flex: none;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-style: normal;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 15px;
+  color: var(--accent);
+  background: var(--soft);
+}
+.tabChip:hover {
+  color: var(--fg);
+  background: var(--hover);
+}
+/* The open tab is one with the page below it. */
+.tabChip.on {
+  align-self: flex-end;
+  height: 30px;
+  border-radius: 8px 8px 0 0;
+  font-weight: 600;
+  color: var(--fg);
+  background: var(--bg);
+  box-shadow:
+    -1px 0 var(--rule),
+    1px 0 var(--rule),
+    0 -1px var(--rule);
+}
+.tabGroup[data-focus='true'] .tabChip.on::after {
+  content: '';
+  position: absolute;
+  inset: 0 9px auto;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+.tabChip[data-dragged='true'] {
+  opacity: 0.35;
+}
+.tabChip[data-mark='true']::before,
+.tabStrip[data-mark='true'] [data-id='addTab']::before {
+  content: '';
+  position: absolute;
+  inset: 3px auto 3px -3px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.tabStrip [data-id='addTab'] {
+  position: relative;
+}
+/* What is opened most often needs one press. */
+@container strip (max-width: 380px) {
+  .quickAdd {
+    display: none;
+  }
+}
+.tabChip [role='tab'] {
+  flex: 1;
+  justify-content: flex-start;
+  gap: 7px;
+  height: 100%;
+  padding: 0 24px 0 9px;
+  font-size: 0.86rem;
+}
+.tabChip [role='tab']:is(:hover, :active) {
+  background: none;
+  transform: none;
+}
+.tabChip.pinned [role='tab'] {
+  padding: 0 8px;
+}
+.tabChip svg {
+  width: 14px;
+  height: 14px;
+}
+.tabChip.on > [role='tab'] > svg {
+  color: var(--accent);
+}
+.tabChip .closeTab svg {
+  width: 12px;
+  height: 12px;
+}
+.tabChip .providerMark {
+  width: 13px;
+  height: 13px;
+}
+/* Two halves of a small window: the open tab keeps its first letters, and what has a shortcut steps back. */
+@container strip (max-width: 200px) {
+  .tabStrip .grow {
+    flex-basis: 0;
+  }
+  .tabChip:not(.pinned) {
+    min-width: 58px;
+  }
+  .tabChip:not(.pinned) [role='tab'] {
+    gap: 5px;
+    padding: 0 6px 0 8px;
+  }
+  .tabChip:not(:hover, :focus-within) .closeTab {
+    opacity: 0;
+  }
+  .tabChip:is(:hover, :focus-within) .closeTab {
+    opacity: 1;
+    background: var(--panel);
+  }
+  .stripEnd {
+    padding: 0 4px 0 2px;
+  }
+  .stripEnd [data-id='tabList'] {
+    display: none;
+  }
+}
+.tabChip:has(> input) {
+  flex: none;
+  max-width: none;
+}
+.tabChip > input {
+  width: min(200px, 60cqi);
+  height: 26px;
+  margin: 0 4px;
+}
+.editedDot {
+  position: absolute;
+  right: 10px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.tabChip:is(:hover, :focus-within) .editedDot {
+  opacity: 0;
+}
+.tabChip:has(.editedDot):not(:hover, :focus-within) .closeTab {
+  opacity: 0;
+}
+.tabBody {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.tabBody > * {
+  flex: 1;
+  min-width: 0;
+}
+.splitTarget {
+  position: absolute;
+  inset: 42px 8px 36% 52%;
+  z-index: 9;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  border-radius: 12px;
+  color: var(--sub);
+  background: color-mix(in oklab, var(--bg) 82%, transparent);
+  border: 2px dashed var(--rule);
+  transition:
+    background-color var(--calm),
+    color var(--calm),
+    border-color var(--calm);
+}
+.splitTarget[data-way] {
+  inset: calc(64% + 8px) 8px 8px;
+}
+.splitTarget[data-on='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 12%, var(--bg));
+}
+.launcher {
+  display: grid;
+  align-content: center;
+  justify-content: center;
+  grid-template-columns: repeat(auto-fit, 124px);
+  gap: 10px;
+  padding: 20px;
+}
+.launcher button {
+  flex-direction: column;
+  gap: 10px;
+  height: 92px;
+  border-radius: 14px;
+  color: var(--sub);
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+.launcher button:hover {
+  color: var(--fg);
+  background: var(--bg);
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, var(--accent) 50%, var(--rule)),
+    var(--lift);
+}
+.launcher button:active {
+  transform: scale(0.98);
+}
+.launcher svg {
+  width: 20px;
+  height: 20px;
+  color: var(--accent);
+}
+
+.paneBar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 36px;
+  flex: none;
+  padding: 3px 8px 3px 10px;
+  border-bottom: 1px solid var(--rule);
+}
+.paneBar > svg[data-pull] {
+  flex: none;
+  margin-right: 5px;
+}
+.paneBar > button:not(.primary, .iconButton) {
+  min-height: 28px;
+  min-width: 28px;
+  padding: 0 6px;
+  font-size: 0.86rem;
+  color: var(--sub);
+}
+.paneBar > button:not(.primary, .iconButton):hover:not(:disabled) {
+  color: var(--fg);
+}
+.paneBar > button[aria-pressed='true'] {
+  color: var(--accent);
+}
+.paneBar > .primary {
+  min-height: 28px;
+  padding: 0 11px;
+  font-size: 0.86rem;
+}
+.paneBar > .warn {
+  color: var(--warn);
+  background: var(--warnSoft);
+}
+.paneBar svg {
+  width: 15px;
+  height: 15px;
+}
+.paneBar select {
+  min-height: 28px;
+  padding: 2px 8px;
+  font-size: 0.86rem;
+}
+.paneNote {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 13px;
+  font-size: 0.86rem;
+  color: var(--accent);
+  background: var(--soft);
+}
+.paneNote svg {
+  width: 15px;
+}
+.paneScroll {
+  flex: 1;
+  min-height: 0;
+  padding: 14px 16px;
+  overflow: auto;
+}
+.paneBody {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.paneFoot {
+  flex: none;
+  padding: 6px 8px;
+  border-top: 1px solid var(--rule);
+}
+.paneFoot > button {
+  width: 100%;
+  justify-content: flex-start;
+  color: var(--sub);
+}
+.blankPane,
+.paneEmpty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+}
+:is(.blankPane, .paneEmpty) > svg {
+  width: 26px;
+  height: 26px;
+  margin-bottom: 4px;
+  color: var(--faint);
+}
+.blankPane > button:not(.primary),
+.paneEmpty > button:not(.quietButton) {
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+.paneEmpty p {
+  max-width: 340px;
+  line-height: 1.7;
+}
+.findBox,
+.findBar {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.findBox > svg {
+  position: absolute;
+  left: 9px;
+  width: 13px;
+  height: 13px;
+  color: var(--faint);
+}
+.findBox input {
+  width: 100%;
+  height: 28px;
+  padding: 0 8px 0 28px;
+  border-color: transparent;
+  background: var(--hover);
+}
+.findBar {
+  gap: 4px;
+  padding: 4px 8px 4px 13px;
+  border-bottom: 1px solid var(--rule);
+}
+.findBar > svg {
+  width: 14px;
+  color: var(--sub);
+}
+.findBar input {
+  flex: 1;
+  height: 28px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.findBar [data-none='true'] {
+  color: var(--bad);
+}
+.inlineForm {
+  display: flex;
+  gap: 6px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--well);
+}
+.inlineForm input {
+  flex: 1;
+}
+
+.explorer,
+.editorPane,
+.terminalPane,
+.changesPane,
+.pullPane,
+.searchPane,
+.sidechat,
+.browserPane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.explorer {
+  flex: 1;
+}
+.explorer .paneBar {
+  height: 44px;
+  padding: 0 6px 0 8px;
+}
+.fileList {
+  flex: 1;
+  min-height: 0;
+  padding: 6px;
+  overflow: auto;
+}
+.fileList > p {
+  padding: 20px;
+  text-align: center;
+}
+.fileRow {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 26px;
+  min-height: 26px;
+  justify-content: flex-start;
+  gap: 6px;
+  padding-block: 0;
+  border-radius: 7px;
+  font-size: 0.89rem;
+  text-align: left;
+}
+.fileRow:active:not(:disabled) {
+  transform: none;
+}
+.fileRow svg {
+  width: 14px;
+  height: 14px;
+  color: var(--faint);
+}
+.fileRow[aria-expanded] svg {
+  width: 13px;
+}
+.fileRow.on {
+  color: inherit;
+  background: var(--soft);
+}
+.fileRow.on svg {
+  color: var(--accent);
+}
+.fileRow small {
+  flex: 1;
+}
+.editorPane .cm-theme,
+.editorPane .cm-editor {
+  height: 100%;
+}
+.editorPane .cm-editor {
+  outline: none;
+  color: var(--fg);
+  background: var(--bg);
+}
+.editorPane .cm-scroller {
+  font-family: var(--mono);
+  font-size: 0.93rem;
+  line-height: 1.65;
+}
+.editorPane .cm-gutters {
+  border: 0;
+  color: var(--faint);
+  background: var(--bg);
+}
+.editorPane :is(.cm-activeLine, .cm-activeLineGutter) {
+  background: var(--hover);
+}
+.editorPane .cm-panels {
+  color: var(--fg);
+  background: var(--panel);
+  border-color: var(--rule);
+}
+.editorPane .cm-panel button {
+  min-height: 24px;
+  background-image: none;
+}
+.editorPane .cm-panel.cm-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 34px 8px 10px;
+  font-size: 0.86rem;
+}
+.editorPane .cm-search br {
+  flex-basis: 100%;
+  height: 0;
+}
+.editorPane .cm-search :is(input, button, label) {
+  margin: 0;
+  font-size: 0.86rem;
+}
+.editorPane .cm-search .cm-textfield {
+  flex: 1 1 120px;
+  max-width: 220px;
+  min-height: 26px;
+  border: 1px solid var(--rule);
+  background: var(--bg);
+}
+.editorPane .cm-search .cm-button {
+  border: 0;
+  color: var(--fg);
+  background: var(--hover);
+}
+.editorPane .cm-search .cm-button:hover {
+  background: var(--press);
+}
+.editorPane .cm-search label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--sub);
+}
+.editorPane .cm-search [name='close'] {
+  top: 8px;
+  right: 8px;
+  width: 24px;
+  color: var(--sub);
+}
+.editorPane .cm-cursor {
+  border-left: 2px solid var(--accent);
+}
+.editorPane .cm-editor .cm-selectionBackground,
+.editorPane .cm-editor.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground {
+  background: color-mix(in oklab, var(--accent) 22%, transparent);
+}
+.editorPane .cm-searchMatch {
+  border-radius: 3px;
+  background: color-mix(in oklab, var(--warn) 24%, transparent);
+}
+.editorPane .cm-searchMatch-selected {
+  background: color-mix(in oklab, var(--warn) 52%, transparent);
+}
+.editorPane .cm-foldPlaceholder {
+  padding: 0 6px;
+  border: 0;
+  border-radius: 5px;
+  color: var(--sub);
+  background: var(--hover);
+}
+.editorPane .paneBody > img {
+  display: block;
+  max-width: calc(100% - 32px);
+  max-height: calc(100% - 32px);
+  margin: 16px auto;
+  object-fit: contain;
+}
+.rendered {
+  padding: 22px clamp(16px, 5%, 44px) 44px;
+}
+.pullPane .rendered {
+  padding: 6px 0 12px;
+}
+.staticHtml {
+  font-size: 1.05rem;
+  line-height: 1.75;
+}
+.staticHtml :is(h1, h2, p) {
+  margin-bottom: 12px;
+}
+
+.terminalPane {
+  position: relative;
+  background: var(--raised);
+}
+.terminalBar {
+  position: absolute;
+  z-index: 3;
+  top: 6px;
+  right: 14px;
+  max-width: calc(100% - 22px);
+  min-height: 0;
+  padding: 3px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--raised);
+  box-shadow: var(--shadow);
+  opacity: 0;
+  transition: opacity 0.16s;
+}
+.terminalPane:is(:hover, :focus-within) .terminalBar,
+.terminalBar:has(.primary, input) {
+  opacity: 1;
+}
+.terminalBar .findBox {
+  flex: 0 1 190px;
+  min-width: 0;
+}
+.terminalBar > .grow:not(.findBox) {
+  display: none;
+}
+.taskBar {
+  gap: 4px;
+  background: var(--bg);
+}
+.taskState {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: 0.86rem;
+  color: var(--sub);
+}
+.taskState .spinner {
+  width: 13px;
+  height: 13px;
+}
+.taskState[data-state='idle'] svg {
+  width: 11px;
+}
+.taskState[data-state='done'] svg {
+  color: var(--accent);
+}
+.taskState[data-state='failed'] {
+  color: var(--bad);
+}
+.terminalScreen {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  /* Taking the focus must not move the words by a few pixels. */
+  overflow: clip;
+  padding: 10px 4px 6px 12px;
+}
+.terminalScreen .xterm {
+  height: 100%;
+}
+.terminalScreen .xterm-viewport {
+  background: transparent !important;
+}
+/* Several terminals in one place. They only change their frame, so none of them ever begins again. */
+.splitTerminals {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.splitPane {
+  position: absolute;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  /* Clipped rather than hidden: a program that takes the focus must not be able to scroll it. */
+  overflow: clip;
+  container: pane / inline-size;
+  animation: paneIn 0.18s var(--out);
+}
+@keyframes paneIn {
+  from {
+    opacity: 0;
+  }
+}
+.splitPane > .terminalPane {
+  flex: 1;
+  overflow: clip;
+}
+/* The others step back towards their own background, and the chosen one has an edge. */
+.splitTerminals[data-many='true'] .terminalPane::after {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  background: inherit;
+  opacity: var(--dim);
+  pointer-events: none;
+  transition: opacity 0.16s;
+}
+.splitTerminals[data-many='true'] .splitPane[data-chosen='true'] .terminalPane::after {
+  background: none;
+  opacity: 1;
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 60%, transparent);
+}
+.splitTerminals[data-big='true'] .terminalPane::after {
+  display: none;
+}
+.splitPane[data-dragged='true'] {
+  opacity: 0.45;
+}
+.splitTools {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+/* Without the pointer only the menu stays, so that the words below it can be read. */
+.splitPane:not(:hover) .splitTools:not(:focus-within) {
+  display: none;
+}
+.splitTools .paneGrip {
+  cursor: grab;
+}
+.splitTools .paneGrip:active {
+  cursor: grabbing;
+}
+.paneCount {
+  padding: 0 4px;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--sub);
+}
+@container pane (max-width: 280px) {
+  .splitTools .paneExtra {
+    display: none;
+  }
+}
+.paneTarget {
+  position: absolute;
+  z-index: 5;
+  inset: 4px;
+  border-radius: 8px;
+  border: 1.5px solid var(--accent);
+  background: color-mix(in oklab, var(--accent) 16%, transparent);
+  pointer-events: none;
+  transition: inset 0.14s var(--out);
+}
+.paneTarget[data-side='left'] {
+  right: 50%;
+}
+.paneTarget[data-side='right'] {
+  left: 50%;
+}
+.paneTarget[data-side='up'] {
+  bottom: 50%;
+}
+.paneTarget[data-side='down'] {
+  top: 50%;
+}
+.paneHandle {
+  position: absolute;
+  margin: 0 0 0 -3px;
+}
+.paneHandle[data-lying] {
+  margin: -3px 0 0;
+}
+.paneHandle:not(:hover, :active, :focus-visible)::after {
+  background: var(--rule);
+}
+/* While searching, the bar takes its own row. Floating, it would cover the lines it finds. */
+.terminalBar:has(.findBox) {
+  position: relative;
+  top: auto;
+  right: auto;
+  flex-wrap: wrap;
+  max-width: none;
+  margin: 6px 8px 0;
+}
+.terminalBar:has(.findBox) .findBox {
+  flex: 1 1 110px;
+}
+.terminalBar:has(.findBox) > button:not(.primary) {
+  flex: 1 0 24px;
+  min-width: 24px;
+  max-width: 28px;
+  padding: 0;
+}
+
+.branchButton {
+  gap: 6px;
+  max-width: 50%;
+  font-weight: 560;
+  color: var(--fg) !important;
+}
+.branchButton > :last-child {
+  width: 12px;
+}
+.commitBox {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--rule);
+}
+.commitBox textarea {
+  flex: 1 1 150px;
+  min-height: 32px;
+  max-height: 160px;
+  field-sizing: content;
+  resize: none;
+}
+.splitButton {
+  display: flex;
+  gap: 1px;
+  flex: none;
+}
+.splitButton button {
+  min-height: 32px;
+}
+.splitButton button:first-child {
+  border-radius: 8px 0 0 8px;
+}
+.splitButton button:last-child {
+  width: 26px;
+  padding: 0;
+  border-radius: 0 8px 8px 0;
+}
+.splitButton button:last-child svg {
+  width: 13px;
+}
+.changesBody {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.changesBody > .blankPane {
+  flex: 1;
+}
+.changesBody > .blankPane > svg {
+  width: 38px;
+  height: 38px;
+  padding: 9px;
+  border-radius: 50%;
+  color: var(--good);
+  background: var(--soft);
+}
+.changesList {
+  flex: 0 1 auto;
+  min-height: 92px;
+  max-height: 46%;
+  padding: 5px 6px;
+  overflow: auto;
+}
+.changesList:last-child {
+  max-height: none;
+}
+.changesHead,
+.changeRow {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+}
+.changesHead {
+  height: 28px;
+}
+.changesHead > .grow {
+  justify-content: flex-start;
+  min-height: 24px;
+  gap: 5px;
+  padding: 0 6px;
+  font-size: 0.79rem;
+  font-weight: 600;
+  color: var(--faint);
+}
+.changesHead svg {
+  width: 13px;
+  height: 13px;
+}
+.changeRow {
+  height: 28px;
+  border-radius: 7px;
+  transition: background-color var(--quick);
+}
+.changeRow:hover {
+  background: var(--hover);
+}
+.changeRow.on {
+  background: var(--soft);
+}
+.changeRow > .grow {
+  justify-content: flex-start;
+  min-height: 28px;
+  gap: 8px;
+  padding: 0 8px;
+  text-align: left;
+}
+.changeRow > .grow:is(:hover, :active) {
+  background: none;
+  transform: none !important;
+}
+.fileCode {
+  width: 12px;
+  font-family: var(--mono);
+  font-size: 0.79rem;
+  color: var(--warn);
+}
+.fileCode:is([data-code='A'], [data-code='?']) {
+  color: var(--good);
+}
+.fileCode:is([data-code='D'], [data-code='U']) {
+  color: var(--bad);
+}
+.fileName {
+  flex: none;
+  max-width: 62%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.changeRow > span {
+  margin-right: 5px;
+  font-size: 0.79rem;
+}
+:is(.changeRow, .changesHead) > button:not(.grow) {
+  width: 24px;
+  min-height: 24px;
+  padding: 0;
+  margin-right: 2px;
+  color: var(--sub);
+}
+.changeRow svg {
+  width: 14px;
+  height: 14px;
+}
+.changeRow .onHover {
+  opacity: 0;
+}
+.changeRow:is(:hover, :focus-within) .onHover {
+  opacity: 1;
+}
+.historyList {
+  display: grid;
+  align-content: start;
+  max-height: 46%;
+  flex: none;
+  padding: 6px;
+  overflow: auto;
+}
+.historyList:last-child {
+  max-height: none;
+  flex: 1;
+}
+.historyList button {
+  justify-content: flex-start;
+  gap: 10px;
+  text-align: left;
+}
+.historyList code {
+  color: var(--faint);
+}
+.conflictBar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  color: var(--warn);
+  background: var(--warnSoft);
+}
+.changesBody > .paneBar {
+  border-top: 1px solid var(--rule);
+  background: var(--panel);
+}
+.patch {
+  position: relative;
+  flex: 1;
+  min-height: 120px;
+  overflow: auto;
+  font-family: var(--mono);
+  font-size: 0.86rem;
+  user-select: text;
+}
+.patch > div {
+  position: relative;
+}
+/* Two columns of code need room. A narrow pane scrolls instead of breaking every word. */
+.patch.split > div {
+  min-width: 600px;
+}
+.patch .line {
+  display: flex;
+  align-items: flex-start;
+  width: 100%;
+  min-width: 0;
+  min-height: 22px;
+  line-height: 22px;
+}
+.patch .line > span {
+  flex: none;
+  width: 38px;
+  padding-right: 8px;
+  text-align: right;
+  font-size: 0.79rem;
+  color: var(--faint);
+  user-select: none;
+}
+.patch .line code {
+  flex: 1;
+  min-width: 0;
+  padding-right: 12px;
+  font-size: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 2;
+}
+.patch .line button {
+  flex: none;
+  width: 22px;
+  min-height: 22px;
+  height: 22px;
+  padding: 0;
+  opacity: 0;
+  color: var(--accent);
+}
+.patch .line:hover button,
+.patch .line button:focus-visible {
+  opacity: 1;
+}
+.patch .line button svg {
+  width: 13px;
+  height: 13px;
+}
+.patch .line mark {
+  color: inherit;
+  border-radius: 3px;
+  background: color-mix(in oklab, currentColor 18%, transparent);
+}
+.patch .plus mark {
+  background: color-mix(in oklab, #1f9d5c 34%, transparent);
+}
+.patch .minus mark {
+  background: color-mix(in oklab, #d8453b 32%, transparent);
+}
+.patch .hunk {
+  color: var(--faint);
+  background: var(--well);
+}
+/* The side that has nothing to show keeps its half, so new lines stay in the new column. */
+.patch .blank {
+  align-self: stretch;
+  background: repeating-linear-gradient(
+    -45deg,
+    transparent 0 5px,
+    color-mix(in oklab, var(--rule) 45%, transparent) 5px 6px
+  );
+}
+.patch.split .line + .line {
+  border-left: 1px solid var(--rule);
+}
+
+.pullForm {
+  display: grid;
+  gap: 12px;
+  width: min(560px, 100%);
+  margin: 0 auto;
+  padding: 24px 20px;
+  align-content: start;
+}
+.pullForm .primary {
+  justify-self: end;
+  min-height: 34px;
+}
+.pullSummary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.pill {
+  padding: 2px 11px;
+  border-radius: 11px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--soft);
+}
+.pill:is([data-pull='closed'], [data-pull='failed'], [data-pull='conflict']) {
+  color: var(--bad);
+  background: var(--badSoft);
+}
+.pill[data-pull='draft'] {
+  color: var(--sub);
+  background: var(--hover);
+}
+.mergeBox {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0;
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: var(--well);
+}
+.mergeBox p {
+  flex: 1;
+  color: var(--warn);
+}
+.pullPane details {
+  margin: 12px 0;
+}
+.pullPane summary {
+  padding: 5px 0;
+  font-weight: 600;
+}
+.checkRow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 32px;
+  padding: 0 6px;
+  border-radius: 8px;
+}
+.checkRow:hover {
+  background: var(--hover);
+}
+.checkRow svg {
+  width: 15px;
+  height: 15px;
+}
+[data-check='passed'] {
+  color: var(--good);
+}
+[data-check='failed'] {
+  color: var(--bad);
+}
+[data-check='waiting'],
+[data-check='pending'] {
+  color: var(--warn);
+}
+.commentBox {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0;
+}
+.commentBox button {
+  justify-self: end;
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+.pullDiff {
+  display: flex;
+  flex-direction: column;
+  height: 60vh;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+}
+.searchPane > .paneBar {
+  gap: 8px;
+}
+.searchPane > .paneBar > small {
+  flex: none;
+  padding-right: 4px;
+  color: var(--sub);
+}
+.searchHit {
+  display: flex;
+  align-items: center;
+  border-radius: 10px;
+}
+.searchHit:hover {
+  background: var(--hover);
+}
+.searchHit > .grow {
+  display: grid;
+  gap: 1px;
+  justify-content: stretch;
+  min-width: 0;
+  padding: 8px 12px;
+  text-align: left;
+  line-height: 1.6;
+}
+.searchHit small {
+  display: flex;
+  gap: 8px;
+  color: var(--sub);
+}
+.searchHit time {
+  color: var(--faint);
+}
+.searchHit span {
+  overflow-wrap: anywhere;
+}
+.searchHit mark {
+  border-radius: 3px;
+  color: inherit;
+  background: color-mix(in oklab, var(--warn) 32%, transparent);
+}
+.searchHit > .grow:hover {
+  background: none;
+}
+.searchHit > .iconButton {
+  opacity: 0;
+}
+.searchHit:is(:hover, :focus-within) > .iconButton {
+  opacity: 1;
+}
+.searchPane .paneScroll > p {
+  padding: 40px;
+  text-align: center;
+}
+.sidechat .paneBar {
+  gap: 8px;
+}
+.sidechat .paneScroll {
+  padding: 0;
+}
+.sidechat .question {
+  margin: 0 12px 8px;
+}
+.sideComposer {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  margin: 0 12px 12px;
+  padding: 6px;
+  border-radius: 16px;
+  background: var(--raised);
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--fg) 13%, transparent),
+    var(--lift);
+}
+.sideComposer textarea {
+  min-height: 32px;
+  max-height: 24vh;
+  padding: 6px 9px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  resize: none;
+  field-sizing: content;
+}
+.sideComposer button {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  flex: none;
+  border-radius: 50%;
+}
+
+@media (max-width: 1040px) {
+  .areaBox {
+    min-width: 280px;
+  }
+}
+
+/* What one request changed: a card in the conversation and the same list beside its diff. */
+.turnCard {
+  margin: 2px 0 20px;
+  border-radius: 13px;
+  background: var(--raised);
+  box-shadow: 0 0 0 1px var(--rule);
+  overflow: hidden;
+}
+.turnCard > header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 6px 0 13px;
+  font-size: 0.93rem;
+}
+.turnCard > header > svg {
+  width: 15px;
+  height: 15px;
+  color: var(--accent);
+}
+.turnCard > header > b {
+  font-weight: 600;
+}
+.turnCard > header > b span {
+  margin-left: 3px;
+  color: var(--sub);
+}
+.turnCard > header button {
+  min-height: 28px;
+  color: var(--sub);
+}
+.turnCard > header button:hover {
+  color: var(--fg);
+}
+.turnCard ul {
+  margin: 0;
+  padding: 0 5px 5px;
+  list-style: none;
+}
+.turnCard li button,
+.turnFiles button {
+  display: flex;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-height: 29px;
+  padding: 0 9px;
+  border-radius: 8px;
+  text-align: left;
+}
+.turnCard li button:disabled {
+  opacity: 1;
+  cursor: default;
+}
+:is(.turnCard li, .turnFiles) .clip {
+  flex: 1;
+}
+:is(.turnCard, .turnPane) :is(.added, .removed) {
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+.moreFiles {
+  width: 100%;
+  min-height: 32px;
+  border-top: 1px solid var(--rule);
+  border-radius: 0;
+  font-size: 0.86rem;
+  color: var(--sub);
+}
+.moreFiles svg {
+  width: 13px;
+  height: 13px;
+  transition: rotate 0.22s var(--out);
+}
+.moreFiles[aria-expanded='true'] svg {
+  rotate: 180deg;
+}
+.turnPane {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.turnFiles {
+  flex: none;
+  max-height: 34%;
+  padding: 5px 6px;
+  overflow: auto;
+  border-bottom: 1px solid var(--rule);
+}
+.turnFiles .on {
+  background: var(--soft);
+}
+.turnPane > .blankPane {
+  flex: 1;
+}
+.rewindWait {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 110px;
+  color: var(--sub);
+}
+.rewind > .rewindFiles,
+.plainFiles {
+  max-height: 264px;
+  margin: 14px 0 0;
+  padding: 5px;
+  overflow: auto;
+  list-style: none;
+  border-radius: 12px;
+  background: var(--well);
+}
+:is(.rewindFiles, .plainFiles) li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 30px;
+  padding: 0 9px;
+  font-size: 0.93rem;
+}
+:is(.rewindFiles, .plainFiles) svg {
+  width: 14px;
+  height: 14px;
+  color: var(--sub);
+}
+:is(.rewindFiles, .plainFiles) span.clip {
+  flex: 1;
+}
+.plainFiles {
+  margin: 0;
+}
+.plainFiles small {
+  max-width: 40%;
+}
+.rewindFiles [data-action='delete'] :is(svg, small) {
+  color: var(--bad);
+}
+.rewindFiles [data-action='create'] :is(svg, small) {
+  color: var(--good);
+}
+.rewindFiles em {
+  padding: 0 7px;
+  border-radius: 9px;
+  font: 600 0.75rem/18px var(--font);
+  color: var(--warn);
+  background: var(--warnSoft);
+}
+
+/* Between the changes of a patch. */
+.patch .unfold,
+.sameLines .unfold {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-height: 24px;
+  padding: 0 12px;
+  border-radius: 0;
+  font-family: var(--font);
+  font-size: 0.79rem;
+  color: var(--faint);
+  background: color-mix(in oklab, var(--well) 60%, transparent);
+}
+:is(.patch, .sameLines) .unfold:hover {
+  color: var(--accent);
+  background: var(--hover);
+}
+:is(.patch, .sameLines) .unfold svg {
+  width: 13px;
+  height: 13px;
+}
+.patch .line[data-picked='true'] {
+  box-shadow: inset 3px 0 var(--accent);
+}
+.patch .line[data-noted='true'] {
+  box-shadow: inset 3px 0 var(--warn);
+}
+.lineNote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--panel);
+}
+.lineNote small {
+  flex: 1 0 100%;
+  font-family: var(--mono);
+  color: var(--sub);
+}
+.lineNote textarea {
+  flex: 1 1 160px;
+  min-height: 32px;
+  max-height: 140px;
+  field-sizing: content;
+  resize: none;
+}
+.lineNote button {
+  min-height: 32px;
+}
+.askWords {
+  color: var(--accent);
+}
+.commitBox .askWords {
+  width: 32px;
+  height: 32px;
+}
+.pullForm .askWords {
+  justify-self: start;
+}
+
+/* One conflict after the other. */
+.conflicts {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  border-top: 1px solid var(--rule);
+}
+.conflictList {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 10px 12px 18px;
+}
+.sameLines {
+  padding: 4px 0;
+  font-family: var(--mono);
+  font-size: 0.86rem;
+  color: var(--sub);
+}
+.sameLines .line {
+  display: flex;
+  line-height: 21px;
+}
+.sameLines .line span {
+  flex: none;
+  width: 40px;
+  padding-right: 10px;
+  text-align: right;
+  font-size: 0.79rem;
+  color: var(--faint);
+  user-select: none;
+}
+.sameLines code {
+  flex: 1;
+  min-width: 0;
+  min-height: 21px;
+  font-size: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.conflictPlace {
+  border: 1px solid color-mix(in oklab, var(--warn) 42%, var(--rule));
+  border-radius: 10px;
+  outline-offset: 2px;
+  overflow: hidden;
+  transition: border-color var(--quick);
+}
+.conflictPlace[data-answer] {
+  border-color: var(--rule);
+}
+.conflictPlace > header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 6px 0 12px;
+  background: var(--warnSoft);
+  transition: background-color var(--quick);
+}
+.conflictPlace[data-answer] > header {
+  background: var(--well);
+}
+.conflictPlace > header b {
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+}
+.conflictPlace > header small {
+  color: var(--sub);
+}
+.conflictPlace > header button {
+  min-height: 27px;
+  padding: 0 9px;
+  font-size: 0.84rem;
+}
+.conflictPlace > header .iconButton {
+  width: 27px;
+  padding: 0;
+}
+.conflictSides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 1px;
+  background: var(--rule);
+}
+.conflictSide {
+  display: block;
+  min-height: 0;
+  padding: 8px 12px 10px;
+  border-radius: 0;
+  text-align: left;
+  background: var(--bg);
+}
+.conflictSide:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--accent) 6%, var(--bg));
+}
+.conflictSide small {
+  display: block;
+  margin-bottom: 5px;
+  font-weight: 600;
+}
+.conflictSide[data-from='ours'] small {
+  color: var(--accent);
+}
+.conflictSide[data-from='theirs'] small {
+  color: var(--warn);
+}
+.conflictSide code,
+.conflictSaid,
+.conflictBase pre {
+  display: block;
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 0.86rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.conflictSaid {
+  padding: 9px 12px;
+  background: color-mix(in oklab, var(--good) 7%, transparent);
+  animation: appear 0.16s ease-out;
+}
+.conflictPlace i {
+  color: var(--faint);
+}
+.conflictBase {
+  border-top: 1px solid var(--rule);
+}
+.conflictBase pre {
+  padding: 0 12px 10px;
+  color: var(--sub);
+}
+.conflictText {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+}
+.conflictText p {
+  color: var(--sub);
+}
+.conflictText textarea {
+  min-height: 84px;
+  max-height: 46vh;
+  field-sizing: content;
+  font-family: var(--mono);
+  font-size: 0.86rem;
+  line-height: 1.6;
+}
+.conflictText .row {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.conflictFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 12px;
+  border-top: 1px solid var(--rule);
+  background: var(--panel);
+}
+.conflictFoot button {
+  min-height: 30px;
+}
+
+/* What reviewers wrote. */
+.talkFailed {
+  color: var(--faint);
+}
+.pullPane summary .quietButton {
+  margin-left: 10px;
+}
+.talkThread {
+  margin: 8px 0;
+  border: 1px solid var(--rule);
+  border-radius: 11px;
+  overflow: hidden;
+}
+.talkThread > header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 5px 0 4px;
+  background: var(--well);
+}
+.talkThread > header small {
+  color: var(--warn);
+}
+.talkPlace {
+  min-width: 0;
+  min-height: 27px;
+  gap: 7px;
+  font-family: var(--mono);
+  font-size: 0.82rem;
+}
+.talkHunk {
+  margin: 0;
+  padding: 7px 12px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--rule);
+  font-family: var(--mono);
+  font-size: 0.82rem;
+  line-height: 1.55;
+}
+.talkHunk [data-kind='+'] {
+  color: var(--good);
+}
+.talkHunk [data-kind='-'] {
+  color: var(--bad);
+}
+.talkWords {
+  padding: 9px 12px;
+}
+.talkWords + .talkWords {
+  border-top: 1px solid var(--rule);
+}
+.talkWords > small {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--faint);
+}
+.talkWords > small b {
+  color: var(--fg);
+}
+.pullPane .talkWords .rendered {
+  max-height: none;
+  margin: 3px 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.talkReply {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px;
+  border-top: 1px solid var(--rule);
+}
+.talkReply textarea {
+  flex: 1 1 180px;
+  min-height: 32px;
+  max-height: 200px;
+  field-sizing: content;
+  resize: none;
+}
+.pendingNotes {
+  display: grid;
+  gap: 9px;
+  margin: 14px 0;
+  padding: 12px;
+  border: 1px solid color-mix(in oklab, var(--accent) 35%, var(--rule));
+  border-radius: 12px;
+  animation: appear 0.16s ease-out;
+}
+.pendingNotes header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.pendingNotes header small {
+  color: var(--faint);
+}
+.pendingNotes ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pendingNotes li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 3px 6px;
+}
+.pendingNotes li code {
+  grid-column: 1 / -1;
+  font-size: 0.79rem;
+  color: var(--sub);
+}
+.pendingNotes textarea {
+  min-height: 32px;
+  max-height: 180px;
+  field-sizing: content;
+  resize: none;
+}
+.pendingNotes > .primary {
+  justify-self: end;
+}
+.checkLog {
+  display: grid;
+  gap: 8px;
+  margin: 2px 0 10px;
+}
+.checkLog pre {
+  max-height: 280px;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  border-radius: 9px;
+  font-family: var(--mono);
+  font-size: 0.79rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--well);
+  user-select: text;
+}
+.checkLog button {
+  justify-self: end;
+}
+
+/* What happened to a file before. */
+.fileStory {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 55%;
+  min-height: 0;
+  border-bottom: 1px solid var(--rule);
+}
+.storyList {
+  flex: 0 1 auto;
+  max-height: 42%;
+  min-height: 60px;
+  overflow: auto;
+  padding: 4px 8px;
+}
+.storyList button[data-hash] {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  text-align: left;
+}
+.storyList button[aria-pressed='true'] {
+  background: var(--pick);
+  box-shadow: var(--pickLine);
+}
+.storyList .clip {
+  flex: 1;
+}
+.storyList :is(small, code) {
+  flex: none;
+  font-size: 0.79rem;
+  color: var(--faint);
+}
+.editorPane .cm-who {
+  width: 148px;
+  border-right: 1px solid var(--rule);
+}
+.cm-who .cm-gutterElement {
+  cursor: pointer;
+}
+.whoLine {
+  display: flex;
+  gap: 8px;
+  height: 100%;
+  padding: 0 8px;
+  overflow: hidden;
+  white-space: nowrap;
+  font-family: var(--font);
+  font-size: 0.75rem;
+  color: var(--faint);
+}
+.whoLine > span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cm-who .cm-gutterElement:hover .whoLine {
+  color: var(--accent);
+}
+.whoLine[data-own='true'] {
+  color: var(--accent);
+}
+.terminalPane > .pickBar {
+  transform: translate(-50%, -100%);
+  max-width: calc(100% - 16px);
+  margin-left: 0;
+}
+.terminalPane > .pickBar[data-below='true'] {
+  transform: translate(-50%, 0);
+}
+.pastScreens {
+  display: grid;
+  gap: 16px;
+}
+.pastScreens ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pastScreens li {
+  overflow: hidden;
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px var(--rule);
+}
+.pastScreens li > header {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: 6px;
+}
+.pastScreens li > header > button:first-child {
+  flex: 1;
+  justify-content: flex-start;
+  gap: 8px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 0;
+}
+.pastScreens li > header small {
+  margin-left: auto;
+  color: var(--sub);
+}
+.pastScreens li > header svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: var(--sub);
+}
+.pastScreens [aria-expanded] > svg:first-child {
+  transition: rotate var(--quick);
+}
+.pastScreens [aria-expanded='true'] > svg:first-child {
+  rotate: 90deg;
+}
+.pastScreens pre {
+  max-height: 340px;
+  margin: 0;
+  padding: 12px 14px;
+  overflow: auto;
+  border-top: 1px solid var(--rule);
+  font: 0.86rem/1.5 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--well);
+}
+.cursorShape {
+  position: relative;
+  padding: 0 1px;
+  font: 0.93rem/1.3 var(--mono);
+}
+.cursorShape[data-shape='block'] {
+  color: var(--bg);
+  background: var(--sub);
+}
+.cursorShape[data-shape='bar'] {
+  box-shadow: -2px 0 0 var(--sub);
+}
+.cursorShape[data-shape='underline'] {
+  box-shadow: 0 2px 0 var(--sub);
+}

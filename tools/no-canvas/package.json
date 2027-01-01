@@ -1,0 +1,7 @@
+{
+  "name": "@napi-rs/canvas",
+  "version": "1.0.99",
+  "description": "Empty stand-in. Shikaki only reads the text of PDF files and never draws them.",
+  "license": "MIT",
+  "main": "index.js"
+}

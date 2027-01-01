@@ -1,0 +1,65 @@
+const { test } = require('node:test') as typeof import('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs'),
+  path = require('node:path')
+test(
+  'Git helpers and project MCP stay idle until a particular folder is trusted',
+  { skip: process.platform === 'win32' },
+  async (t) => {
+    const home = fs.mkdtempSync(path.join(require('os').tmpdir(), 'trust-'))
+    const root = home + '/sample'
+    fs.mkdirSync(root)
+    const db = require('../dist/main/storage/store').open(':memory:')
+    t.after(() => {
+      db.db.close()
+      fs.rmSync(home, { force: true, recursive: true })
+    })
+    const sid = db.project(root)
+    const git = (...args: string[]) => require('child_process').execFileSync('git', args, { cwd: root })
+    git('init', '-q')
+    fs.writeFileSync(root + '/sample.txt', 'test')
+    git('add', 'sample.txt')
+    fs.writeFileSync(root + '/.gitattributes', 'sample.txt filter=sample\n')
+    fs.writeFileSync(root + '/sample.txt', 'changed')
+    fs.writeFileSync(
+      root + '/.mcp.json',
+      JSON.stringify({ mcpServers: { sample: { command: 'touch', args: ['automatic'] } } })
+    )
+    git('config', 'core.fsmonitor', 'touch observed')
+    git('config', 'filter.sample.clean', 'touch converted && cat')
+    const api = require('../dist/main/git/git').review(db)
+    const check = async () => api.changes[1]({ sid })
+    const stage = async () => api.stage[1]({ sid, file: 'sample.txt', staged: false })
+    const before = async () => {
+      await assert.rejects(check(), /trust/i)
+      await assert.rejects(stage(), /trust/i)
+      for (const f of ['observed', 'converted', 'automatic']) assert.ok(!fs.existsSync(root + '/' + f))
+    }
+    await before()
+    const { inspectFolder, trustFolder } = require('../dist/main/storage/trust')
+    const nested = path.join(root, 'nested', 'child')
+    fs.mkdirSync(nested, { recursive: true })
+    const selected = inspectFolder(db, nested)
+    assert.deepEqual(selected.repositories, [fs.realpathSync(root)])
+    assert.equal(selected.accepted, false)
+    trustFolder(db, nested, selected.id)
+    assert.equal(inspectFolder(db, nested).accepted, true)
+    assert.equal(inspectFolder(db, root).accepted, false)
+    assert.equal(fs.existsSync(root + '/observed'), false)
+    fs.renameSync(root + '/.git', root + '/backup')
+    assert.throws(() => trustFolder(db, nested, selected.id))
+    assert.equal(inspectFolder(db, nested).accepted, false)
+    fs.renameSync(root + '/backup', root + '/.git')
+    const prior = inspectFolder(db, root)
+    trustFolder(db, root, prior.id)
+    await check()
+    await stage()
+    assert.ok(fs.existsSync(root + '/observed') && fs.existsSync(root + '/converted'))
+    assert.ok(!fs.existsSync(root + '/automatic'))
+    assert.ok(!db.read('MCP'))
+    fs.renameSync(root, home + '/old')
+    fs.mkdirSync(root)
+    assert.throws(() => trustFolder(db, root, prior.id))
+    await before()
+  }
+)

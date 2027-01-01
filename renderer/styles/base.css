@@ -1,0 +1,668 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+:root {
+  /* These names are the public theme format. */
+  --bg: #fff;
+  --panel: #edf3f0;
+  --fg: #232824;
+  --sub: #5a615c;
+  --rule: #d5dad7;
+  --accent: #216442;
+  --soft: #dfe9e3;
+  --space: 12px;
+  --font: system-ui;
+
+  /* Everything below follows the theme, so that it holds for the colors anybody chooses. */
+  --faint: color-mix(in oklab, var(--sub) 76%, var(--bg));
+  --hover: color-mix(in oklab, var(--fg) 6%, transparent);
+  --press: color-mix(in oklab, var(--fg) 11%, transparent);
+  --well: color-mix(in srgb, var(--panel) 52%, var(--bg));
+  /* What is said by the person, and what is quoted. */
+  --muted: color-mix(in srgb, var(--fg) 3%, var(--panel));
+  /* The chosen row of a list. */
+  --pick: color-mix(in srgb, var(--accent) 20%, transparent);
+  --pickLine: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent);
+  /* The floor on which the work area stands, and its edge. */
+  --ground: color-mix(in srgb, var(--fg) 12%, var(--panel));
+  --frame: color-mix(in srgb, var(--accent) 50%, var(--ground));
+  --ring: color-mix(in oklab, var(--accent) 26%, transparent);
+  --warn: #8e4d0b;
+  --warnSoft: color-mix(in srgb, #ffb52e 14%, var(--bg));
+  --bad: #a02222;
+  --badSoft: color-mix(in srgb, #eb1919 10%, var(--bg));
+  --good: #206041;
+  --add: color-mix(in srgb, #10b981 14%, transparent);
+  --cut: color-mix(in srgb, #f43f5e 14%, transparent);
+  --raised: var(--bg);
+  /* Where one writes. */
+  --card: var(--bg);
+  --radius: 8px;
+  /* The height of the top edge of the window, from the list to the work area. */
+  --strip: 34px;
+  --shadow:
+    0 0 0 1px color-mix(in srgb, var(--fg) 14%, transparent),
+    0 16px 40px -8px color-mix(in srgb, var(--fg) 24%, transparent),
+    0 4px 12px -2px color-mix(in srgb, var(--fg) 10%, transparent);
+  --lift:
+    0 1px 3px color-mix(in srgb, var(--fg) 9%, transparent),
+    0 4px 12px -2px color-mix(in srgb, var(--fg) 6%, transparent);
+  --mono: 'SF Mono', SFMono-Regular, Menlo, 'Cascadia Code', Consolas, 'Liberation Mono', monospace;
+
+  --code-key: #8a3ea8;
+  --code-string: #0b7048;
+  --code-number: #a4520a;
+  --code-comment: #6f7a74;
+  --code-name: #1f5fae;
+  --code-type: #0d6e7c;
+  --code-field: #6a4a10;
+
+  --quick: 0.12s;
+  --calm: 0.22s;
+  --out: cubic-bezier(0.22, 1, 0.36, 1);
+  --spring: linear(0, 0.42 14%, 0.78 26%, 0.97 38%, 1.032 48%, 1.035 56%, 1.012 70%, 0.998 84%, 1);
+
+  color: var(--fg);
+  background: var(--bg);
+  font: 14px/1.55 var(--font);
+  color-scheme: light;
+  -webkit-font-smoothing: antialiased;
+}
+:root[data-scheme='dark'] {
+  --hover: color-mix(in oklab, var(--fg) 9%, transparent);
+  --press: color-mix(in oklab, var(--fg) 14%, transparent);
+  --muted: color-mix(in srgb, var(--fg) 8%, var(--panel));
+  --well: color-mix(in srgb, var(--fg) 4%, var(--bg));
+  --ground: color-mix(in srgb, #000 42%, var(--bg));
+  --frame: color-mix(in srgb, var(--accent) 62%, var(--ground));
+  --warn: #fad580;
+  --warnSoft: color-mix(in srgb, #ffb52e 19%, var(--bg));
+  --bad: #f7a1a1;
+  --badSoft: color-mix(in srgb, #eb3a3a 21%, var(--bg));
+  --good: #98e1bd;
+  --raised: color-mix(in srgb, var(--fg) 6%, var(--bg));
+  --card: color-mix(in srgb, var(--fg) 13%, var(--bg));
+  --shadow:
+    0 0 0 1px color-mix(in srgb, var(--fg) 16%, transparent), 0 20px 56px -8px #0000009e,
+    0 4px 14px -2px #0000004d;
+  --lift: 0 1px 3px #0000003d, 0 4px 12px -2px #0000002e;
+  --code-key: #d9a2f0;
+  --code-string: #93dcae;
+  --code-number: #f2ab5c;
+  --code-comment: #8b9c93;
+  --code-name: #93bdf7;
+  --code-type: #7cd3df;
+  --code-field: #e4c98b;
+  color-scheme: dark;
+}
+body {
+  margin: 0;
+  overflow: hidden;
+  /* The interface behaves like an app. Text people may want to quote opts back in. */
+  user-select: none;
+}
+:is(article, pre, code, .prose, .log, .pageView, .paneScroll, dialog p, input, textarea) {
+  user-select: text;
+}
+:is(article, .log, .pageView, .paneScroll) :is(button, summary, label) {
+  user-select: none;
+}
+#root {
+  height: 100vh;
+}
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+p,
+figure {
+  margin: 0;
+}
+h1 {
+  font-size: 1.2rem;
+}
+h2 {
+  font-size: 1.15rem;
+  line-height: 1.4;
+}
+h3 {
+  font-size: 1rem;
+}
+h4 {
+  font-size: 0.86rem;
+  margin: 10px 0;
+  color: var(--sub);
+}
+small {
+  font-size: 0.82rem;
+  color: var(--sub);
+}
+p {
+  color: var(--sub);
+}
+b,
+strong {
+  font-weight: 620;
+}
+svg {
+  flex-shrink: 0;
+}
+code,
+pre,
+kbd,
+.mono {
+  font-family: var(--mono);
+  font-size: 0.9em;
+}
+kbd {
+  display: inline-block;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  padding: 0 5px;
+  border-radius: 5px;
+  color: var(--sub);
+  background: var(--hover);
+}
+hr {
+  border: 0;
+  border-top: 1px solid var(--rule);
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.wrap {
+  flex-wrap: wrap;
+}
+.grow {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.clip {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+.quiet {
+  color: var(--sub);
+}
+[hidden] {
+  display: none !important;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+button,
+select,
+input,
+textarea {
+  font: inherit;
+  font-size: 0.93rem;
+  line-height: 20px;
+  color: inherit;
+  min-width: 0;
+  max-width: 100%;
+  accent-color: var(--accent);
+}
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 4px 11px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  cursor: pointer;
+  transition:
+    background-color var(--quick),
+    color var(--quick),
+    border-color var(--quick),
+    box-shadow var(--quick),
+    opacity var(--quick),
+    transform 0.16s var(--out);
+}
+button:hover {
+  background: var(--hover);
+}
+button:active:not(:disabled) {
+  background: var(--press);
+  transform: translateY(1px) scale(0.99);
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+button svg {
+  width: 16px;
+  height: 16px;
+}
+button.on {
+  background: var(--soft);
+  color: var(--accent);
+}
+button.primary {
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 560;
+}
+button.primary:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--accent) 88%, var(--fg));
+}
+button.primary:active:not(:disabled) {
+  background: color-mix(in oklab, var(--accent) 78%, var(--fg));
+}
+button.primary.danger {
+  color: var(--bg);
+  background: var(--bad);
+}
+button.primary.danger:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--bad) 88%, var(--fg));
+}
+.iconButton {
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  flex: none;
+  color: var(--sub);
+}
+.iconButton:hover:not(:disabled) {
+  color: var(--fg);
+}
+.iconButton[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--soft);
+}
+.iconButton[data-done='true'] {
+  color: var(--good);
+}
+.quietButton {
+  color: var(--sub);
+  font-size: 0.86rem;
+}
+.quietButton:hover:not(:disabled) {
+  color: var(--fg);
+}
+.dangerButton {
+  color: #fff;
+  background: #bd362d;
+  font-weight: 560;
+}
+.dangerButton:hover:not(:disabled) {
+  background: #a42a22;
+}
+
+input,
+textarea,
+select {
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  padding: 5px 10px;
+  background: var(--bg);
+  transition:
+    border-color var(--quick),
+    box-shadow var(--quick),
+    background-color var(--quick);
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--faint);
+}
+input:placeholder-shown {
+  text-overflow: ellipsis;
+}
+input:hover:not(:disabled),
+textarea:hover:not(:disabled),
+select:hover:not(:disabled) {
+  border-color: color-mix(in oklab, var(--fg) 26%, var(--rule));
+}
+:is(input, textarea, select):focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--ring);
+}
+[aria-invalid='true'] {
+  border-color: var(--bad);
+}
+input[type='search']::-webkit-search-cancel-button {
+  display: none;
+}
+textarea {
+  display: block;
+  width: 100%;
+  resize: vertical;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+::selection {
+  background: color-mix(in oklab, var(--accent) 26%, transparent);
+}
+select,
+::picker(select) {
+  appearance: base-select;
+}
+select {
+  align-items: center;
+  min-height: 30px;
+  overflow: hidden;
+  white-space: nowrap;
+  cursor: pointer;
+}
+select::picker-icon {
+  color: var(--sub);
+  font-size: 9px;
+  transition: rotate 0.18s var(--out);
+}
+select:open::picker-icon {
+  rotate: 180deg;
+}
+::picker(select) {
+  border: 0;
+  margin-block: 4px;
+  padding: 5px;
+  border-radius: 12px;
+  background: var(--raised);
+  color: var(--fg);
+  box-shadow: var(--shadow);
+}
+option {
+  min-height: 30px;
+  border-radius: 7px;
+  padding: 4px 9px;
+  font: 0.93rem var(--font);
+}
+option:hover,
+option:focus-visible {
+  background: var(--hover);
+  outline: none;
+}
+option:checked {
+  color: var(--accent);
+  font-weight: 560;
+}
+option::checkmark {
+  order: 2;
+  margin-left: auto;
+}
+input[type='checkbox'] {
+  appearance: none;
+  display: inline-block;
+  vertical-align: middle;
+  width: 30px;
+  height: 18px;
+  padding: 2px;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 20px;
+  background: color-mix(in oklab, var(--fg) 26%, var(--bg));
+  cursor: pointer;
+}
+input[type='checkbox']::before {
+  content: '';
+  display: block;
+  height: 14px;
+  width: 14px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px #0003;
+  transition:
+    transform 0.24s var(--spring),
+    width var(--quick);
+}
+input[type='checkbox']:active::before {
+  width: 17px;
+}
+input[type='checkbox']:checked {
+  background: var(--accent);
+}
+input[type='checkbox']:checked::before {
+  transform: translateX(12px);
+}
+input[type='checkbox']:checked:active::before {
+  transform: translateX(9px);
+}
+input[type='checkbox']:disabled {
+  opacity: 0.5;
+}
+:root[data-scheme='dark'] input[type='checkbox']:checked::before {
+  background: var(--bg);
+}
+input[type='range'] {
+  --at: 50%;
+  appearance: none;
+  height: 20px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+input[type='range']::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(
+    90deg,
+    var(--accent) var(--at),
+    color-mix(in oklab, var(--fg) 16%, var(--bg)) var(--at)
+  );
+}
+input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px #0002,
+    0 1px 4px #0004;
+  transition: scale 0.18s var(--spring);
+}
+input[type='range']:hover::-webkit-slider-thumb {
+  scale: 1.14;
+}
+input[type='range']:active::-webkit-slider-thumb {
+  scale: 1.24;
+}
+input[type='range']:focus-visible {
+  box-shadow: none;
+}
+input[type='range']:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px var(--accent);
+}
+/* The box itself is drawn with a shadow, so its focus ring has to be an outline. */
+input:is([type='checkbox'], [type='radio']):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+input[type='radio'] {
+  appearance: none;
+  width: 17px;
+  height: 17px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  flex: none;
+  border: 1.5px solid color-mix(in oklab, var(--fg) 34%, var(--bg));
+  border-radius: 50%;
+  cursor: pointer;
+}
+input[type='radio']:checked {
+  border: 5px solid var(--accent);
+}
+summary {
+  cursor: pointer;
+}
+/* A summary that brings its own arrow does not need the one of the browser. */
+summary:has(> .chevron) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  list-style: none;
+}
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--fg) 20%, transparent) content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in oklab, var(--fg) 38%, transparent);
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border-radius: 50%;
+  border: 2px solid color-mix(in oklab, currentColor 22%, transparent);
+  border-top-color: currentColor;
+}
+.countBadge {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  font-size: 0.75rem;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  background: var(--accent);
+  color: var(--bg);
+}
+.warnText {
+  color: var(--warn);
+}
+.okText {
+  color: var(--good);
+}
+.added {
+  color: var(--good);
+  font-variant-numeric: tabular-nums;
+}
+.removed {
+  color: var(--bad);
+  font-variant-numeric: tabular-nums;
+}
+.plus {
+  background: var(--add);
+}
+.minus {
+  background: var(--cut);
+}
+.segments {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--hover);
+}
+.segments button {
+  gap: 6px;
+  white-space: nowrap;
+  min-height: 24px;
+  padding: 2px 9px;
+  border-radius: 7px;
+  font-size: 0.82rem;
+  color: var(--sub);
+}
+.segments button[aria-pressed='true'] {
+  color: var(--fg);
+  background: var(--bg);
+  box-shadow: 0 1px 2px #0000001a;
+}
+dialog {
+  border: 0;
+  border-radius: 18px;
+  padding: 20px;
+  width: min(460px, 92vw);
+  max-height: 88vh;
+  background: var(--raised);
+  color: var(--fg);
+  box-shadow: var(--shadow);
+}
+dialog::backdrop {
+  background: color-mix(in oklab, #06140d 34%, transparent);
+}
+.verify {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+}
+.verify > b {
+  display: block;
+  font-size: 1.04rem;
+  font-weight: 620;
+  line-height: 1.5;
+}
+.verify > p {
+  max-height: 40vh;
+  margin: 6px 0 0;
+  overflow: auto;
+  color: var(--sub);
+}
+.verify .row {
+  margin-top: 20px;
+  justify-content: flex-end;
+}
+.field {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.field > span:first-child {
+  font-size: 0.86rem;
+  font-weight: 560;
+  color: var(--sub);
+}
+.checkField {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+}
+.checkField small {
+  display: block;
+  margin-top: 2px;
+}
+.box {
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  padding: var(--space);
+  margin: 8px 0;
+}
+.loadError {
+  height: 100%;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+}

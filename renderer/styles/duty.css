@@ -1,0 +1,454 @@
+/* What keeps an agent going on its own. It is part of the input card, tucked in behind its top edge. */
+.duty {
+  position: relative;
+  display: grid;
+  margin: 0 26px -12px;
+  padding: 4px 5px 16px;
+  border-radius: 14px 14px 0 0;
+  background: color-mix(in oklab, var(--soft) 55%, var(--bg));
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--accent) 14%, transparent);
+  font-size: 0.86rem;
+  animation: rise 0.28s var(--out);
+}
+/* The card in front casts its own edge. A warning that sits there already comes first. */
+.duty:has(+ .composer > .gateBar) {
+  margin-bottom: 8px;
+  padding-bottom: 4px;
+  border-radius: 14px;
+}
+.duty > .quietButton {
+  justify-self: start;
+  min-height: 24px;
+  margin-left: 26px;
+  padding: 0 6px;
+  font-size: 0.82rem;
+  color: var(--sub);
+}
+.dutyRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  min-width: 0;
+}
+.dutyRow > small {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  color: var(--sub);
+}
+.dutyRow > small svg {
+  width: 11px;
+  height: 11px;
+}
+.dutyRow > em {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 99px;
+  font-size: 0.79rem;
+  font-style: normal;
+  font-weight: 600;
+  color: var(--sub);
+  background: var(--press);
+}
+.goalRow:is([data-state='blocked'], [data-state='limited']) .dutyRow > em {
+  color: var(--warn);
+  background: var(--warnSoft);
+}
+.dutyRow > button:not(.dutyName) {
+  min-height: 26px;
+  height: 26px;
+  flex: none;
+}
+.dutyRow > .iconButton {
+  width: 26px;
+}
+.dutyRow > .iconButton svg {
+  width: 14px;
+  height: 14px;
+}
+.dutyName {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
+  min-height: 28px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  font-weight: 400;
+  text-align: left;
+}
+.dutyName > svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: var(--accent);
+}
+.dutyName > b {
+  flex: none;
+  font-weight: 600;
+}
+.dutyName > .chevron {
+  width: 13px;
+  height: 13px;
+  color: var(--faint);
+  transition: rotate var(--calm) var(--out);
+}
+.dutyName[aria-expanded='true'] > .chevron {
+  rotate: 180deg;
+}
+/* It is written out below. */
+.dutyName[aria-expanded='true'] > .clip {
+  display: none;
+}
+.goalRow[data-state='active'] .dutyName > svg:first-child {
+  animation: aim 2.4s ease-in-out infinite;
+}
+@keyframes aim {
+  50% {
+    opacity: 0.45;
+  }
+}
+.goalSpent {
+  position: absolute;
+  inset: 0 auto auto 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  transition: width 0.4s var(--out);
+}
+.goalMore {
+  display: grid;
+  gap: 8px;
+  max-height: 200px;
+  padding: 4px 12px 8px 31px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  line-height: 1.65;
+  animation: rise 0.18s var(--out);
+}
+.goalMore p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.goalNote {
+  display: flex;
+  gap: 7px;
+  color: var(--sub);
+}
+.goalNote svg {
+  width: 13px;
+  height: 13px;
+  margin-top: 5px;
+  flex: none;
+}
+
+/* The next request is a goal. */
+.aimBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 0 15px;
+  font-size: 0.86rem;
+  animation: rise 0.18s var(--out);
+}
+.aimBar > svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: var(--accent);
+}
+.aimBar > b {
+  flex: none;
+  max-width: 50%;
+}
+.aimBar > small {
+  flex: 1;
+  color: var(--sub);
+}
+.aimBar label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  font-size: 0.82rem;
+  color: var(--sub);
+}
+.aimBar select {
+  width: auto;
+  min-height: 26px;
+  padding-block: 1px;
+  font-size: 0.82rem;
+}
+
+/* What became of it, between the answers. */
+.goalCard {
+  display: flex;
+  gap: 12px;
+  margin: 4px 0 20px;
+  padding: 13px 16px;
+  border-radius: 14px;
+  background: color-mix(in oklab, var(--soft) 55%, var(--bg));
+}
+.goalCard > svg {
+  width: 17px;
+  height: 17px;
+  margin-top: 2px;
+  flex: none;
+  color: var(--accent);
+}
+.goalCard:is([data-event='blocked'], [data-event='limited']) {
+  background: var(--warnSoft);
+}
+.goalCard:is([data-event='blocked'], [data-event='limited']) > svg {
+  color: var(--warn);
+}
+.goalCard > div {
+  min-width: 0;
+}
+.goalCard p {
+  margin: 2px 0;
+  overflow-wrap: anywhere;
+}
+.goalCard small {
+  color: var(--sub);
+}
+.goalLine {
+  align-items: flex-start;
+}
+.goalLine > svg {
+  margin-top: 4px;
+  flex: none;
+}
+.goalLine > span {
+  flex: none;
+}
+.goalLine > button {
+  display: block;
+  min-height: 0;
+  padding: 0;
+  font-size: inherit;
+  font-weight: 400;
+  line-height: inherit;
+  text-align: left;
+  color: var(--sub);
+  background: none;
+}
+.goalLine > button:hover {
+  color: var(--fg);
+}
+.orderMark {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.orderMark svg {
+  width: 14px;
+  height: 14px;
+}
+.orderMark + .userText {
+  margin-top: 3px;
+}
+
+/* What a review found. */
+.findings {
+  margin: 4px 0 20px;
+  border-radius: 14px;
+  box-shadow: 0 0 0 1px var(--rule);
+}
+.findings > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 42px;
+  padding: 6px 8px 6px 16px;
+}
+.findings > header span {
+  margin-left: 4px;
+  font-weight: 400;
+  color: var(--sub);
+}
+.findings button {
+  min-height: 27px;
+  font-size: 0.84rem;
+}
+.findings button svg {
+  width: 13px;
+  height: 13px;
+}
+.findings ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.findings li {
+  padding: 12px 8px 12px 16px;
+  border-top: 1px solid var(--rule);
+}
+.findingHead {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+.findingHead > b {
+  flex: 1;
+  min-width: 0;
+  padding-top: 3px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.findingHead > em {
+  flex: none;
+  margin-top: 4px;
+  padding: 0 6px;
+  border-radius: 5px;
+  font-size: 0.79rem;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 19px;
+  color: var(--sub);
+  background: var(--press);
+}
+.findings li:is([data-level='0'], [data-level='1']) em {
+  color: var(--bad);
+  background: var(--badSoft);
+}
+.findings li[data-level='2'] em {
+  color: var(--warn);
+  background: var(--warnSoft);
+}
+.findings li > :not(.findingHead) {
+  margin-right: 8px;
+}
+.findings .prose {
+  margin-top: 4px;
+  font-size: 0.93rem;
+  color: var(--sub);
+}
+.findings .fileLink {
+  max-width: 100%;
+  margin-top: 6px;
+  padding: 2px 8px;
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+  text-align: left;
+  color: var(--sub);
+  background: var(--hover);
+}
+
+/* Choosing what to review. */
+.reviewForm {
+  display: grid;
+  gap: 14px;
+}
+.reviewKinds {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.reviewKinds label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  cursor: pointer;
+  box-shadow: 0 0 0 1px var(--rule);
+  transition:
+    box-shadow var(--quick),
+    background var(--quick);
+}
+.reviewKinds label:hover {
+  background: var(--hover);
+}
+.reviewKinds label:has(:checked) {
+  background: color-mix(in oklab, var(--soft) 50%, var(--bg));
+  box-shadow: 0 0 0 1.5px var(--accent);
+}
+.reviewKinds label:has(:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.reviewKinds input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.reviewKinds svg {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  flex: none;
+  color: var(--sub);
+}
+.reviewKinds label:has(:checked) svg {
+  color: var(--accent);
+}
+.reviewKinds label > span {
+  display: grid;
+  min-width: 0;
+}
+.reviewKinds small {
+  color: var(--sub);
+}
+.reviewCommits {
+  max-height: 220px;
+  padding: 4px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px var(--rule);
+}
+.reviewCommits button {
+  display: flex;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-height: 32px;
+  font-weight: 400;
+  text-align: left;
+}
+.reviewCommits button[aria-selected='true'] {
+  background: var(--soft);
+}
+.reviewCommits code {
+  flex: none;
+  font-size: 0.8rem;
+  color: var(--sub);
+}
+.reviewCommits span {
+  flex: 1;
+}
+.reviewCommits time {
+  flex: none;
+  font-size: 0.8rem;
+  color: var(--sub);
+}
+.reviewForm footer .grow {
+  flex: 1;
+}
+
+@container (width < 620px) {
+  .dutyRow > small {
+    display: none;
+  }
+}
+@media (width < 700px) {
+  .dutyRow > small,
+  .aimBar > small {
+    display: none;
+  }
+  .aimBar label {
+    margin-left: auto;
+  }
+  .reviewKinds {
+    grid-template-columns: 1fr;
+  }
+}

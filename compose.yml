@@ -1,0 +1,32 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: ${SHIKAKI_PG_PASSWORD:?Set a random URL-safe password}
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U postgres"]
+      interval: 5s
+      retries: 15
+  gateway:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SHIKAKI_CONFIG: /run/secrets/connection
+      SHIKAKI_BIND: 0.0.0.0
+      SHIKAKI_BOOTSTRAP: ${SHIKAKI_BOOTSTRAP:-}
+    secrets:
+      - connection
+    ports:
+      - "127.0.0.1:8787:8787"
+volumes:
+  data: {}
+
+secrets:
+  connection:
+    file: ${SHIKAKI_CONFIG:?Use an absolute path to the private connection file}

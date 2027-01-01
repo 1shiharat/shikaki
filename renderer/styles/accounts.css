@@ -1,0 +1,564 @@
+/* AI accounts, connections and the checklists they share with the organization policy. */
+.footnote {
+  font-size: 0.86rem;
+  line-height: 1.7;
+  color: var(--sub);
+}
+.dangerText {
+  color: var(--bad);
+}
+.dangerText:hover {
+  background: var(--badSoft);
+}
+.fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.24s var(--out);
+}
+.fold[data-open='true'] {
+  grid-template-rows: 1fr;
+}
+.fold > div {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.18s;
+}
+.fold[data-open='true'] > div {
+  opacity: 1;
+}
+.unfold {
+  gap: 6px;
+}
+.unfold svg {
+  width: 14px;
+  height: 14px;
+  color: var(--faint);
+  transition: rotate 0.22s var(--out);
+}
+.unfold[aria-expanded='true'] {
+  background: var(--hover);
+}
+.unfold[aria-expanded='true'] svg {
+  rotate: 180deg;
+}
+.unfold em {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  font: 600 0.79rem/18px var(--font);
+  text-align: center;
+  color: var(--accent);
+  background: var(--soft);
+}
+.readiness::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--faint);
+  vertical-align: 1px;
+}
+.readiness[data-state='readyAI']::before {
+  background: var(--good);
+}
+.readiness:is([data-state='loginAI'], [data-state='oldAI'])::before {
+  background: #e8892b;
+}
+.readiness[data-state='missingAI']::before {
+  background: var(--bad);
+}
+.readiness[data-state='busy']::before {
+  animation: breathe 1s ease-in-out infinite alternate;
+}
+
+.providerChips .providerMark {
+  width: 14px;
+  height: 14px;
+}
+.accountList {
+  display: grid;
+  gap: 12px;
+}
+.accountCard {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--raised);
+  box-shadow: 0 0 0 1px var(--rule);
+  transition: box-shadow 0.2s;
+}
+.accountCard:hover {
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--fg) 14%, transparent),
+    var(--lift);
+}
+.accountCard[data-current='true'] {
+  box-shadow: 0 0 0 1.5px color-mix(in oklab, var(--accent) 50%, var(--rule));
+}
+.accountCard > header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.accountCard > header > div {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.accountCard > header b {
+  overflow: hidden;
+  font-size: 1.04rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tintAvatar {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 50%;
+  font-weight: 650;
+  color: #fff;
+  background: linear-gradient(140deg, color-mix(in oklab, var(--tint) 82%, #fff), var(--tint));
+}
+.tintAvatar svg {
+  width: 18px;
+  height: 18px;
+}
+.settingIcon:has(> .tintAvatar) {
+  background: none;
+}
+.settingIcon > .tintAvatar {
+  width: 22px;
+  height: 22px;
+}
+.inUse {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px 0 8px;
+  border-radius: 13px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--soft);
+}
+.inUse svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 2.6;
+}
+.nextStep {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 10px 10px 14px;
+  border-radius: 11px;
+  font-size: 0.93rem;
+  color: var(--fg);
+  background: var(--warnSoft);
+}
+.nextStep > :first-child {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  overflow-wrap: anywhere;
+}
+.usage {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.usage > div {
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: var(--well);
+}
+.usage dt {
+  font-size: 0.82rem;
+  color: var(--sub);
+}
+.usage dd {
+  margin: 1px 0;
+  font-size: 0.82rem;
+  color: var(--sub);
+}
+.usage dd b {
+  font-size: 1.36rem;
+  font-weight: 640;
+  letter-spacing: -0.02em;
+  color: var(--fg);
+}
+.usage [data-empty='true'] :is(dd b, small) {
+  color: var(--faint);
+}
+.limits {
+  display: grid;
+  gap: 9px;
+}
+.limit {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: baseline;
+  gap: 5px 10px;
+  font-size: 0.89rem;
+}
+.limit b {
+  font-weight: 600;
+}
+.limit[data-low='true'] b {
+  color: var(--warn);
+}
+.limit > i {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--hover);
+}
+.limit > i > i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--accent);
+  transition: width 0.5s var(--out);
+}
+.limit[data-low='true'] > i > i {
+  background: #e8892b;
+}
+
+.ai-alert {
+  display: flex;
+  gap: 4px;
+  flex: none;
+}
+.ai-alert > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 12px;
+  font-size: 0.82rem;
+  font-weight: 560;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--warn);
+  background: var(--warnSoft);
+}
+.ai-alert > [data-blocked='true'] {
+  color: var(--bad);
+  background: var(--badSoft);
+}
+.ai-alert i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: conic-gradient(currentColor var(--left), color-mix(in oklab, currentColor 24%, transparent) 0);
+  mask: radial-gradient(#0000 3px, #000 3.5px);
+}
+
+.addCard {
+  border-radius: 16px;
+  border: 1px dashed color-mix(in oklab, var(--fg) 18%, transparent);
+  transition:
+    border-color 0.2s,
+    background-color 0.2s;
+}
+.addCard[data-open='true'] {
+  border-style: solid;
+  border-color: var(--rule);
+  background: var(--raised);
+}
+.addCard > button {
+  width: 100%;
+  min-height: 52px;
+  justify-content: center;
+  border-radius: 15px;
+  color: var(--sub);
+}
+.addCard > button:hover {
+  color: var(--accent);
+  background: color-mix(in oklab, var(--soft) 55%, transparent);
+}
+.addCard form,
+.providerForm {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+}
+.providerForm {
+  margin: 0 16px 16px 64px;
+  border-radius: 12px;
+  background: var(--well);
+}
+:is(.addCard form, .providerForm) > label {
+  display: grid;
+  gap: 5px;
+  font-size: 0.89rem;
+  font-weight: 560;
+}
+:is(.addCard form, .providerForm) > label > :is(input, textarea) {
+  width: 100%;
+  font-size: 1rem;
+  font-weight: 400;
+}
+:is(.addCard form, .providerForm) > label > small {
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+:is(.addCard form, .providerForm) footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+:is(.addCard form, .providerForm) footer > :is(small, .dangerText) {
+  margin-right: auto;
+}
+.formPair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.segments {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--hover);
+}
+.segments :is(label, button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 14px;
+  border-radius: 7px;
+  font-size: 0.93rem;
+  color: var(--sub);
+  cursor: pointer;
+  transition:
+    color 0.15s,
+    background-color 0.15s,
+    box-shadow 0.15s;
+}
+.segments :is(label, button):hover {
+  color: var(--fg);
+  background: none;
+}
+.segments :is(label:has(:checked), button[aria-checked='true']) {
+  color: var(--fg);
+  font-weight: 600;
+  background: var(--bg);
+  box-shadow: 0 1px 3px #0b1c1426;
+}
+.segments label:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.segments input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.swatches {
+  display: flex;
+  gap: 8px;
+}
+.swatches label {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  color: #fff;
+  background: var(--tint);
+  cursor: pointer;
+  transition:
+    scale 0.18s var(--spring),
+    box-shadow 0.18s;
+}
+.swatches label:hover {
+  scale: 1.12;
+}
+.swatches label:has(:checked) {
+  box-shadow:
+    0 0 0 2px var(--bg),
+    0 0 0 4px var(--tint);
+}
+.swatches label:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 5px;
+}
+.swatches input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.swatches svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 3.2;
+  scale: 0;
+  transition: scale 0.22s var(--spring);
+}
+.swatches :checked + svg {
+  scale: 1;
+}
+
+.providerPicks {
+  display: grid;
+  gap: 9px;
+  padding: 13px 16px 16px;
+}
+.providerPicks button {
+  gap: 7px;
+}
+.providerPicks button > svg {
+  width: 12px;
+  opacity: 0;
+  margin: 0 -6px 0 -14px;
+  transition:
+    opacity 0.15s,
+    margin 0.18s var(--out);
+}
+.providerPicks button:is(:hover, :focus-visible) > svg {
+  opacity: 1;
+  margin: 0 -2px 0 -2px;
+}
+.doneMark {
+  width: 18px;
+  height: 18px;
+  color: var(--good);
+}
+
+.picklist {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.picklist legend {
+  padding: 0 0 7px;
+  font-size: 0.89rem;
+  font-weight: 560;
+}
+.choiceBar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.choiceBar .sideSearch {
+  flex: 1;
+  margin: 0;
+}
+.choiceList {
+  max-height: 264px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  border-radius: 11px;
+  background: var(--bg);
+  box-shadow: 0 0 0 1px var(--rule);
+}
+.choiceList :is(label, button) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 34px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  text-align: left;
+  cursor: pointer;
+}
+.choiceList :is(label, button):hover {
+  background: var(--hover);
+}
+.choiceList label > span:last-child {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.choiceList label small {
+  font-family: var(--mono);
+  color: var(--faint);
+}
+.choiceList .providerMark {
+  width: 15px;
+  height: 15px;
+}
+.choiceList .addChoice {
+  justify-content: flex-start;
+  color: var(--accent);
+}
+.choiceList > p {
+  padding: 14px;
+  text-align: center;
+  font-size: 0.89rem;
+}
+
+:is(.picklist, .choices, .pastMain, .bringList, .manyBar, .pickAll, .gatherList) input[type='checkbox'] {
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  flex: none;
+  padding: 0;
+  border-radius: 5px;
+  background: none;
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--fg) 26%, transparent);
+}
+:is(.picklist, .choices, .pastMain, .bringList, .manyBar, .pickAll, .gatherList)
+  input[type='checkbox']::before {
+  width: 9px;
+  height: 5px;
+  border: solid var(--bg);
+  border-width: 0 0 2px 2px;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  transform: translateY(-1px) rotate(-45deg) scale(0);
+  transition: transform 0.16s var(--spring);
+}
+:is(.picklist, .choices, .pastMain, .bringList, .manyBar, .pickAll, .gatherList)
+  input[type='checkbox']:checked {
+  background: var(--accent);
+  box-shadow: none;
+}
+:is(.picklist, .choices, .pastMain, .bringList, .manyBar, .pickAll, .gatherList)
+  input[type='checkbox']:checked::before {
+  transform: translateY(-1px) rotate(-45deg) scale(1);
+}
+
+:is(.manyBar, .pickAll) input[type='checkbox']:indeterminate {
+  background: var(--accent);
+  box-shadow: none;
+}
+:is(.manyBar, .pickAll) input[type='checkbox']:indeterminate::before {
+  height: 0;
+  border-width: 0 0 2px;
+  transform: none;
+}
+
+.groupBody > .fold[data-open='false'] {
+  border-top-color: transparent;
+}

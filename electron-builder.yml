@@ -1,0 +1,80 @@
+appId: org.shikaki.studio
+icon: assets/icon.png
+productName: Shikaki
+copyright: "Copyright (c) 2026 Takashi Ishihara and Shikaki Contributors"
+asar: true
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+afterPack: scripts/package-audit.mjs
+asarUnpack:
+  - node_modules/node-pty/**/*
+directories:
+  output: out
+extraResources:
+  - from: runtime/${os}-${arch}/bin
+    to: runtime/bin
+files:
+  - dist/**/*
+  - "!dist/dictate"
+  - "!dist/shikaki-update"
+  - "!node_modules/node-pty/{deps,src,third_party,typings}/**/*"
+  - "!**/*.pdb"
+  - "!node_modules/node-pty/prebuilds/!(${env.NATIVE_TARGET})/**/*"
+  - "!node_modules/node-pty/prebuilds/win32-*/{winpty*,pty.node,conpty/**,*.pdb}"
+  - "!node_modules/node-pty/build/!(Release)/**/*"
+  - "!node_modules/node-pty/build/Release/!(pty.node)"
+  - "!{out,runtime,tmp,docs,.git,.codex}/**/*"
+  - examples/**/*
+  - LICENSE
+  - MODEL_LICENSE
+  - LLAMA_LICENSE
+  - THIRD_PARTY_NOTICES.md
+  - DEPENDENCIES.md
+  - "!node_modules/**/{test,tests}/**"
+npmRebuild: false
+mac:
+  extraResources:
+    - from: dist/shikaki-update
+      to: shikaki-update
+    - from: dist/dictate
+      to: dictate
+  extendInfo:
+    NSMicrophoneUsageDescription: Dictation and spoken conversations, heard on this Mac only. Also sites you allow in the browser
+    NSCameraUsageDescription: Sites you allow in the browser
+    NSLocationWhenInUseUsageDescription: Sites you allow in the browser
+    NSLocationUsageDescription: Sites you allow in the browser
+    NSSpeechRecognitionUsageDescription: Convert speech into text on this Mac
+    NSAppleEventsUsageDescription: A command you run in the terminal wants to control another app
+  category: public.app-category.developer-tools
+  # scripts/pack.mjs signs the finished app before it creates the archives.
+  identity: null
+  target: dmg
+  artifactName: Shikaki-${version}-mac-${arch}.${ext}
+dmg:
+  title: Shikaki ${version}
+  sign: false
+  writeUpdateInfo: false
+win:
+  signExecutable: false
+  requestedExecutionLevel: asInvoker
+  target: nsis
+  artifactName: Shikaki-${version}-windows-${arch}.${ext}
+nsis:
+  license: docs/INSTALL.txt
+  oneClick: true
+  packElevateHelper: false
+  perMachine: false
+  allowElevation: false
+  allowToChangeInstallationDirectory: false
+  createDesktopShortcut: false
+  runAfterFinish: false
+  deleteAppDataOnUninstall: false
+  differentialPackage: false
+linux:
+  category: Development
+  target: AppImage
+publish: null

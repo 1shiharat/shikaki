@@ -1,0 +1,592 @@
+@import '../renderer/style.css';
+
+/* Everything is measured from the size of the text, so this makes it fit for fingers. */
+:root {
+  --tall: 100dvh;
+  --edge: max(16px, env(safe-area-inset-left), env(safe-area-inset-right));
+  font-size: 16px;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+body {
+  position: fixed;
+  inset: 0;
+  overscroll-behavior: none;
+}
+#root {
+  height: var(--tall);
+}
+button {
+  touch-action: manipulation;
+}
+/* Smaller text makes some phones zoom into the field. */
+:is(input, textarea, select) {
+  font-size: 16px;
+}
+
+.phone {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--bg);
+}
+.phoneSides {
+  flex: 1;
+  display: grid;
+  min-height: 0;
+}
+.phone[data-wide='true'] .phoneSides {
+  grid-template-columns: 340px minmax(0, 1fr);
+}
+.phoneLine {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: calc(7px + env(safe-area-inset-top)) var(--edge) 7px;
+  font-size: 0.82rem;
+  color: var(--warn);
+  background: var(--warnSoft);
+  animation: drop var(--calm) var(--out);
+}
+.phoneLine .spinner {
+  width: 12px;
+  height: 12px;
+}
+.phoneLine + .phoneSides .phoneTop {
+  padding-top: 0;
+}
+
+.phoneTop {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: env(safe-area-inset-top) var(--edge) 0;
+}
+.phoneHome,
+.phoneTalk {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg);
+}
+.phone[data-wide='true'] .phoneHome {
+  background: var(--panel);
+  border-right: 1px solid var(--rule);
+}
+.phone[data-wide='false'] .phoneTalk {
+  animation: arrive 0.26s var(--out);
+}
+.phone[data-wide='false'] .phoneHome {
+  animation: appear 0.2s;
+}
+.phoneHome .phoneTop h1 {
+  flex: 1;
+  font-size: 1.5rem;
+  font-weight: 680;
+  letter-spacing: -0.03em;
+}
+.phoneNew {
+  width: 44px;
+  height: 44px;
+  margin-right: -10px;
+  padding: 0;
+  border-radius: 14px;
+  color: var(--accent);
+}
+.phoneNew svg {
+  width: 22px;
+  height: 22px;
+}
+.phoneScroll {
+  flex: 1;
+  min-height: 0;
+  padding: 0 var(--edge) calc(24px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.phoneSearch {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.phoneSearch > svg {
+  position: absolute;
+  left: 12px;
+  width: 17px;
+  height: 17px;
+  color: var(--faint);
+  pointer-events: none;
+}
+.phoneSearch input {
+  width: 100%;
+  height: 42px;
+  padding: 0 44px 0 38px;
+  border-color: transparent;
+  border-radius: 13px;
+  background: var(--muted);
+}
+.phoneSearch .iconButton {
+  position: absolute;
+  right: 3px;
+  width: 36px;
+  height: 36px;
+}
+
+.phoneCrew {
+  display: flex;
+  gap: 4px;
+  margin: 14px calc(-1 * var(--edge)) 0;
+  padding: 0 calc(var(--edge) - 6px);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.phoneCrew::-webkit-scrollbar {
+  display: none;
+}
+.phoneCrew button {
+  flex: none;
+  flex-direction: column;
+  gap: 6px;
+  width: 76px;
+  padding: 6px 4px;
+  border-radius: 14px;
+  font-size: 0.76rem;
+  line-height: 1.3;
+  color: var(--sub);
+}
+.phoneCrew .clip {
+  max-width: 100%;
+}
+.phoneCrew .faceState {
+  width: 13px;
+  height: 13px;
+}
+.phoneHome {
+  --under: var(--bg);
+}
+.phone[data-wide='true'] .phoneHome {
+  --under: var(--panel);
+}
+
+.phoneHome section h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  margin: 22px 0 6px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--sub);
+}
+.phoneHome section h2 small {
+  font-weight: 400;
+  color: var(--faint);
+}
+.phoneHome section[data-group='needed'] h2 {
+  color: var(--warn);
+}
+.phoneRow {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0 12px;
+  width: calc(100% + 20px);
+  max-width: none;
+  margin: 0 -10px;
+  padding: 10px;
+  border-radius: 14px;
+  text-align: left;
+}
+.phoneRow[aria-current] {
+  background: var(--pick);
+  box-shadow: var(--pickLine);
+}
+.phoneRow[data-state='waiting'] {
+  margin-bottom: 6px;
+  background: var(--warnSoft);
+}
+.phoneMark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  background: var(--muted);
+}
+.phoneMark:has(.faceBox) {
+  background: none;
+}
+.phoneRow[data-state='waiting'] .phoneMark:not(:has(.faceBox)) {
+  background: var(--bg);
+}
+.phoneMark > .providerMark {
+  width: 20px;
+  height: 20px;
+}
+.phoneMark > .stateMark {
+  position: absolute;
+  right: -5px;
+  bottom: -4px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--bg);
+}
+.phoneMark > .stateMark svg {
+  width: 15px;
+  height: 15px;
+}
+.phoneSaid {
+  display: grid;
+  gap: 1px;
+  line-height: 1.45;
+}
+.phoneSaid b {
+  font-size: 0.97rem;
+  font-weight: 560;
+}
+.phoneRow[data-state='unread'] .phoneSaid b {
+  font-weight: 680;
+}
+.phoneSaid > span {
+  font-size: 0.86rem;
+  color: var(--sub);
+}
+.phoneSaid > span:empty {
+  display: none;
+}
+.phoneRow[data-state='waiting'] .phoneSaid > span {
+  font-weight: 560;
+  color: var(--warn);
+}
+.phoneSaid small {
+  font-size: 0.76rem;
+  color: var(--faint);
+}
+.phoneSaid small svg {
+  width: 11px;
+  height: 11px;
+  margin-right: 4px;
+  vertical-align: -1px;
+}
+.phoneRow time {
+  padding-top: 2px;
+  font-size: 0.76rem;
+  color: var(--faint);
+}
+.phoneRow[data-state='running'] time {
+  color: var(--accent);
+}
+
+.phoneTalk {
+  --under: var(--bg);
+}
+.phoneTalk .phoneTop {
+  padding-inline: 6px var(--edge);
+  border-bottom: 1px solid var(--rule);
+}
+.phone[data-wide='true'] .phoneTalk .phoneTop {
+  padding-left: var(--edge);
+}
+.phoneBack {
+  gap: 2px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 6px;
+  color: var(--accent);
+}
+.phoneBack svg {
+  width: 26px;
+  height: 26px;
+}
+.phoneBack .countBadge {
+  color: var(--bg);
+  background: var(--warn);
+}
+.phoneTitle {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.4;
+}
+.phoneTitle h1 {
+  font-size: 1rem;
+  font-weight: 620;
+}
+.phoneTitle small {
+  display: block;
+  font-size: 0.76rem;
+}
+.phoneTitle small[data-access='full'] {
+  color: var(--warn);
+}
+.phoneTalk .log {
+  scrollbar-gutter: auto;
+  overscroll-behavior: contain;
+}
+.phoneTalk .column {
+  width: auto;
+  max-width: 760px;
+  padding: 16px var(--edge) 20px;
+}
+.phoneTalk .stepRow {
+  min-height: 40px;
+}
+.phoneTalk .steps > summary {
+  min-height: 34px;
+}
+.phoneTalk .entryActions .iconButton {
+  width: 34px;
+}
+.phoneTalk .live .iconButton {
+  width: 40px;
+  height: 40px;
+  margin: -5px 0;
+  border-radius: 50%;
+  color: var(--fg);
+  background: var(--muted);
+}
+.phoneTalk .live .iconButton svg {
+  width: 13px;
+  height: 13px;
+}
+.phoneTalk .toLatest {
+  min-height: 40px;
+  border-radius: 20px;
+}
+.phoneFirst {
+  padding: 18vh 0 0;
+  text-align: center;
+  font-size: 1.05rem;
+}
+
+.phoneDock {
+  flex: none;
+  width: 100%;
+  max-width: 792px;
+  margin: 0 auto;
+  padding: 0 max(10px, env(safe-area-inset-left)) calc(10px + env(safe-area-inset-bottom));
+}
+.phoneDock .questionBody,
+.phoneDock .questionItems {
+  max-height: calc(var(--tall) * 0.38);
+  overscroll-behavior: contain;
+}
+.phoneDock .question {
+  animation: rise 0.26s var(--out);
+}
+.phoneDock .questionActions {
+  flex-direction: column;
+  align-items: stretch;
+}
+/* Saying no is the last one, as far as possible from the first. */
+.phoneDock .questionActions button:first-child {
+  order: 1;
+}
+.phoneDock .questionActions button {
+  min-height: 46px;
+  border-radius: 12px;
+  font-size: 0.97rem;
+}
+.phoneDock .choices label {
+  padding-block: 12px;
+}
+.phoneDock .answerText {
+  height: 44px;
+}
+.phoneDock .heldBar {
+  margin-inline: 4px;
+}
+.phoneDock .heldBar button {
+  min-height: 38px;
+}
+.phoneQueued {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 6px 6px;
+  padding: 0 2px 0 12px;
+  border-radius: 12px;
+  font-size: 0.88rem;
+  color: var(--sub);
+  background: var(--muted);
+  animation: rise 0.2s var(--out);
+}
+.phoneQueued > svg {
+  width: 14px;
+  height: 14px;
+}
+.phoneQueued > .clip {
+  flex: 1;
+}
+.phoneQueued .iconButton {
+  width: 40px;
+  height: 40px;
+}
+.phoneQueued[data-told='true'] {
+  background: color-mix(in oklab, var(--accent) 8%, var(--panel));
+}
+.phoneWays {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 4px 8px;
+  animation: settle 0.18s var(--out);
+}
+.phoneWays button {
+  min-height: 38px;
+  padding: 0 14px 0 11px;
+  border-radius: 19px;
+  font-size: 0.86rem;
+  color: var(--accent);
+  background: var(--soft);
+}
+.phoneBox {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 5px 5px 5px 14px;
+  border: 1px solid var(--rule);
+  border-radius: 23px;
+  background: var(--card);
+  box-shadow: var(--lift);
+  transition: border-color var(--quick);
+}
+.phoneBox:focus-within {
+  border-color: color-mix(in oklab, var(--accent) 60%, var(--rule));
+}
+.phoneBox textarea {
+  field-sizing: content;
+  flex: 1;
+  min-height: 36px;
+  max-height: calc(var(--tall) * 0.3);
+  padding: 7px 0;
+  border: 0;
+  line-height: 22px;
+  resize: none;
+  background: none;
+  box-shadow: none;
+}
+.phoneBox .primary {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
+}
+.phoneBox .primary svg {
+  width: 19px;
+  height: 19px;
+}
+.phoneNote {
+  display: flex;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  font-size: 0.88rem;
+  background: var(--muted);
+}
+.phoneNote svg {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+}
+
+.phoneWait,
+.phoneNone,
+.phoneEmpty,
+.phoneOver {
+  flex: 1;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  padding: 32px var(--edge);
+  text-align: center;
+  color: var(--sub);
+}
+.phoneEmpty {
+  min-height: 50vh;
+}
+.phoneEmpty > svg,
+.phoneOver > svg {
+  width: 34px;
+  height: 34px;
+  color: var(--faint);
+}
+.phoneEmpty button {
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 14px;
+}
+.phoneOver {
+  height: var(--tall);
+}
+.phoneOver h1 {
+  color: var(--fg);
+}
+.phoneOver > * {
+  max-width: 320px;
+  text-wrap: balance;
+  word-break: auto-phrase;
+}
+.phoneOver > small {
+  line-height: 1.7;
+}
+
+/* What opens over the page comes from the bottom, where the thumb is. */
+.modal[data-id='start'] {
+  width: 100%;
+  max-width: 560px;
+  margin: auto auto 0;
+  border-radius: 22px 22px 0 0;
+}
+.phoneStart {
+  display: grid;
+  gap: 12px;
+  padding: 4px var(--edge) calc(16px + env(safe-area-inset-bottom));
+}
+.phoneStart label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.88rem;
+  color: var(--sub);
+}
+.phoneStart select {
+  flex: 1;
+  min-height: 44px;
+  border-radius: 12px;
+  color: var(--fg);
+}
+.phoneStart textarea {
+  field-sizing: content;
+  min-height: 112px;
+  max-height: calc(var(--tall) * 0.4);
+  border-radius: 14px;
+  resize: none;
+  line-height: 1.6;
+}
+.phoneStart .primary {
+  min-height: 48px;
+  border-radius: 14px;
+  font-size: 1rem;
+}
+.modal[data-id='start'] .phoneNote {
+  margin: 0 var(--edge) calc(20px + env(safe-area-inset-bottom));
+}
+.toasts {
+  inset: calc(62px + env(safe-area-inset-top)) 12px auto;
+  align-items: stretch;
+}
+.toast {
+  max-width: none;
+}
+@media (min-width: 820px) {
+  .modal[data-id='start'] {
+    margin: auto;
+    border-radius: 22px;
+  }
+}
