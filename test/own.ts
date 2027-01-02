@@ -1,3 +1,4 @@
+const writing = require('./writing.ts') as import('./writing').Writing
 const picture = require('./picture.ts')
 const { _electron } = require('playwright') as typeof import('playwright')
 const fs = require('node:fs') as typeof import('node:fs')
@@ -34,6 +35,7 @@ async function main() {
         LANG: 'ja_JP.UTF-8',
         HOME: home,
         SHIKAKI_HOME: home,
+        SHIKAKI_TEST_AI: '1',
         SHIKAKI_CLI_PATH: bin,
         SHIKAKI_DISABLE_LOCAL_MODEL: '1',
         SHELL: '/bin/sh',
@@ -74,7 +76,7 @@ async function main() {
       .filter((m) => ['user', 'assistant', 'own'].includes(m.role))
       .map((m) => m.body)
   const send = async (text: string) => {
-    const box = now.page.locator('.composer textarea')
+    const box = writing(now.page)
     await box.fill(text)
     await box.press('Enter')
     await until(async () => (await spoken()).at(-1) === 'ok', text)
@@ -88,7 +90,7 @@ async function main() {
   }
   try {
     await send('How are hours rounded?')
-    await now.page.locator('.composer textarea').fill('A draft that stays')
+    await writing(now.page).fill('A draft that stays')
     await now.id('ownScreen').click()
     await screen().waitFor()
     // The screen takes the place of the messages and of the input, and has the keyboard at once.
@@ -142,7 +144,7 @@ async function main() {
       'Then write a test',
       'ok'
     ])
-    assert.equal(await now.page.locator('.composer textarea').inputValue(), 'A draft that stays')
+    assert.equal(await writing(now.page).inputValue(), 'A draft that stays')
     await now.page.locator('.eventLine[data-event=own]').first().scrollIntoViewIfNeeded()
     await shot('own-back')
 

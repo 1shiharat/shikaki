@@ -1,3 +1,4 @@
+const writing = require('./writing.ts') as import('./writing').Writing
 const picture = require('./picture.ts')
 const { _electron } = require('playwright') as typeof import('playwright')
 const fs = require('node:fs') as typeof import('node:fs')
@@ -33,6 +34,7 @@ async function main() {
       CLAUDE_CONFIG_DIR: claude,
       CODEX_HOME: codex,
       SHIKAKI_HOME: home,
+      SHIKAKI_TEST_AI: '1',
       SHIKAKI_CLI_PATH: bin,
       SHIKAKI_DISABLE_LOCAL_MODEL: '1',
       SHELL: '/bin/sh'
@@ -115,7 +117,7 @@ async function main() {
     await shot('past-opened')
 
     // The next request goes on in a copy.
-    const box = page.locator('.composer textarea')
+    const box = writing(page)
     await box.fill('go on')
     await box.press('Enter')
     await page.locator('.log [data-role="user"], .log', { hasText: 'go on' }).first().waitFor()

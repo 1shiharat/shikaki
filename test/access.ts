@@ -1,3 +1,4 @@
+const writing = require('./writing.ts') as import('./writing').Writing
 const picture = require('./picture.ts')
 const { _electron } = require('playwright') as typeof import('playwright')
 const fs = require('node:fs') as typeof import('node:fs')
@@ -39,7 +40,9 @@ async function main() {
       ...process.env,
       LANG: 'ja_JP.UTF-8',
       HOME: home,
+      CLAUDE_CONFIG_DIR: path.join(home, 'claude'),
       SHIKAKI_HOME: home,
+      SHIKAKI_TEST_AI: '1',
       SHIKAKI_CLI_PATH: bin,
       SHIKAKI_DISABLE_LOCAL_MODEL: '1',
       SHELL: '/bin/sh'
@@ -58,7 +61,7 @@ async function main() {
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     }
     const send = async (text: string) => {
-      const box = page.locator('.composer textarea')
+      const box = writing(page)
       await box.fill(text)
       await box.press('Enter')
     }
@@ -137,12 +140,12 @@ async function main() {
     assert.equal(starts().length, 2)
 
     // The agent's own commands stand next to those of the app.
-    await page.locator('.composer textarea').fill('/rev')
+    await writing(page).fill('/rev')
     await page.locator('.suggestions button').filter({ hasText: '/review' }).waitFor()
     await shot('access-slash')
-    await page.locator('.composer textarea').press('Enter')
-    assert.equal(await page.locator('.composer textarea').inputValue(), '/review ')
-    await page.locator('.composer textarea').fill('')
+    await writing(page).press('Enter')
+    assert.equal(await writing(page).inputValue(), '/review ')
+    await writing(page).fill('')
 
     // A rule of the folder wins over the choice, and the way out is one press away.
     fs.mkdirSync(path.join(project, '.shikaki'))

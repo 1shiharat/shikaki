@@ -236,8 +236,8 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 40px;
-  margin: 0 0 8px;
+  min-height: max(24px, calc(40px * var(--dense, 1)));
+  margin: 0 0 calc(8px * var(--dense, 1));
   font-size: 0.86rem;
   color: var(--faint);
 }
@@ -247,17 +247,18 @@
 }
 .entry {
   position: relative;
-  margin-bottom: 28px;
+  /* The buttons of a message lie in this gap, so it never gets smaller than they are. */
+  margin-bottom: max(28px, calc(28px * var(--dense, 1)));
 }
 .entry.user {
-  margin-bottom: 48px;
+  margin-bottom: max(30px, calc(48px * var(--dense, 1)));
   display: flex;
   flex-direction: column;
   align-items: flex-end;
 }
 .entry.user .entryBody {
   max-width: 92%;
-  padding: 11px 16px;
+  padding: calc(11px * var(--dense, 1)) calc(16px * var(--dense, 1));
   border-radius: 14px;
   background: var(--muted);
 }
@@ -265,6 +266,33 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   line-height: 1.7;
+}
+.userText strong {
+  font-weight: 680;
+}
+.userText del {
+  color: var(--sub);
+}
+.userText code:not(pre code) {
+  padding: 2px 5px;
+  border-radius: 5px;
+  font-size: 0.88em;
+  background: color-mix(in srgb, var(--fg) 7%, transparent);
+}
+.userText a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.userText .code {
+  margin: 8px 0;
+  background: var(--bg);
+}
+.userText .code:first-child {
+  margin-top: 2px;
+}
+.userText .code:last-child {
+  margin-bottom: 2px;
 }
 .userText.folded {
   max-height: 210px;
@@ -325,7 +353,7 @@
   margin-left: -6px;
 }
 .entry[data-passing='true'] {
-  margin-bottom: 18px;
+  margin-bottom: max(18px, calc(18px * var(--dense, 1)));
 }
 .entry.user time {
   order: 1;
@@ -362,7 +390,7 @@
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  padding: 11px 8px 11px 14px;
+  padding: calc(11px * var(--dense, 1)) 8px calc(11px * var(--dense, 1)) 14px;
   border-radius: 12px;
   color: var(--bad);
   background: var(--badSoft);
@@ -398,7 +426,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  margin: 0 0 18px;
+  margin: 0 0 calc(18px * var(--dense, 1));
   font-size: 0.86rem;
   color: var(--faint);
 }
@@ -542,7 +570,7 @@
 }
 
 .steps {
-  margin: 0 0 12px;
+  margin: 0 0 calc(12px * var(--dense, 1));
   border-radius: 8px;
   color: var(--sub);
 }
@@ -552,7 +580,7 @@
   gap: 7px;
   width: fit-content;
   max-width: 100%;
-  min-height: 24px;
+  min-height: max(24px, calc(24px * var(--dense, 1)));
   list-style: none;
   font-size: 0.93rem;
   line-height: 20px;
@@ -629,7 +657,7 @@
 .stepRow {
   display: flex;
   width: 100%;
-  min-height: 28px;
+  min-height: max(24px, calc(28px * var(--dense, 1)));
   justify-content: flex-start;
   gap: 9px;
   padding: 2px 8px;
@@ -652,8 +680,8 @@
 }
 .stepOutput {
   max-height: 320px;
-  margin: 4px 0 8px;
-  padding: 10px 12px;
+  margin: calc(4px * var(--dense, 1)) 0 calc(8px * var(--dense, 1));
+  padding: calc(10px * var(--dense, 1)) calc(12px * var(--dense, 1));
   overflow: auto;
   border-radius: 9px;
   font-size: 0.82rem;
@@ -678,7 +706,7 @@
 .agentRun > summary,
 .diffCard > summary {
   width: 100%;
-  min-height: 36px;
+  min-height: max(24px, calc(36px * var(--dense, 1)));
   margin: 0;
   padding: 0 10px;
   border-radius: 8px;
@@ -689,8 +717,8 @@
 }
 .agentBody {
   display: grid;
-  gap: 10px;
-  padding: 6px 16px 14px 34px;
+  gap: calc(10px * var(--dense, 1));
+  padding: calc(6px * var(--dense, 1)) 16px calc(14px * var(--dense, 1)) 34px;
   color: var(--fg);
 }
 .agentBody > p {
@@ -698,7 +726,7 @@
 }
 .diffCard .fileChips,
 .diffCard .stepOutput {
-  margin: 0 10px 10px;
+  margin: 0 10px calc(10px * var(--dense, 1));
 }
 .diffCard .stepOutput {
   padding: 8px 0;
@@ -738,7 +766,7 @@
   margin-top: 8px;
 }
 .plan {
-  margin: 0 0 18px;
+  margin: 0 0 calc(18px * var(--dense, 1));
   padding: 0 14px;
   border: 1px solid var(--rule);
   border-radius: 12px;
@@ -747,7 +775,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 40px;
+  height: max(32px, calc(40px * var(--dense, 1)));
   list-style: none;
 }
 .plan > summary > svg:not(.chevron) {
@@ -773,9 +801,9 @@
 }
 .plan ul {
   display: grid;
-  gap: 7px;
+  gap: calc(7px * var(--dense, 1));
   margin: 0;
-  padding: 2px 0 13px 2px;
+  padding: 2px 0 calc(13px * var(--dense, 1)) 2px;
   list-style: none;
 }
 .plan li {
@@ -998,7 +1026,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 30px;
+  min-height: max(24px, calc(30px * var(--dense, 1)));
   padding-right: 10px;
   border-radius: 8px;
   color: var(--sub);
@@ -1009,7 +1037,7 @@
 .sideName {
   flex: 1;
   min-width: 0;
-  min-height: 30px;
+  min-height: max(24px, calc(30px * var(--dense, 1)));
   justify-content: flex-start;
   gap: 8px;
   padding: 0 8px;
@@ -1091,7 +1119,7 @@
   border-radius: 10px;
 }
 .sideLine .sideTask {
-  min-height: 36px;
+  min-height: max(24px, calc(36px * var(--dense, 1)));
 }
 .sideLine + .sideLine {
   margin-top: -8px;

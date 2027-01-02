@@ -44,8 +44,29 @@ export type ChatMessage = {
   provider: string | null
   created: number
   usage: string | null
+  /** The skills that went with a request. */
+  skills?: Omit<GivenSkill, 'files'>[]
 }
-export type Attachment = { name: string; data: string; mime?: string }
+/** A skill that goes with a request, with the files it had when the person chose it. */
+export type GivenSkill = {
+  /** What it is in the library: its id there, or the digest of a release. */
+  ref: string
+  name: string
+  version: number
+  /** Handed out by an organization, where every version has a reference of its own. */
+  shared?: boolean
+  files: import('../core/skills/paths').SkillEntry[]
+}
+export type Attachment = {
+  name: string
+  data: string
+  mime?: string
+  skill?: GivenSkill
+  /** The text says by itself what it is. */
+  told?: boolean
+  /** The request calls it by its name, so the AI has to hear which picture that is. */
+  named?: boolean
+}
 export type AgentResult = {
   cost?: number
   remote?: string | null
@@ -101,7 +122,13 @@ export type Trait = {
   standard?: string
 }
 /** What an agent tells about itself. Efforts belong to a model, or to none for the standard one. */
-export type Offer = { traits?: Trait[]; models?: string[]; efforts?: Record<string, string[]> }
+export type Offer = {
+  traits?: Trait[]
+  models?: string[]
+  /** What the agent calls its models. */
+  names?: Record<string, string>
+  efforts?: Record<string, string[]>
+}
 /** Why an agent goes on by itself: it has something to say, or it only asks, or a goal or a time makes it. */
 export type Cause = 'result' | 'question' | 'goal' | `time\n${string}`
 /** What happened to a goal, as the conversation keeps it. */
@@ -156,7 +183,14 @@ export type AgentOptions = {
   scheduled?: boolean
   /** Only words come back. The agent gets no tools, no project and no memory of this request. */
   wordsOnly?: string
+  /**
+   * Only the tools given here, and this is what it is told to be. It gets nothing of its own: no files, no
+   * commands, no other servers and no memory of this request.
+   */
+  only?: string
   access: Access
+  /** A folder of Shikaki with what was chosen for the request. Reading there needs no question. */
+  given?: string
   /** Rules the person already approved for this conversation, and how to remember another one. */
   approved?: string[]
   approve?: (rules: string[]) => void
@@ -175,12 +209,16 @@ export type AgentOptions = {
   sealed?: boolean
   /** What the agent can do in Shikaki itself. */
   tools?: AgentTools
+  /** The agent never came for them, so it worked without. */
+  unreached?: () => void
   /** Servers of tools that the person gives to every agent. */
   servers?: import('./servers').GivenServers
   /** What the conversation had cost when this request began. */
   spent?: number
   /** Tells how to continue the conversation and what it has cost, also when the request fails later. */
   known?: (state: { remote?: string; total?: number }) => void
+  /** Tells what was used until now, so that it counts also when the answer never gets to its end. */
+  used?: (usage: Record<string, unknown>) => void
   /** The agent may stay with this conversation. It went on by itself when nobody asked for the turn. */
   live?: { sid: number; own: boolean }
   /** What the conversation works toward. */
@@ -196,6 +234,7 @@ export type AgentOptions = {
 }
 export type Events = (...args: import('./ipc').NotificationArgs) => void
 export const gateCodes = [
+  'ai',
   'halted',
   'login',
   'role',
@@ -253,6 +292,8 @@ export type Snapshot = {
   memberships: { id: string; name: string; gateway?: boolean }[]
   hasEngine?: boolean
   canDictate: boolean
+  /** Whether this computer can hand the tools of Shikaki to programs that take them from a server. */
+  bridged: boolean
   folderTrust?: { id: string; path: string; repositories?: string[]; accepted: boolean }
   recovered: boolean
   draft?: string
@@ -286,6 +327,8 @@ export type Snapshot = {
     sid: number
     body: string
     files: string[]
+    /** Which of them are skills, by their place. */
+    skills: number[]
     editing: boolean
     scheduled: boolean
     /** Kept back since the person stopped the answer before it. */
@@ -312,6 +355,9 @@ export type Snapshot = {
   grants: { name: string; permissions: import('./extension').Permission[]; reload: boolean }[]
   installed: string[]
   models: Record<string, string[]>
+  modelNames?: Record<string, Record<string, string>>
+  /** What can answer right away: installed programs, and services with a key. */
+  ready: string[]
   modelPicks?: Record<string, string[]>
   detectedModels?: Record<string, string[]>
   recentModels: Record<string, string[]>

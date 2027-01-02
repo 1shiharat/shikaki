@@ -1,5 +1,6 @@
 // Updates one real package to the next over HTTPS, then checks refusal and rollback.
 // Everything lives in a temporary directory, with a throwaway publisher key and certificate.
+const writing = require('./writing.ts') as import('./writing').Writing
 const fs = require('node:fs') as typeof import('node:fs')
 const os = require('node:os') as typeof import('node:os')
 const https = require('node:https') as typeof import('node:https')
@@ -181,7 +182,7 @@ async function exercise() {
     const app = await launchPackage(executable, user, home)
     const page = await app.firstWindow()
     page.setDefaultTimeout(20000)
-    await page.locator('.composer textarea').first().waitFor()
+    await writing(page).waitFor()
     return { app, page }
   }
   const status = (page: Page) => page.evaluate(() => window.shikaki.call('update', { action: 'status' }))
@@ -234,7 +235,7 @@ async function exercise() {
     await check(first.page)
     assert.equal((await reached(first.page, 'ready')).version, next)
     await first.page.locator('[data-id=backToWork]').click()
-    await first.page.locator('.composer textarea').first().fill('Unsent words survive the update')
+    await writing(first.page).fill('Unsent words survive the update')
     await wait(1200)
     await install(first.page)
     await until(
@@ -250,10 +251,7 @@ async function exercise() {
     publish(broken, failing)
     const second = await start()
     assert.equal((await status(second.page)).current, next)
-    assert.equal(
-      await second.page.locator('.composer textarea').first().inputValue(),
-      'Unsent words survive the update'
-    )
+    assert.equal(await writing(second.page).inputValue(), 'Unsent words survive the update')
     await second.page.getByText('Kept conversation').first().waitFor()
     await reached(second.page, 'ready')
     await install(second.page)

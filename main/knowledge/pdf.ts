@@ -12,7 +12,8 @@ export async function pdfText(data: Buffer, max: number) {
     data: new Uint8Array(data),
     verbosity: VerbosityLevel.ERRORS,
     // Japanese, Chinese and Korean files often name their characters only by these tables.
-    cMapUrl: path.join(__dirname, 'cmaps') + path.sep,
+    // The library only takes a folder that ends in a slash, on Windows as well.
+    cMapUrl: path.join(__dirname, 'cmaps') + '/',
     cMapPacked: true,
     useSystemFonts: false,
     disableFontFace: true

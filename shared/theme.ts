@@ -114,6 +114,10 @@ export const dark = {
     white: '#fafafa'
   }
 }
+/** The chosen spacing as a factor of the usual one: 0.6 at the tightest, 1.6 at the widest. */
+export const density = (space: number = light.space) =>
+  1 + (space - light.space) * (space < light.space ? 0.05 : 0.0375)
+
 const contrast = {
   ...dark,
   bg: '#000000',

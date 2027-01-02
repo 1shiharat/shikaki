@@ -1,7 +1,7 @@
 {
   "name": "shikaki",
   "productName": "Shikaki",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "license": "MIT",
   "private": true,
   "description": "Local desktop workspace for development agents",
@@ -14,7 +14,7 @@
     "pack": "npm run build && node scripts/notices.mjs && node scripts/pack.mjs",
     "start": "npm run build && electron .",
     "test": "node scripts/scan.mjs && node scripts/verify.mjs && npm run build && node --test --test-concurrency=1 test/*.test.ts",
-    "e2e": "npm run test && node test/app.ts && node test/flows.ts && node test/quit.ts && node test/controls.ts && node test/mobile.ts && node test/states.ts && node test/studio.ts && node test/tour.ts && node test/site.ts && node scripts/scenes.mjs && node test/introduction.ts && node test/access.ts && node test/beside.ts && node test/past.ts && node test/kept.ts && node test/special.ts && node test/bots.ts && node test/rooms.ts && node test/commands.ts && node test/hub.ts && node test/sizes.ts && node test/web.ts && node test/secret.ts && node test/chosen.ts && node test/shaped.ts && node test/drawn.ts && node test/lists.ts && node test/merge.ts && node test/tools.ts && node test/shells.ts && node test/files.ts && node test/panes.ts && node test/crew.ts && node test/outside.ts && node test/hand.ts && node test/shelf.ts && node test/keys.ts && node test/talk.ts && node test/phone.ts && node test/own.ts && node test/split.ts && node test/strip.ts && node test/regained.ts",
+    "e2e": "npm run test && node test/app.ts && node test/flows.ts && node test/quit.ts && node test/controls.ts && node test/mobile.ts && node test/states.ts && node test/studio.ts && node test/google.ts && node test/tour.ts && node test/site.ts && node scripts/scenes.mjs && node test/introduction.ts && node test/left.ts && node test/access.ts && node test/beside.ts && node test/past.ts && node test/kept.ts && node test/special.ts && node test/bots.ts && node test/botAI.ts && node test/rooms.ts && node test/commands.ts && node test/writingLooks.ts && node test/hub.ts && node test/sizes.ts && node test/web.ts && node test/secret.ts && node test/chosen.ts && node test/shaped.ts && node test/drawn.ts && node test/notes.ts && node test/noteCare.ts && node test/lists.ts && node test/folder.ts && node test/skills.ts && node test/merge.ts && node test/tools.ts && node test/shells.ts && node test/files.ts && node test/panes.ts && node test/crew.ts && node test/outside.ts && node test/hand.ts && node test/shelf.ts && node test/keys.ts && node test/talk.ts && node test/phone.ts && node test/own.ts && node test/split.ts && node test/strip.ts && node test/regained.ts && node test/linked.ts && node test/askedToLink.ts && node test/panel.ts && node test/paper.ts && node test/amounts.ts && node test/paints.ts && node test/steps.ts && node test/supabase.ts",
     "rehearse": "node test/macUpdate.ts && node test/updatePackage.ts",
     "plugin": "node scripts/plugin.mjs",
     "lint": "node scripts/lint.mjs && node scripts/storage.mjs",
@@ -34,6 +34,7 @@
     "node": ">=24.15"
   },
   "dependencies": {
+    "@codemirror/commands": "6.11.2",
     "@codemirror/lang-css": "6.3.1",
     "@codemirror/lang-html": "6.4.12",
     "@codemirror/lang-javascript": "6.2.5",
@@ -43,6 +44,7 @@
     "@codemirror/language": "6.13.1",
     "@codemirror/search": "6.7.3",
     "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.5",
     "@lezer/highlight": "1.2.5",
     "@tanstack/react-virtual": "3.15.4",
     "@uiw/react-codemirror": "4.25.15",

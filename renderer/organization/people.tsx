@@ -16,7 +16,8 @@ import {
 import type { Request } from '../../shared/ipc'
 import type { DirectoryResult } from '../../shared/organization/directory'
 import type { Report } from '../../shared/organization/report'
-import { tr } from '../i18n'
+import { linkStart, onlyHere, readLink } from '../../shared/organization/invitation'
+import { fmt, tr } from '../i18n'
 import { Group, PageHead } from '../settings/parts'
 import { verify } from '../shell/controls'
 import { openMenu } from '../shell/menu'
@@ -332,6 +333,47 @@ function UnitPicks({
     </div>
   )
 }
+/** The Gateway is called by an address that only works here. Others need one that leads to it as well. */
+function Address({ save }: { save: (url: string) => Promise<void> }) {
+  const [url, setUrl] = useState('')
+  const [wrong, setWrong] = useState(false)
+  const fits = /^https:\/\/[^\s?#@]+$/i.test(url.trim()) && URL.canParse(url.trim()) && !onlyHere(url.trim())
+  return (
+    <form
+      className="nextStep addressStep"
+      data-id="linkAddress"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (fits) void save(url.trim())
+        else setWrong(true)
+      }}
+    >
+      <label className="field">
+        {tr('addressForOthers')}
+        <input
+          name="address"
+          data-autosave
+          autoComplete="off"
+          spellCheck={false}
+          placeholder="https://"
+          aria-invalid={wrong}
+          aria-describedby="addressNote"
+          value={url}
+          onChange={(e) => {
+            setUrl(e.target.value)
+            setWrong(false)
+          }}
+        />
+      </label>
+      <button className="primary" disabled={!url.trim()}>
+        {tr('addressMake')}
+      </button>
+      <small id="addressNote" role={wrong ? 'alert' : undefined}>
+        {tr(wrong ? 'addressWrong' : 'addressWhy')}
+      </small>
+    </form>
+  )
+}
 function Invite(props: Common & { run: OrgProps['run']; unit: string; close: () => void }) {
   const { data, send, run, roleName, unitName, unit, close } = props
   const [text, setText] = useState('')
@@ -341,6 +383,7 @@ function Invite(props: Common & { run: OrgProps['run']; unit: string; close: () 
   const [seats, setSeats] = useState(1)
   const [busy, wait] = useState(false)
   const [links, setLinks] = useState<{ person: string; link: string }[]>()
+  const [changing, change] = useState(false)
   const [copied, copy] = useState('')
   // Pasting a column from a spreadsheet works as well as typing one name a line.
   const names = [
@@ -366,6 +409,17 @@ function Invite(props: Common & { run: OrgProps['run']; unit: string; close: () 
       {links ? (
         <div className="dialogForm">
           <p>{tr('inviteReadyHelp')}</p>
+          {(changing || !links[0]?.link.startsWith(linkStart)) && (
+            <Address
+              save={async (url) => {
+                const codes = links.map((x) => readLink(x.link)?.code ?? x.link)
+                const made = await run('linkAddress', { url, codes })
+                if (!made) return
+                setLinks(links.map((x, i) => ({ ...x, link: made[i] })))
+                change(false)
+              }}
+            />
+          )}
           <ul className="codeList">
             {links.map((x) => (
               <li key={x.link}>
@@ -379,6 +433,11 @@ function Invite(props: Common & { run: OrgProps['run']; unit: string; close: () 
             ))}
           </ul>
           <footer className="modalFoot">
+            {!changing && links[0]?.link.startsWith(linkStart) && (
+              <button className="quietButton" data-id="changeAddress" onClick={() => change(true)}>
+                {tr('addressChange')}
+              </button>
+            )}
             <span className="grow" />
             <button onClick={() => take(links.map((x) => x.person + '\t' + x.link).join('\n'), 'all')}>
               {copied === 'all' ? <Check /> : <Copy />}
@@ -785,9 +844,13 @@ function AddRole({ send, close }: { send: Common['send']; close: () => void }) {
 }
 /** A directly connected database knows devices and a team name, nothing more. */
 function Devices({ org, run, report, reload }: OrgProps & { report?: Report; reload: () => void }) {
-  const [code, setCode] = useState('')
+  // The link on the page, and how to tell its invitation from the others in the list.
+  const [{ code, invitee, known }, setCode] = useState({ code: '', invitee: '', known: [] as string[] })
   const [copied, copy] = useState(false)
   const roles = ['member', 'viewer', ...(org.access === 'owner' ? ['admin'] : [])]
+  // Nobody revokes themselves. Tables from before do not say who that is, and leave owners alone.
+  const revocable = (x: NonNullable<Report['devices']>[number]) =>
+    org.access === 'owner' ? (x.access === 'owner' ? x.own === false : !x.own) : roles.includes(x.access)
   return (
     <>
       <PageHead title={tr('people')} help={tr('devicesHelp')} />
@@ -800,9 +863,11 @@ function Devices({ org, run, report, reload }: OrgProps & { report?: Report; rel
             const values = Object.fromEntries(new FormData(form)) as Request<'invite'>
             const next = await run('invite', values)
             if (!next) return
-            setCode(next)
+            const known = report?.invites?.map((x) => x.id) ?? []
+            setCode({ code: next, invitee: values.person, known })
             copy(false)
             form.reset()
+            reload()
           }}
         >
           <input name="person" data-autosave required placeholder={tr('person')} aria-label={tr('person')} />
@@ -820,7 +885,7 @@ function Devices({ org, run, report, reload }: OrgProps & { report?: Report; rel
           </button>
         </form>
         {code && (
-          <div className="codeLine" role="status">
+          <div className="codeLine" role="status" data-id="inviteCode">
             <code className="clip grow">{code}</code>
             <button
               onClick={async () => {
@@ -833,25 +898,68 @@ function Devices({ org, run, report, reload }: OrgProps & { report?: Report; rel
             </button>
           </div>
         )}
+        {code.startsWith('shikaki://') && <p className="groupNote">{tr('linkCare')}</p>}
       </Group>
-      <ul className="people">
+      {!!report?.invites?.length && (
+        <Group title={tr('openInvites')} help={tr('openInvitesHelp')} plain>
+          <ul className="people" data-id="openInvites">
+            {report.invites.slice(0, 300).map((x) => (
+              <li key={x.id}>
+                <Face name={x.person} />
+                <span className="personText">
+                  <b className="clip">{x.person || tr(x.access)}</b>
+                  <small className="clip">
+                    {[x.team, tr('linkUntil') + ' ' + fmt(Date.parse(x.expires))].filter(Boolean).join(' · ')}
+                  </small>
+                </span>
+                <span className="roleTag" data-role={x.access}>
+                  {tr(x.access)}
+                </span>
+                {(org.access === 'owner' || ['member', 'viewer'].includes(x.access)) && (
+                  <button
+                    className="quietButton dangerText"
+                    data-id="withdraw"
+                    onClick={async () => {
+                      const ask = x.person + '\n' + tr('withdrawHelp')
+                      if (!(await verify(ask, true, tr('withdraw'), tr('cancelChoice'), true))) return
+                      // A link that no longer works is not offered for copying. Any other stays.
+                      if (
+                        (await run('withdrawInvite', { id: x.id })) &&
+                        x.person === invitee &&
+                        !known.includes(x.id)
+                      )
+                        setCode({ code: '', invitee: '', known: [] })
+                      reload()
+                    }}
+                  >
+                    {tr('withdraw')}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Group>
+      )}
+      <ul className="people" data-id="devices">
         {report?.devices?.slice(0, 300).map((x) => (
           <li key={x.id} data-revoked={x.revoked}>
             <Face name={x.person} />
             <span className="personText">
               <b className="clip">{x.person}</b>
-              <small className="clip">{x.team || tr('noUnit')}</small>
+              <small className="clip">
+                {[x.own && tr('thisDevice'), x.team || tr('noUnit')].filter(Boolean).join(' · ')}
+              </small>
             </span>
             <span className="roleTag" data-role={x.revoked ? 'revoked' : x.access}>
               {tr(x.revoked ? 'blocked' : x.access)}
             </span>
-            {!x.revoked && x.access !== 'owner' && (
+            {!x.revoked && revocable(x) && (
               <button
                 className="quietButton dangerText"
                 onClick={async () => {
                   if (
                     !(await verify(
-                      x.person + '\n' + tr('revokeHelp'),
+                      x.person + '\n' + tr(x.access === 'owner' ? 'revokeOwnerHelp' : 'revokeHelp'),
                       true,
                       tr('revoke'),
                       tr('cancelChoice'),

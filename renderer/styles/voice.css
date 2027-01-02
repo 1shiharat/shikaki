@@ -72,10 +72,10 @@
     scale: 1 1.15;
   }
 }
-.composerBox[data-talking] textarea::placeholder {
+.composerBox[data-talking] .cm-placeholder {
   color: var(--sub);
 }
-.composerBox[data-talking='draft'] textarea::placeholder {
+.composerBox[data-talking='draft'] .cm-placeholder {
   color: var(--fg);
 }
 .talkStart svg {

@@ -1,22 +1,14 @@
 import { useSyncExternalStore } from 'react'
-import type { Edit, LookCommand, Looked } from '../../core/looks/edits'
+import { nothing, type LookCommand, type Looked } from '../../core/looks/edits'
 import type { LookAt } from '../../shared/browser'
 
-/** What is being changed somewhere. It stays readable after the page itself went away. */
-export type Looking = { state: Looked; over: boolean; told: string }
+/**
+ * What is being changed somewhere. It stays readable after the page itself went away. Whether something is left to
+ * hand on is only known to main, which tells the panel the same.
+ */
+export type Looking = { state: Looked; over: boolean; pending: boolean }
 const all = new Map<string, Looking>()
 const listeners = new Set<() => void>()
-const nothing: Looked = {
-  picks: [],
-  values: {},
-  changed: [],
-  edits: [],
-  undo: false,
-  redo: false,
-  typing: false,
-  before: false,
-  colors: []
-}
 export const lookKey = ({ sid, page, paper }: LookAt) =>
   paper === undefined ? `page:${sid}:${page ?? 0}` : `paper:${paper}`
 const publish = () => listeners.forEach((x) => x())
@@ -33,12 +25,8 @@ function listen() {
   window.shikaki.listen((...[kind, data]) => {
     if (kind !== 'looks') return
     const key = lookKey(data)
-    const old = all.get(key)
-    if (data.state) put(key, { state: data.state, over: false, told: old?.told ?? '' })
-    else if (old) {
-      if (old.state.edits.length && pending(old)) put(key, { ...old, over: true })
-      else put(key, undefined)
-    }
+    const { state, over = false, pending = false } = data
+    if (state || all.has(key)) put(key, state && { state, over, pending })
     for (const fn of heard) fn(data, data.state)
   })
 }
@@ -64,20 +52,17 @@ export async function beginLooking(at: { sid: number; page: number }) {
   const key = lookKey(at)
   if (all.get(key)?.over) all.delete(key)
   const began = await window.shikaki.call('lookPage', { ...at, on: true }).catch(() => false)
-  if (began && !all.has(key)) put(key, { state: nothing, over: false, told: '' })
+  if (began && !all.has(key)) put(key, { state: nothing, over: false, pending: false })
   return began
 }
 export function endLooking(at: { sid: number; page: number }) {
   void window.shikaki.call('lookPage', { ...at, on: false }).catch(() => undefined)
+  void window.shikaki.call('placeLooks', { ...at, shown: null }).catch(() => undefined)
   put(lookKey(at), undefined)
 }
-const written = (edits: Edit[]) => JSON.stringify(edits)
-/** Changes nobody was told of yet. */
-export const pending = (x: Looking | undefined) =>
-  !!x?.state.edits.length && written(x.state.edits) !== x.told
-export function told(at: LookAt) {
-  const key = lookKey(at)
-  const now = all.get(key)
-  if (now) put(key, { ...now, told: written(now.state.edits) })
-}
-export const hasPending = (at: LookAt) => pending(all.get(lookKey(at)))
+export const hasPending = (at: LookAt) => !!all.get(lookKey(at))?.pending
+/** What the person asks of the app from the panel over the page. */
+export const onSaid = (fn: (said: LookAt & { say: 'leave' | 'save' | 'attach'; text?: string }) => void) =>
+  window.shikaki.listen((...[kind, data]) => {
+    if (kind === 'looksSaid') fn(data)
+  })

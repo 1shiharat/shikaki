@@ -1,4 +1,5 @@
 import { ChevronDown, Eye, Pencil, Power, ShieldAlert, Undo2 } from 'lucide-react'
+import { ability } from '../../shared/abilities'
 import { accessChoices, unrestricted, type Access } from '../../shared/catalog'
 import type { Run, Snapshot } from '../../shared/model'
 import { tr } from '../i18n'
@@ -12,10 +13,15 @@ export function accessLook(access: Access, provider: string) {
     return {
       Icon: Pencil,
       label: 'accessEdit',
-      help: provider === 'codex' ? 'accessBoxHelp' : 'accessEditHelp'
+      help:
+        provider === 'codex'
+          ? 'accessBoxHelp'
+          : unrestricted(provider) && !ability(provider).reads
+            ? 'accessTrustHelp'
+            : 'accessEditHelp'
     }
   // Programs without a read-only mode do not run at all until they may write.
-  return unrestricted(provider)
+  return unrestricted(provider) && !ability(provider).reads
     ? { Icon: Power, label: 'accessOff', help: 'accessOffHelp' }
     : { Icon: Eye, label: 'accessRead', help: 'accessReadHelp' }
 }

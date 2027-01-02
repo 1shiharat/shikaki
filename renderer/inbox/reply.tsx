@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowUp,
+  ArrowUpRight,
   Check,
   ChevronDown,
   Copy,
@@ -13,7 +14,7 @@ import {
   Sparkles
 } from 'lucide-react'
 import type { Snapshot } from '../../shared/model'
-import { catalog, type Account } from '../../shared/integrations/catalog'
+import { catalog } from '../../shared/integrations/catalog'
 import {
   destination,
   prompt,
@@ -28,7 +29,7 @@ import { Modal } from '../shell/modal'
 import { preferencesStore } from '../shell/preferences'
 import { ProviderMark } from '../shell/providerMark'
 import { toast } from '../shell/toast'
-import { keyOf, refOf, senderName, type Apply } from './queue'
+import { keyOf, refOf, senderName, type Apply, type Source } from './queue'
 import { modes, RuleDialog } from './rule'
 
 const remembered = (): { provider?: string; model?: string } => {
@@ -85,16 +86,18 @@ export function Reply({
   apply,
   sent,
   copy,
+  open,
   consult,
   setup
 }: {
   item: Entry
-  account?: Account
+  account?: Source
   sid: number
   snapshot: Snapshot
   apply: Apply
   sent: () => void
   copy: (text: string) => void
+  open: (url: string) => void
   consult: () => void
   setup: (page: 'settings' | 'connectors' | 'providers') => void
 }) {
@@ -142,6 +145,8 @@ export function Reply({
   const { mode } = item.rule
   const writable = !!item.recipient && !!account?.config.allowWrite
   const editable = writable && ['confirm', 'auto'].includes(mode) && !item.receipt
+  const service = account?.config.service
+  const tools = service === 'mcp'
   const stored = text === item.preference.draft
   const save = () => apply({ action: 'saveDraft', ...refOf(item), text })
   useEffect(() => {
@@ -406,8 +411,14 @@ export function Reply({
       </div>
       {!writable && (
         <p className="mailHint">
-          {tr(account?.config.allowWrite ? 'noRecipient' : 'cannotReplyHere')}
-          {!account?.config.allowWrite && (
+          {tr(tools ? 'feedReplyThere' : account?.config.allowWrite ? 'noRecipient' : 'cannotReplyHere')}
+          {tools && item.link && (
+            <button className="quietButton" data-id="openSource" onClick={() => open(item.link)}>
+              <ArrowUpRight />
+              {tr('openIt')}
+            </button>
+          )}
+          {!tools && !account?.config.allowWrite && (
             <button className="quietButton" onClick={() => setup('connectors')}>
               {tr('changeThis')}
             </button>
@@ -481,7 +492,7 @@ export function Reply({
               <dt>{tr('sendsFrom')}</dt>
               <dd className="row">
                 <ProviderMark name={review.service} />
-                {[account && catalog[account.config.service].name, review.from]
+                {[service && service !== 'mcp' && catalog[service].name, review.from]
                   .filter((x, i, list) => x && list.indexOf(x) === i)
                   .join(' · ')}
               </dd>

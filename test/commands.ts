@@ -1,3 +1,4 @@
+const writing = require('./writing.ts') as import('./writing').Writing
 const picture = require('./picture.ts')
 const { _electron } = require('playwright') as typeof import('playwright')
 const fs = require('node:fs') as typeof import('node:fs')
@@ -48,6 +49,7 @@ server.listen(0, '127.0.0.1', () => console.log('  Local: http://localhost:' + s
       LANG: 'ja_JP.UTF-8',
       HOME: home,
       SHIKAKI_HOME: home,
+      SHIKAKI_TEST_AI: '1',
       SHIKAKI_CLI_PATH: bin,
       SHIKAKI_DISABLE_LOCAL_MODEL: '1',
       SHELL: '/bin/sh'
@@ -85,7 +87,9 @@ server.listen(0, '127.0.0.1', () => console.log('  Local: http://localhost:' + s
     // The setup leaves a trace only when the settings came along, and fails when told to.
     await form
       .locator('[name=setup]')
-      .fill('test -f .env && test ! -f broken && sleep 1.5 && echo ok > ready')
+      .fill(
+        `node -e "const f=require('fs');const x=f.existsSync('.env')&&f.existsSync('broken')===false;setTimeout(()=>x?f.writeFileSync('ready','ok\\n'):process.exit(1),1500)"`
+      )
     await form.getByRole('button', { name: '.env', exact: true }).click()
     await form.locator('[name=extraFile]').fill('../outside')
     await form.locator('.fieldError').waitFor()
@@ -105,7 +109,7 @@ server.listen(0, '127.0.0.1', () => console.log('  Local: http://localhost:' + s
     await state('failed')
     await shot('commands-failed')
     await id('tellFailure').click()
-    const box = page.locator('.composer textarea')
+    const box = writing(page)
     await until(async () => /two hours expected/.test(await box.inputValue()))
     assert.match(await box.inputValue(), /`npm run test` が失敗しました（終了コード 3）/)
     await box.fill('')
@@ -115,7 +119,7 @@ server.listen(0, '127.0.0.1', () => console.log('  Local: http://localhost:' + s
     assert.equal(await page.locator('.workArea [role=tab]', { hasText: 'テスト' }).count(), 1)
 
     // The page of a server opens beside the conversation. A second start shows the same terminal.
-    await page.keyboard.press('ControlOrMeta+k')
+    await page.keyboard.press('ControlOrMeta+Shift+k')
     await page.locator('.palette input').fill('起動のコマンド')
     await page.locator('.palette [role=option]', { hasText: '起動のコマンドを実行' }).waitFor()
     await page.keyboard.press('Enter')

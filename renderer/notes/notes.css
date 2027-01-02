@@ -1,0 +1,1139 @@
+/* Lies above a page, so everything that is not drawn here stays clear. */
+:root {
+  --on: var(--bg);
+  --line: color-mix(in srgb, var(--fg) 14%, transparent);
+  --faint: color-mix(in srgb, var(--fg) 5%, transparent);
+  --press: color-mix(in srgb, var(--fg) 12%, transparent);
+  --card: var(--bg);
+  --tint: color-mix(in srgb, var(--accent) 18%, transparent);
+  --bad: #a02222;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+:root[data-scheme='dark'] {
+  --bad: #f7a1a1;
+  --card: color-mix(in srgb, var(--fg) 6%, var(--bg));
+  color-scheme: dark;
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: transparent;
+  color: var(--fg);
+  font:
+    500 12px/1.45 var(--font, system-ui),
+    system-ui,
+    sans-serif;
+  user-select: none;
+}
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: 6px;
+  margin: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    background-color 120ms,
+    color 120ms,
+    transform 120ms,
+    opacity 120ms;
+}
+button:hover:not(:disabled) {
+  background: var(--faint);
+}
+button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+button:disabled {
+  opacity: 0.4;
+}
+button[aria-pressed='true'],
+button[aria-expanded='true'] {
+  background: var(--press);
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+p {
+  margin: 0;
+}
+.noteIcon {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+}
+.noteText {
+  height: 30px;
+  padding: 0 10px;
+}
+.noteMain,
+.noteMain:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--on);
+}
+.noteMain:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 88%, var(--fg));
+}
+.noteMain.noteBad,
+.noteMain.noteBad:hover:not(:disabled) {
+  background: var(--bad);
+}
+.noteDanger:hover:not(:disabled) {
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
+}
+.noteRule {
+  width: 1px;
+  height: 20px;
+  flex: none;
+  background: var(--line);
+}
+.noteInk {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--fg) 30%, transparent);
+}
+.noteCount {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: var(--on);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+.noteFaint {
+  color: var(--sub);
+  font-weight: 500;
+}
+.noteSpace {
+  flex: 1;
+}
+
+/* ── The page below ── */
+.noteStage {
+  position: fixed;
+  inset: 0;
+  cursor: default;
+  touch-action: none;
+}
+.noteStage[data-tool='part'],
+.noteStage[data-tool='draw'] {
+  cursor: crosshair;
+}
+.noteStage[data-tool='erase'] {
+  cursor: cell;
+}
+.noteStage[data-note='true']:not([data-tool='erase']) {
+  cursor: pointer;
+}
+.noteArea {
+  position: absolute;
+  border: 1.5px dashed var(--accent);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.noteArea span {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--on);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.noteLive {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ── The bar ── */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 10px);
+  }
+}
+@keyframes grow {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+}
+.noteBar {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100vw - 24px);
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow:
+    0 18px 50px rgba(0, 0, 0, 0.38),
+    0 2px 6px rgba(0, 0, 0, 0.2);
+  font-weight: 600;
+  line-height: 1.2;
+  transform: translateX(-50%);
+  animation: rise 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.noteBar[data-top='true'] {
+  top: 18px;
+  bottom: auto;
+}
+.noteBar[data-moved='true'] {
+  animation: none;
+}
+.noteGrip,
+.noteHint,
+.noteHead {
+  cursor: grab;
+  touch-action: none;
+}
+.noteGrip:active,
+.noteHint:active,
+.noteHead:active {
+  cursor: grabbing;
+}
+.noteGrip {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 30px;
+  color: var(--sub);
+}
+.noteGrip svg {
+  width: 12px;
+}
+.noteTools {
+  display: flex;
+  gap: 2px;
+}
+.noteHint {
+  min-width: 72px;
+  max-width: 340px;
+  padding: 0 9px 0 7px;
+  overflow: hidden;
+  color: var(--sub);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.notePens {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 6px);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.34);
+}
+.noteBar[data-top='true'] .notePens {
+  top: calc(100% + 6px);
+  bottom: auto;
+}
+
+/* ── Where one writes ── */
+.noteCard {
+  position: fixed;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  width: min(448px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  overflow: hidden auto;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.45);
+  animation: grow 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.noteCard > * {
+  flex: none;
+}
+.noteCard[data-over='true'] {
+  outline: 2px dashed var(--accent);
+  outline-offset: -4px;
+}
+.noteHead {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 10px 12px 0;
+}
+.noteKind {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--tint);
+  color: var(--accent);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.noteAim {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--sub);
+  font: 500 11px/1.45 var(--mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.noteSteps {
+  display: flex;
+  gap: 3px;
+}
+.noteSteps button {
+  width: 26px;
+  height: 22px;
+  border-radius: 7px;
+  padding: 0;
+  color: var(--sub);
+}
+.noteSteps svg {
+  width: 12px;
+}
+.noteFacts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 10px;
+  margin: 8px 12px 0;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: var(--faint);
+  font-size: 11px;
+}
+.noteFacts dt {
+  color: var(--sub);
+}
+.noteFacts dd {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.noteCard textarea {
+  width: calc(100% - 24px);
+  min-height: 72px;
+  max-height: 220px;
+  margin: 8px 12px 0;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  outline: 0;
+  background: var(--faint);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+  resize: none;
+  user-select: text;
+  transition:
+    border-color 120ms,
+    box-shadow 120ms;
+}
+.noteCard textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+::placeholder {
+  color: var(--sub);
+  opacity: 0.8;
+}
+.noteShots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 12px 0;
+}
+.noteShot {
+  position: relative;
+  width: 54px;
+  height: 54px;
+}
+.noteShot img {
+  width: 100%;
+  height: 100%;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  object-fit: cover;
+}
+.noteShot button {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: 9px;
+  background: var(--fg);
+  color: var(--bg);
+}
+.noteShot button:hover:not(:disabled) {
+  background: var(--bad);
+}
+.noteShot svg {
+  width: 11px;
+}
+.noteAsk {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 12px 0;
+  padding: 6px 6px 6px 10px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.noteAsk span {
+  flex: 1;
+  color: var(--bad);
+}
+.noteAsk button {
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 7px;
+}
+.noteFoot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 12px 8px;
+}
+.noteFoot .noteText,
+.noteFoot .noteIcon {
+  height: 28px;
+  font-size: 11.5px;
+}
+.noteFoot .noteText {
+  padding: 0 9px;
+}
+.noteFoot .noteIcon {
+  width: 28px;
+}
+.noteKeys {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 12px 10px;
+  color: var(--sub);
+  font-size: 10.5px;
+}
+
+/* ── Another look ── */
+.noteStyles {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 4px 10px;
+  max-height: 216px;
+  margin: 8px 12px 0;
+  padding: 0 10px 8px;
+  overflow: hidden auto;
+  border-radius: 9px;
+  background: var(--card);
+  background-image: linear-gradient(var(--faint), var(--faint));
+  font-size: 11px;
+}
+.noteStyleHead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 -10px;
+  padding: 6px 10px 4px;
+  background: var(--card);
+  background-image: linear-gradient(var(--faint), var(--faint));
+}
+.noteStyleHead strong {
+  flex: 1;
+}
+.noteStyles .noteText {
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 6px;
+  font-size: 11px;
+}
+.noteStyles .noteIcon,
+.noteReset {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 6px;
+}
+.noteStyles svg {
+  width: 12px;
+}
+.noteStyleName {
+  color: var(--sub);
+}
+.noteStyleName[data-scrubs='true'] {
+  cursor: ew-resize;
+  touch-action: none;
+}
+.noteField {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.noteValue {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  height: 24px;
+  padding: 0 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  outline: 0;
+  background: var(--card);
+  font: 500 11px/1 var(--mono);
+  user-select: text;
+}
+.noteValue:focus {
+  border-color: var(--accent);
+}
+.noteValue[aria-invalid] {
+  border-color: var(--bad);
+}
+.noteField input[type='color'] {
+  flex: none;
+  width: 26px;
+  height: 24px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--card);
+}
+.noteField input[type='color']::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.noteField input[type='color']::-webkit-color-swatch {
+  border: 0;
+  border-radius: 3px;
+}
+.noteColors {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--sub);
+}
+.noteColors button,
+.noteColors button:hover:not(:disabled) {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+.noteRooms {
+  grid-column: 1 / -1;
+}
+.noteRoomHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+  color: var(--sub);
+}
+.noteRoom {
+  position: relative;
+  display: grid;
+  grid-template: auto auto auto / 48px 1fr 48px;
+  place-items: center;
+  gap: 3px;
+  width: 100%;
+  padding: 4px;
+  border: 1px dashed #d98324;
+  border-radius: 7px;
+}
+.noteRoom[data-room='padding'] {
+  border-color: #3b9a5b;
+}
+.noteRoomName {
+  position: absolute;
+  top: 5px;
+  left: 7px;
+  color: var(--sub);
+  font-size: 9.5px;
+}
+.noteRoom > [data-side] .noteValue {
+  width: 48px;
+  height: 20px;
+  padding: 0 3px;
+  font-size: 10px;
+  text-align: center;
+}
+.noteRoom > [data-side='top'] {
+  grid-area: 1 / 2;
+}
+.noteRoom > [data-side='left'] {
+  grid-area: 2 / 1;
+}
+.noteRoom > [data-side='right'] {
+  grid-area: 2 / 3;
+}
+.noteRoom > [data-side='bottom'] {
+  grid-area: 3 / 2;
+}
+.noteWithin {
+  grid-area: 2 / 2;
+  width: 100%;
+}
+.noteCore {
+  display: block;
+  padding: 3px 0;
+  border-radius: 4px;
+  background: var(--tint);
+  color: var(--sub);
+  font-size: 10px;
+  text-align: center;
+}
+
+/* ── All of them ── */
+.noteList {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  bottom: 72px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  width: min(380px, calc(100vw - 28px));
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  outline: 0;
+  background: var(--card);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.42);
+}
+.noteList header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 12px 10px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.noteList header > div {
+  flex: 1;
+  min-width: 0;
+}
+.noteList header strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.noteList header div > span,
+.notePageHead span {
+  display: block;
+  overflow: hidden;
+  color: var(--sub);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.noteRows {
+  flex: 1;
+  padding: 6px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+.noteNone {
+  display: grid;
+  gap: 4px;
+  padding: 34px 20px;
+  color: var(--sub);
+  text-align: center;
+}
+.noteNone strong {
+  color: var(--fg);
+  font-size: 13px;
+}
+.notePageHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 4px;
+}
+.notePageHead > div {
+  flex: 1;
+  min-width: 0;
+}
+.notePageHead strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.notePageHead small {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--tint);
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 700;
+}
+.notePageHead .noteText {
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 7px;
+  font-size: 11px;
+}
+.notePageHead svg {
+  width: 12px;
+}
+.noteRow {
+  display: grid;
+  grid-template-columns: 24px 1fr auto;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 9px;
+}
+.noteRow:hover,
+.noteRow:focus-within {
+  background: var(--faint);
+}
+.noteNumber {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 11px 11px 11px 3px;
+  background: var(--accent);
+  color: var(--on);
+  font-size: 11px;
+  font-weight: 700;
+}
+.noteSays {
+  min-width: 0;
+}
+.noteSays p {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.noteSays p[data-all='true'] {
+  display: block;
+}
+.noteSays > span {
+  display: block;
+  overflow: hidden;
+  color: var(--sub);
+  font: 500 10.5px/1.6 var(--mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.noteThumb {
+  display: block;
+  max-width: 100%;
+  margin-top: 5px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  overflow: hidden;
+}
+.noteThumb img {
+  display: block;
+  max-width: 100%;
+  max-height: 64px;
+}
+.noteDoes {
+  display: flex;
+  align-self: start;
+  opacity: 0;
+  transition: opacity 100ms;
+}
+.noteRow:hover .noteDoes,
+.noteRow:focus-within .noteDoes {
+  opacity: 1;
+}
+.noteDoes .noteIcon {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+}
+.noteDoes svg {
+  width: 13px;
+}
+.noteWith {
+  padding: 10px 14px 0;
+  color: var(--sub);
+  font-size: 11px;
+}
+.noteList pre {
+  flex: 1;
+  margin: 8px 12px 12px;
+  padding: 10px;
+  overflow: auto;
+  border-radius: 9px;
+  background: var(--faint);
+  font: 500 11px/1.55 var(--mono);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  user-select: text;
+}
+.noteList footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px;
+  border-top: 1px solid var(--line);
+}
+.noteList footer .noteMain {
+  flex: 1;
+}
+
+/* ── Above everything ── */
+.noteLarge,
+.noteSure {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.62);
+}
+.noteLarge {
+  flex-wrap: wrap;
+  align-content: safe center;
+  gap: 16px;
+  padding: 32px;
+  overflow: auto;
+}
+.noteLarge img {
+  max-width: 100%;
+  max-height: calc(100vh - 64px);
+  border-radius: 9px;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.45);
+}
+.noteLarge button,
+.noteLarge button:hover:not(:disabled) {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  background: var(--card);
+}
+.noteSure > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  width: min(360px, calc(100vw - 24px));
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.45);
+}
+.noteSure p {
+  flex: 1 0 100%;
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.noteToast {
+  position: fixed;
+  bottom: 72px;
+  left: 50%;
+  z-index: 60;
+  max-width: calc(100vw - 24px);
+  padding: 8px 12px;
+  border-radius: 9px;
+  background: var(--fg);
+  color: var(--bg);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
+  font-weight: 600;
+  line-height: 1.3;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+.noteToast[data-raised='true'] {
+  bottom: 124px;
+}
+/* It stays with the bar, away from the card that the bar made way for. */
+.noteBar[data-top='true'] ~ .noteToast {
+  top: 72px;
+  bottom: auto;
+}
+.noteBar[data-top='true'] ~ .noteToast[data-raised='true'] {
+  top: 124px;
+}
+.noteToast[data-on='true'] {
+  opacity: 1;
+}
+
+/* ── On a picture of the page ── */
+.noteStill {
+  position: fixed;
+  inset: 0;
+  background: var(--bg);
+  cursor: crosshair;
+  touch-action: none;
+}
+.noteStill[data-tool='text'] {
+  cursor: text;
+}
+.noteStill img,
+.noteStill canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.noteStill textarea {
+  position: absolute;
+  min-width: 120px;
+  padding: 2px 3px;
+  border: 1px dashed currentColor;
+  border-radius: 4px;
+  outline: 0;
+  background: transparent;
+  field-sizing: content;
+  resize: none;
+  user-select: text;
+}
+.stillBar {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  transform: translateX(-50%);
+}
+.stillTools,
+.stillFoot,
+.stillMenu {
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--card);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.38);
+}
+.stillTools {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+}
+.stillTools button {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 6px;
+}
+.stillTools button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--on);
+}
+.stillTools kbd {
+  position: absolute;
+  right: 3px;
+  bottom: 1px;
+  font: 600 8px/1.2 inherit;
+  font-size: 8px;
+  opacity: 0.6;
+}
+.stillTools .noteRule {
+  margin: 0 4px;
+}
+.stillTools .noteInk {
+  width: 16px;
+  height: 16px;
+}
+.stillTools .stillLetters {
+  width: auto;
+  gap: 3px;
+  padding: 0 8px;
+}
+.stillLetters svg {
+  width: 11px;
+}
+.stillMenu {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  padding: 4px;
+  transform: translateX(-50%);
+}
+.stillMenu > div {
+  display: flex;
+  justify-content: center;
+}
+.stillMenu button[aria-pressed='true'] {
+  background: var(--press);
+  color: inherit;
+}
+.stillWidth {
+  width: 18px;
+  border-radius: 4px;
+  background: currentColor;
+}
+.stillFoot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px 5px 8px;
+}
+.stillFoot > span {
+  color: var(--sub);
+  font-size: 11px;
+  line-height: 1.3;
+}
+.stillFoot .noteText {
+  border-radius: 6px;
+}
+
+@media (max-width: 720px) {
+  .noteWide,
+  .noteLabel {
+    display: none;
+  }
+}
+@media (max-width: 520px) {
+  .noteBar {
+    flex-wrap: wrap;
+    justify-content: center;
+    width: max-content;
+  }
+  .noteBar .noteIcon {
+    width: 28px;
+    height: 28px;
+  }
+  .noteBar .noteText {
+    height: 28px;
+    padding: 0 8px;
+  }
+  .stillTools {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .stillTools button {
+    width: 28px;
+    height: 28px;
+  }
+  .stillFoot > span {
+    display: none;
+  }
+}
+/* A phone that is shown smaller than it is. */
+@media (max-width: 340px) {
+  .noteKeys,
+  .stillTools kbd,
+  .noteBar .noteRule {
+    display: none;
+  }
+  .noteFoot {
+    flex-wrap: wrap;
+    padding-bottom: 10px;
+  }
+  .noteFoot .noteMain {
+    flex: 1;
+  }
+  .noteList {
+    bottom: 102px;
+  }
+  .noteList footer {
+    flex-wrap: wrap;
+  }
+  .noteList footer .noteMain {
+    flex: 1 0 100%;
+    order: -1;
+  }
+  .noteList footer .noteText {
+    flex: 1;
+  }
+  .noteRow {
+    position: relative;
+    grid-template-columns: 24px 1fr;
+  }
+  .noteDoes {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    border-radius: 7px;
+    background: var(--card);
+  }
+  .noteToast {
+    bottom: 102px;
+    width: max-content;
+  }
+}
+.reduce *,
+.reduce *::before {
+  animation: none !important;
+  transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

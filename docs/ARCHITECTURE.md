@@ -4,7 +4,7 @@
 - Local first. SQLite WAL holds threads, messages, queue, jobs and pending receipts. 起動時に中断した処理を識別する。スレッドごとに一実行、異なるスレッドは独立。履歴の窓とストリームの末尾を分ける。外部 CLI、検索など重い処理は描画から外す。
 - Adapters normalize text, tools, plans, approvals and usage. CLI/ACP は子プロセス。TUI は PTY。API は明示選択のみ。添付・履歴は選んだプロバイダーの信頼境界に入る。予定は UTC で保存し、カレンダーだけ現地時刻で評価する。
 - Plugins declare capabilities. No direct shell, DOM or database access. 宣言データを検査して承認後に有効化する。安全起動は拡張を無効にする。
-- Optional sync uses device identity and idempotent event IDs. 集計は本文と分離し接続先単位で保留する。通常は HTTPS ゲートウェイまたは Supabase Auth + RLS。PostgreSQL 直結は単独管理者のみ。障害時にチャットを待たせない。
+- Optional sync uses device identity and idempotent event IDs. 集計は本文と分離し接続先単位で保留する。通常は HTTPS ゲートウェイ。Supabase では、トークンで用意した組織は公開鍵と端末の鍵で、Auth の組織はログインと端末の鍵で、関数 1 つだけを呼ぶ。入口は組織と招待ごとに分ける。集計は日ごとの表から読む。PostgreSQL 直結は単独管理者のみ。障害時にチャットを待たせない。
 
 ## 処理の流れ / Data flow
 
@@ -12,7 +12,7 @@
 2. プロジェクトの実パスとスレッドを分離する。main/sessions/runner.ts は SQLite の tasks をスレッド単位で直列化する。起動時に前回の実行中を中断扱いにし、未開始だけを再開する。追記を約90msにまとめ、途中は差分だけを送る。検索は読み取り専用ワーカー、サイドバーは仮想リストである。
 3. main/agents/offline.ts は固定 GGUF をローカル実行ファイルへ渡す。プロンプトの一時ファイルは所有者のみが読める権限で作成し、終了時に削除する。配布パッケージの resources/runtime と開発時の runtime を使い分ける。生成時にライブラリ取得やサーバー起動はしない。
 4. main/sessions/jobs.ts は次の期限の更新と投入を同一トランザクションに含める。予定・期限・試行番号で一意にする。main/organization/org.ts は送信前に利用方針を判定し、完了時に UUID と使用量を outbox に保存する。接続がない場合は記録・送信しない。
-5. Node の server/index.ts は server/portable/driver.ts と PHP CLI を経由し、PHP の公開窓口と同じ hosting/private/Rpc.php で権限を判定する。組織はサーバー上の端末登録から決める。集計は本文を返さない。価格情報が欠けると費用は NULL にする。server/legacy を使う PostgreSQL と Supabase の直結は単独の管理者向け。
+5. Node の server/index.ts は server/portable/driver.ts と PHP CLI を経由し、PHP の公開窓口と同じ hosting/private/Rpc.php で権限を判定する。組織はサーバー上の端末登録から決める。集計は本文を返さない。価格情報が欠けると費用は NULL にする。server/legacy は PostgreSQL の直結（単独の管理者向け）と Supabase（招待で複数人）が使う。
 6. [組織のログイン](LOGIN.md)では、main/organization/login.ts が端末内に検証値を保持する。LoginFlow.php がブラウザとの往復を、OidcProvider.php が署名と会社を検査し、CompanyLogin.php が会員と端末を管理する。既存の device は権限を持つ会員、link は個別端末の鍵のハッシュからその会員への対応。必須化後の要求には現在の設定に合う有効な link が必要。
 
 The main process validates requests before delegation. A per-thread queue batches streaming writes and recovers waiting work after a restart. Queued and scheduled runs share the same execution path. The offline engine starts a local process with a pinned model, a private temporary prompt file and offline mode. It does not start a web server. The optional organization client checks cached policy, records a receipt in a local outbox and delivers it asynchronously. Database authorization derives organization scope from device registration and login identity. Reports contain aggregates. Unknown prices remain null.

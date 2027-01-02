@@ -2,7 +2,7 @@ const { test } = require('node:test') as typeof import('node:test'),
   assert = require('node:assert/strict')
 
 const { EventEmitter } = require('node:events') as typeof import('node:events')
-const { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } =
+const { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } =
   require('node:fs') as typeof import('node:fs')
 const { tmpdir } = require('node:os') as typeof import('node:os')
 const { basename, join } = require('node:path') as typeof import('node:path')
@@ -220,6 +220,22 @@ test('hold, keep, pause, resume, resumable vs non-resumable interruption, cancel
   held.emit('updated', {}, 'interrupted')
   assert.equal(mgr.list()[0].state, 'failed')
   assert.equal(typeof mgr.list()[0].ended, 'number')
+
+  // A small one may be complete before the pause counts. It still waits, and leaves nothing when refused.
+  for (const [action, state] of [
+    ['keep', 'done'],
+    ['cancel', 'cancelled']
+  ] as const) {
+    const small = new FakeDownloadItem('small.csv', 'https://example.com/small.csv', 1)
+    mgr.take(small as unknown as Electron.DownloadItem, true)
+    mkdirSync(dlDir, { recursive: true })
+    writeFileSync(small.savePath, 'x')
+    small.emit('done', {}, 'completed')
+    assert.equal(mgr.list()[0].state, 'held')
+    mgr.act(mgr.list()[0].id, action)
+    assert.equal(mgr.list()[0].state, state)
+    assert.equal(existsSync(small.savePath), state === 'done')
+  }
 
   // Cancel removes partial file for an unfinished download.
   const partialItem = new FakeDownloadItem('partial.bin', 'https://example.com/partial.bin', 500)

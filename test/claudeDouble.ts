@@ -1,15 +1,17 @@
-const fs = require('node:fs') as typeof import('node:fs')
+const { program: install } = require('./fixtures.ts') as {
+  program: (file: string, text: string) => string
+}
 const path = require('node:path') as typeof import('node:path')
 const { screen } = require('./screenDouble.ts') as { screen: (provider: 'claude' | 'codex') => string }
 /** Speaks the dialogue of Claude Code. The request says what it should do. */
 const program = `#!/usr/bin/env node
 const fs=require('node:fs'),{spawn}=require('node:child_process')
-const args=process.argv.slice(2),log=o=>fs.appendFileSync(__dirname+'/log',JSON.stringify(o)+'\\n')
+const slash=require('node:path').sep,args=process.argv.slice(2),log=o=>fs.appendFileSync(__dirname+'/log',JSON.stringify(o)+'\\n')
 const show=o=>console.log(JSON.stringify(o))
 const versionFile=__dirname+'/version';if(args.includes('--version')){console.log(fs.existsSync(versionFile)?fs.readFileSync(versionFile,'utf8'):'2.1.354');process.exit()}
 if(args[0]==='update'){log({args});fs.writeFileSync(versionFile,fs.readFileSync(__dirname+'/newest','utf8'));process.exit()}
 if(args.includes('--resume')&&args.some(x=>x==='gone'||x==='goner')){const e='No conversation found with session ID: x';if(args.includes('goner'))show({type:'result',subtype:'error_during_execution',is_error:true,num_turns:0,session_id:'goner',total_cost_usd:0,errors:[e]});console.error(e);process.exit(1)}
-if(args.includes('--no-session-persistence')){const text=fs.readFileSync(0,'utf8');log({words:text});const file=__dirname+'/words';show({type:'assistant',message:{content:[{type:'text',text:fs.existsSync(file)?fs.readFileSync(file,'utf8'):'[]'}]}});show({type:'result',usage:{input_tokens:3,output_tokens:4},total_cost_usd:0.01});process.exit()}
+if(args.includes('--no-session-persistence')&&!(args.includes('--input-format')&&args.includes('--system-prompt'))){const text=fs.readFileSync(0,'utf8');log({words:text});const file=__dirname+'/words';show({type:'assistant',message:{content:[{type:'text',text:fs.existsSync(file)?fs.readFileSync(file,'utf8'):'[]'}]}});show({type:'result',usage:{input_tokens:3,output_tokens:4},total_cost_usd:0.01});process.exit()}
 if(args.includes('status')){console.log('private status');process.exit()}
 if(process.stdin.isTTY&&!args.includes('-p')){${screen('claude')};return}
 log({args,cwd:process.cwd()})
@@ -38,18 +40,19 @@ const scripts={
  async plan(){log({answer:await request('Write',{file_path:process.env.CLAUDE_CONFIG_DIR+'/plans/one.md',content:'x'})});tool('t-ExitPlanMode','ExitPlanMode',{plan:'# My plan'});const a=await request('ExitPlanMode',{plan:'# My plan'});log({answer:a});done('t-ExitPlanMode','ok');say('built');end()},
  async cancel(){const a=await request('Bash',{command:'late'},{cancel:true});say('went on '+a);end()},
  async agents(){tool('a1','Agent',{description:'Look',prompt:'x'});note('task_started',{task_id:'w1',tool_use_id:'a1',description:'Look',is_backgrounded:false,task_type:'local_agent',prompt:'x'});show({type:'user',parent_tool_use_id:'a1',session_id:'other',message:{content:[{type:'text',text:'x'}]}});show({type:'assistant',parent_tool_use_id:'a1',session_id:'other',message:{usage:{input_tokens:999},content:[{type:'text',text:'inner words'},{type:'tool_use',id:'r1',name:'Read',input:{file_path:'a'}}]}});done('r1','text',false,{parent_tool_use_id:'a1'});show({type:'stream_event',parent_tool_use_id:'a1',event:{delta:{type:'text_delta',text:'inner'}}});note('task_updated',{task_id:'w1',patch:{status:'completed'}});note('task_notification',{task_id:'w1',tool_use_id:'a1',status:'completed',summary:'found',usage:{total_tokens:1200,tool_uses:1,duration_ms:40}});done('a1','found');say('outer');end()},
+ async held(){await ours('look',{});for(const [name,input] of [['Write',{file_path:process.env.CLAUDE_CONFIG_DIR+'/plans/one.md',content:'x'}],['Bash',{command:'ls'}],['mcp__other__send',{}]])log({answer:await request(name,input)});say('ok');end()},
  async steps(){tool('c1','TaskCreate',{subject:'One'});done('c1','Task #1 created successfully: One');tool('c2','TaskCreate',{subject:'Two'});done('c2','Task #2 created successfully: Two');tool('u1','TaskUpdate',{taskId:'1',status:'completed'});done('u1','Updated');say('ok');end()},
  async unknown(){show({type:'control_request',request_id:'x1',request:{subtype:'something_new'}});open.set('x1',a=>{log({answer:a});say('ok');end()})},
  async two(){for(const command of ['npm run build','npm run lint']){tool('t-Bash','Bash',{command});const a=await request('Bash',{command});done('t-Bash',a.behavior)}say('both');end()},
- async many(){tool('m1','Edit',{file_path:process.cwd()+'/hours.js',old_string:'minutes / 60',new_string:'Math.round(minutes / 6) / 10'});const a=await request('Edit',{file_path:process.cwd()+'/hours.js',old_string:'minutes / 60',new_string:'Math.round(minutes / 6) / 10'},{tool_use_id:'m1'});done('m1','ok');tool('m2','mcp__calendar__find_events',{query:'review'});await request('mcp__calendar__find_events',{query:'review',from:'2026-12-28'},{tool_use_id:'m2',permission_suggestions:[{type:'addRules',behavior:'allow',rules:[{toolName:'mcp__calendar__find_events'}]}]});done('m2','[]');say('Done.');end()},
+ async many(){tool('m1','Edit',{file_path:process.cwd()+slash+'hours.js',old_string:'minutes / 60',new_string:'Math.round(minutes / 6) / 10'});const a=await request('Edit',{file_path:process.cwd()+slash+'hours.js',old_string:'minutes / 60',new_string:'Math.round(minutes / 6) / 10'},{tool_use_id:'m1'});done('m1','ok');tool('m2','mcp__calendar__find_events',{query:'review'});await request('mcp__calendar__find_events',{query:'review',from:'2026-12-28'},{tool_use_id:'m2',permission_suggestions:[{type:'addRules',behavior:'allow',rules:[{toolName:'mcp__calendar__find_events'}]}]});done('m2','[]');say('Done.');end()},
  async broken(){show({type:'result',is_error:true,result:'No credit'})},
- async sleep(){const c=spawn('/bin/sleep',['300'],{detached:true,stdio:'ignore'});log({pid:c.pid});say('sleeping')},
+ async sleep(){const c=spawn(process.execPath,['-e','setTimeout(()=>{},300000)'],{detached:true,stdio:'ignore',windowsHide:true});log({pid:c.pid});say('sleeping')},
  async beside(){const id=aside();say('started');end();setTimeout(()=>{busy=busy.then(()=>{over(id);state('running');show({type:'system',subtype:'init',session_id:session});say('the work is done');end()})},+process.env.BESIDE||250)},
- async serve(){const c=spawn('/bin/sleep',['300'],{stdio:'ignore'});log({pid:c.pid});aside();say('serving');end()},
+ async serve(){const c=spawn(process.execPath,['-e','setTimeout(()=>{},300000)'],{stdio:'ignore'});log({pid:c.pid});aside();say('serving');end()},
  async team(){const inner=(p,name,input,id,output)=>{show({type:'assistant',parent_tool_use_id:p,session_id:'other',message:{content:[{type:'tool_use',id,name,input}]}});if(output!==undefined)show({type:'user',parent_tool_use_id:p,session_id:'other',message:{content:[{type:'tool_result',tool_use_id:id,content:output}]}})}
   const p=String(process.pid)+ran++;const jobs=[['g1'+p,'Find where the search compares names','src/search.ts'],['g2'+p,'Check which tests cover it','src/search.test.ts']]
   for(const [id,description,file] of jobs){tool(id,'Agent',{description,prompt:description+'. Report the place and why.'});note('task_started',{task_id:'w'+id,tool_use_id:id,description,is_backgrounded:false,task_type:'local_agent'});show({type:'user',parent_tool_use_id:id,session_id:'other',message:{content:[{type:'text',text:description+'. Report the place and why.'}]}})
-   show({type:'assistant',parent_tool_use_id:id,session_id:'other',message:{content:[{type:'text',text:'I will look for the comparison first.'}]}});inner(id,'Grep',{pattern:'includes\\\\('},'i1'+id,file+':12');inner(id,'Read',{file_path:process.cwd()+'/'+file},'i2'+id)}
+   show({type:'assistant',parent_tool_use_id:id,session_id:'other',message:{content:[{type:'text',text:'I will look for the comparison first.'}]}});inner(id,'Grep',{pattern:'includes\\\\('},'i1'+id,file+':12');inner(id,'Read',{file_path:process.cwd()+slash+''+file},'i2'+id)}
   going='team';for(let i=0;i<600&&going;i++)await new Promise(ok=>setTimeout(ok,20));for(const [id] of jobs)done(id,'found');say('Both reported back.');end();going=''},
  async flow(){const script="export const meta = { name: 'two-sides', description: 'Checks the rounding from two sides', phases: [{ title: 'Look' }, { title: 'Decide' }] }\\nphase('Look')\\nreturn await agent('judge')";const at=Date.now(),n='w'+ ++ran,id='wf'+n+process.pid,run='wf_'+n+'-abc',place=__dirname+'/records/subagents/workflows/'+run
   tool(id,'Workflow',{script,description:'Look twice'});const a=await request('Workflow',{script,description:'Look twice'},{tool_use_id:id});log({answer:a});if(a.behavior!=='allow'){done(id,'no',true);say('without it');return end()}
@@ -73,7 +76,7 @@ const scripts={
  async compact(){note('status',{status:'compacting'});await new Promise(ok=>setTimeout(ok,+process.env.COMPACT||30));note('compact_boundary',{compact_metadata:{trigger:'manual',pre_tokens:full,post_tokens:21000}});full=21000;end({num_turns:0,result:''})},
  async cramped(){note('status',{status:'compacting'});note('status',{status:null,compact_result:'failed',compact_error:'x'});say('went on');end()},
  async clock(){const at=Date.now()+(+process.env.CLOCK||150);tool('k1','CronCreate',{cron:'*/5 * * * *',prompt:'look at the build',recurring:true});done('k1','Scheduled recurring job',false,{tool_use_result:{id:'j1',humanSchedule:'Every 5 minutes',recurring:true,durable:false,nextFireAt:at}});tool('k2','ScheduleWakeup',{delaySeconds:3600,prompt:'<<autonomous-loop-dynamic>>',reason:'Look once more in an hour'});done('k2','Next wakeup scheduled',false,{tool_use_result:{scheduledFor:Date.now()+3600000}});say('I will look every five minutes.');end();setTimeout(()=>{busy=busy.then(()=>{state('running');say('Still green.');end()})},at-Date.now()+20)},
- async 'code-review'(){tool('q1','ReportFindings',{level:'medium',findings:[{file:process.cwd()+'/hours.js',line:1,severity:'important',short_summary:'Divide by sixty',summary:'Minutes are divided by thirty.',failure_scenario:'90 minutes come out as 3 hours.'},{file:'hours.js',line:3,severity:'nit',summary:'Name the unit.',failure_scenario:''}]});done('q1','2 findings');say('Two things to look at.');end()},
+ async 'code-review'(){tool('q1','ReportFindings',{level:'medium',findings:[{file:process.cwd()+slash+'hours.js',line:1,severity:'important',short_summary:'Divide by sixty',summary:'Minutes are divided by thirty.',failure_scenario:'90 minutes come out as 3 hours.'},{file:'hours.js',line:3,severity:'nit',summary:'Name the unit.',failure_scenario:''}]});done('q1','2 findings');say('Two things to look at.');end()},
  async planned(){if(mode!=='plan'){say('mode '+mode);return end()}tool('p1','ExitPlanMode',{plan:'1. Count in minutes'});const a=await request('ExitPlanMode',{plan:'1. Count in minutes'},{tool_use_id:'p1'});done('p1',a.behavior,a.behavior!=='allow');say(a.behavior==='allow'?'It is done in '+mode:'What should be different?');end()},
  async unclock(){tool('k3','CronDelete',{id:'j1'});done('k3','Cancelled',false,{tool_use_result:{id:'j1'}});say('ok');end()},
  async keep(){await ours('remember',{text:'Hours are rounded to the half',kind:'decision'});say('I will keep that in mind.');end()},
@@ -110,6 +113,7 @@ const heard=line=>{
  if(process.env.SOON&&o.type==='user'&&!o.waited){state('running');cycle(o.uuid,'queued');soon={uuid:o.uuid,clock:setTimeout(()=>{soon=0;heard(JSON.stringify({...o,waited:true}))},+process.env.SOON)};return}
  if(soon&&o.request?.subtype==='cancel_async_message')return show({type:'control_response',response:{subtype:'success',request_id:o.request_id,response:{cancelled:false}}})
  if(soon&&o.request?.subtype==='interrupt'){log({control:o.request});clearTimeout(soon.clock);cycle(soon.uuid,'cancelled');soon=0;show({type:'control_response',response:{subtype:'success',request_id:o.request_id,response:{still_queued:[]}}});setTimeout(()=>state('idle'),10);return}
+ if(o.request?.subtype==='get_usage')return show(process.env.USAGE?{type:'control_response',response:{subtype:'success',request_id:o.request_id,response:{rate_limits_available:true,rate_limits:{limits:[{kind:'session',percent:40}]}}}}:{type:'control_response',response:{subtype:'error',request_id:o.request_id,error:'Unknown'}})
  if(o.type==='control_request'){log({control:o.request});if(o.request.subtype==='initialize')show({type:'control_response',response:{subtype:'success',request_id:o.request_id,response:{commands,models:[{value:'default',resolvedModel:'claude-opus-5-6',supportedEffortLevels:['low','medium','high','xhigh','max']},{value:'haiku',resolvedModel:'claude-haiku-4-5-20251001'}],agents:[{name:'claude',description:'x'},{name:'reviewer',description:'Reads with fresh eyes'}],output_style:'default',available_output_styles:['default','Concise','Explanatory']}}});
   else{if(o.request.mode==='bypassPermissions'&&!args.includes('bypassPermissions'))return show({type:'control_response',response:{subtype:'error',request_id:o.request_id,error:'Not launched for it'}})
    if(o.request.subtype==='set_permission_mode')mode=o.request.mode;if(o.request.subtype==='set_model')model=o.request.model||'default'
@@ -130,14 +134,11 @@ const heard=line=>{
  if(o.uuid)show({type:'command_lifecycle',command_uuid:o.uuid,state:'queued'})
  if(args.includes('leftover'))show({type:'result',session_id:'s1',num_turns:0,result:'',total_cost_usd:0.25})
 
- const text=o.message.content.map(x=>x.text||'['+x.type+']').join('');log({text,priority:o.priority});if(o.priority==='next'&&going){later.push({uuid:o.uuid,text});return}told.push(text);const s=text.includes('You put your memory in order')?'order':text.trim().split(/\\s/).at(-1).replace('/','');busy=busy.then(async()=>{state('running');if(o.uuid)show({type:'command_lifecycle',command_uuid:o.uuid,state:'started'});await (/^\\/goal\\b/.test(text)?()=>goal(text.slice(6).trim()):/^\\/code-review\\b/.test(text)?scripts['code-review']:scripts[s]||(async()=>{say('ok');end()}))();if(o.uuid)show({type:'command_lifecycle',command_uuid:o.uuid,state:'completed'})})
+ const text=o.message.content.map(x=>x.text||'['+x.type+']').join('');log({text,priority:o.priority});if(o.priority==='next'&&going){later.push({uuid:o.uuid,text});return}told.push(text);const s=text.includes('You put your memory in order')?'order':text.split('\\n\\n<skill ')[0].trim().split(/\\s/).at(-1).replace('/','');busy=busy.then(async()=>{state('running');if(o.uuid)show({type:'command_lifecycle',command_uuid:o.uuid,state:'started'});await (/^\\/goal\\b/.test(text)?()=>goal(text.slice(6).trim()):/^\\/code-review\\b/.test(text)?scripts['code-review']:scripts[s]||(async()=>{say('ok');end()}))();if(o.uuid)show({type:'command_lifecycle',command_uuid:o.uuid,state:'completed'})})
 }
 require('node:readline').createInterface({input:process.stdin}).on('line',heard).on('close',()=>{if(!process.stdin.keep)setTimeout(()=>process.exit(),20)})
 `
 function claudeDouble(dir: string) {
-  fs.mkdirSync(dir, { recursive: true })
-  const file = path.join(dir, 'claude')
-  fs.writeFileSync(file, program, { mode: 0o755 })
-  return file
+  return install(path.join(dir, 'claude'), program)
 }
 module.exports = { claudeDouble }

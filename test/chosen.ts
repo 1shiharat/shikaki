@@ -1,3 +1,4 @@
+const writing = require('./writing.ts') as import('./writing').Writing
 const picture = require('./picture.ts')
 const { _electron } = require('playwright') as typeof import('playwright')
 const fs = require('node:fs') as typeof import('node:fs')
@@ -61,6 +62,7 @@ async function main() {
       HOME: home,
       CLAUDE_CONFIG_DIR: path.join(home, 'claude'),
       SHIKAKI_HOME: home,
+      SHIKAKI_TEST_AI: '1',
       SHIKAKI_CLI_PATH: bin,
       SHIKAKI_DISABLE_LOCAL_MODEL: '1',
       SHELL: '/bin/sh'
@@ -73,7 +75,7 @@ async function main() {
       throw error
     })
     const id = (value: string) => page.locator(`[data-id="${value}"]:visible`).first()
-    const input = page.locator('.composer textarea')
+    const input = writing(page)
     const shot = async (name: string) => {
       if (process.env.SCENE_DIR) await picture(page, path.join(process.env.SCENE_DIR, name + '.png'))
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
@@ -313,7 +315,7 @@ async function main() {
     const offer = id('takeNext')
     await say('続けて become')
     await offer.waitFor()
-    assert.equal(await input.getAttribute('placeholder'), 'では、丸めの試験を書いてください')
+    assert.equal(await input.hint(), 'では、丸めの試験を書いてください')
     await shot('chosen-next')
     const words = log().filter((x) => 'words' in x)
     assert.equal(words.length, 1)

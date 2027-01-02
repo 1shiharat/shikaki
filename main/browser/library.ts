@@ -26,8 +26,9 @@ const pattern = (word: string) => '%' + word.replace(/[\\%_]/g, '\\$&') + '%'
 
 function connect(file: string) {
   const db = new DatabaseSync(file)
-  // What is deleted is overwritten, because a history that can be dug out again was not deleted.
-  db.exec(`PRAGMA busy_timeout=3000; PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA secure_delete=ON;
+  try {
+    // What is deleted is overwritten, because a history that can be dug out again was not deleted.
+    db.exec(`PRAGMA busy_timeout=3000; PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA secure_delete=ON;
  CREATE TABLE IF NOT EXISTS places(url TEXT PRIMARY KEY,title TEXT NOT NULL,words TEXT NOT NULL,visits INTEGER NOT NULL,typed INTEGER NOT NULL,last INTEGER NOT NULL);
  CREATE INDEX IF NOT EXISTS places_last ON places(last);
  CREATE TABLE IF NOT EXISTS visits(id INTEGER PRIMARY KEY,url TEXT NOT NULL,at INTEGER NOT NULL);
@@ -37,7 +38,12 @@ function connect(file: string) {
  CREATE INDEX IF NOT EXISTS marks_parent ON marks(parent,place);
  CREATE INDEX IF NOT EXISTS marks_url ON marks(url);
  CREATE TABLE IF NOT EXISTS icons(site TEXT PRIMARY KEY,data TEXT NOT NULL,at INTEGER NOT NULL);`)
-  return db
+    return db
+  } catch (e) {
+    // Windows does not let a file be put aside while it is open.
+    db.close()
+    throw e
+  }
 }
 type Row = { url: string; title: string; visits: number; typed: number; last: number; kept: string | null }
 

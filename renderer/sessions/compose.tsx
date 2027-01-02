@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import {
   ArrowUpToLine,
   Check,
@@ -10,14 +10,18 @@ import {
   MoreHorizontal,
   Paperclip,
   Pencil,
+  Sparkles,
   Trash2,
   X,
   Zap
 } from 'lucide-react'
+import { mostFiles } from '../../shared/attachments'
+import { holdBeside } from '../conversation/waiting'
 import type { Payload } from '../../shared/ipc'
 import type { Run, Snapshot } from '../../shared/model'
 import { tr } from '../i18n'
 import { openMenu } from '../shell/menu'
+import { focusWriting } from '../writing/focus'
 
 type Turn = Snapshot['queue'][number]
 type Mark = { id: number; after: boolean }
@@ -94,9 +98,20 @@ function Queued({
   end: () => void
 }) {
   const [text, setText] = useState(q.body)
-  const [files, setFiles] = useState<{ id: number | string; name: string }[]>(() =>
-    q.files.map((name, id) => ({ name, id }))
+  const [files, setFiles] = useState<{ id: number | string; name: string; skill?: boolean }[]>(() =>
+    q.files.map((name, id) => ({ name, id, skill: q.skills.includes(id) }))
   )
+  const held = 'queue:' + q.id
+  useEffect(
+    () =>
+      holdBeside(
+        held,
+        files.flatMap((f) => (typeof f.id === 'string' ? f.id : []))
+      ),
+    [held, files]
+  )
+  useEffect(() => () => holdBeside(held), [held])
+  const attached = files.filter((x) => !x.skill).length
   const args = { sid: q.sid, id: q.id }
   const revise = (action: Payload<'revise'>['action']) => run('revise', { ...args, action })
   const move = (target: Turn) => revise({ kind: 'move', target: target.id })
@@ -107,7 +122,7 @@ function Queued({
         discard ? { kind: 'discard' } : { kind: 'save', body: text, files: files.map((f) => f.id) }
       )
     )
-      document.querySelector<HTMLTextAreaElement>('main .composer textarea')?.focus()
+      focusWriting()
   }
   const movable = !q.scheduled && !q.editing && !q.told
   const actions = (e: React.MouseEvent) =>
@@ -214,7 +229,7 @@ function Queued({
             </span>
             {files.length > 0 && (
               <small className="queueFiles" title={files.map((f) => f.name).join('\n')}>
-                <Paperclip />
+                {attached > 0 ? <Paperclip /> : <Sparkles />}
                 {files.length}
               </small>
             )}
@@ -229,10 +244,10 @@ function Queued({
               <button
                 className="iconButton"
                 title={tr('attach')}
-                disabled={files.length >= 5}
+                disabled={attached >= mostFiles}
                 onClick={async () => {
                   const add = await run('attach', { sid: q.sid })
-                  if (add) setFiles((old) => [...old, ...add].slice(0, 5))
+                  if (add) setFiles((old) => [...old, ...add.slice(0, mostFiles - attached)])
                 }}
               >
                 <Paperclip />
@@ -277,6 +292,7 @@ function Queued({
         <div className="fileChips">
           {files.map((f) => (
             <button key={f.id} onClick={() => setFiles(files.filter((x) => x !== f))}>
+              {f.skill && <Sparkles />}
               {f.name}
               <X />
             </button>

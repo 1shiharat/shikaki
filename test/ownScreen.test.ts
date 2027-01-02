@@ -24,7 +24,6 @@ const { editKey } = require('../dist/shared/catalog') as typeof import('../share
 const { claudeDouble } = require('./claudeDouble.ts') as { claudeDouble: (dir: string) => string }
 const { codexDouble } = require('./codexDouble.ts') as { codexDouble: (dir: string) => string }
 
-const skip = process.platform === 'win32'
 const known = '11111111-1111-4111-8111-111111111111'
 type Provider = 'claude' | 'codex'
 type News = [string, any]
@@ -48,15 +47,15 @@ async function setup(
   const records = path.join(home, 'records')
   fs.mkdirSync(root)
   const file = (provider === 'claude' ? claudeDouble : codexDouble)(path.join(home, 'bin'))
+  const before = process.env.PATH
+  process.env.PATH = path.join(home, 'bin') + path.delimiter + before
+  // Taken afterwards, because Windows may have another spelling for the name of the path.
   const env: NodeJS.ProcessEnv = {
     ...process.env,
-    PATH: path.join(home, 'bin') + ':' + process.env.PATH,
     SESSION: known,
     THREAD: known,
     [provider === 'claude' ? 'CLAUDE_CONFIG_DIR' : 'CODEX_HOME']: records
   }
-  const before = process.env.PATH
-  process.env.PATH = env.PATH
   const news: News[] = []
   const events = (...x: unknown[]) => void news.push(x as News)
   const s = open(path.join(home, 'studio.db'))
@@ -265,7 +264,7 @@ test('a title is read whole, also when it arrives in pieces', () => {
 })
 
 for (const provider of ['claude', 'codex'] as const) {
-  test(provider + ' goes on in its own screen, and the chat goes on from there', { skip }, async (t) => {
+  test(provider + ' goes on in its own screen, and the chat goes on from there', async (t) => {
     const it = await setup(t, provider)
     await it.ask('first')
     assert.equal(it.s.thread(it.sid).remote, known)
@@ -310,7 +309,7 @@ for (const provider of ['claude', 'codex'] as const) {
     assert.equal(it.spoken().filter(([, body]) => body === 'once more').length, 1)
   })
 
-  test(provider + ' begins a conversation in its own screen', { skip }, async (t) => {
+  test(provider + ' begins a conversation in its own screen', async (t) => {
     const it = await setup(t, provider)
     it.base.add(null, { kind: 'work', body: 'Hours are rounded to the half', source: 'own' })
     await it.enter()
@@ -330,7 +329,7 @@ for (const provider of ['claude', 'codex'] as const) {
     assert.ok(words.includes(remote!))
   })
 
-  test(provider + ' may clear the conversation in its own screen', { skip }, async (t) => {
+  test(provider + ' may clear the conversation in its own screen', async (t) => {
     const it = await setup(t, provider)
     await it.ask('first')
     await it.enter()
@@ -353,44 +352,46 @@ for (const provider of ['claude', 'codex'] as const) {
   })
 }
 
-test(
-  'the screen shows once its program is there, and the program knows how large it is',
-  { skip },
-  async (t) => {
-    const it = await setup(t, 'claude')
-    await it.ask('first')
-    const going = it.enter()
-    // The process of the chat still ends. A screen that opened now would find nothing, and tell nobody its size.
-    assert.ok(it.now.own.is(it.sid))
-    assert.equal(it.now.own.view(it.sid), undefined)
-    await going
-    assert.ok(it.now.own.view(it.sid))
-    const size = { sid: it.sid, pane: ownPane, cols: 133, rows: 31 }
-    it.now.terms.actions.resize[1](size)
-    await wait(() => it.screen().includes('›'), 'the screen')
-    // It is told its size once more as soon as it listens.
-    await new Promise((next) => setTimeout(next, 150))
-    await it.say('/size')
-    await wait(() => it.screen().includes('Size 133x31'), 'the size')
-    await it.leave()
-    // The next one begins with it.
-    await it.enter()
-    await it.say('/size')
-    await wait(() => it.screen().includes('Size 133x31'), 'the size again')
-    await it.leave()
-  }
-)
+test('the screen shows once its program is there, and the program knows how large it is', async (t) => {
+  const it = await setup(t, 'claude')
+  await it.ask('first')
+  const going = it.enter()
+  // The process of the chat still ends. A screen that opened now would find nothing, and tell nobody its size.
+  assert.ok(it.now.own.is(it.sid))
+  assert.equal(it.now.own.view(it.sid), undefined)
+  await going
+  assert.ok(it.now.own.view(it.sid))
+  const size = { sid: it.sid, pane: ownPane, cols: 133, rows: 31 }
+  it.now.terms.actions.resize[1](size)
+  await wait(() => it.screen().includes('›'), 'the screen')
+  // It is told its size once more as soon as it listens.
+  await new Promise((next) => setTimeout(next, 150))
+  await it.say('/size')
+  await wait(() => it.screen().includes('Size 133x31'), 'the size')
+  await it.leave()
+  // The next one begins with it.
+  await it.enter()
+  await it.say('/size')
+  await wait(() => it.screen().includes('Size 133x31'), 'the size again')
+  await it.leave()
+})
 
-test('nothing ends the app while its terminals still end', { skip }, async (t) => {
+test('nothing ends the app while its terminals still end', async (t) => {
   const it = await setup(t, 'claude')
   const { terms } = it.now
   const at = { sid: it.sid, pane: 0 }
   process.env.SHELL = '/bin/sh'
   terms.actions.terminal[1](at)
-  // It does not care about a window that closes, as a program with work to finish does.
-  terms.actions.input[1]({ ...at, value: "trap '' HUP; echo set; sleep 30; sleep 30\r" })
-  // Some shells print their prompt only now, in front of it.
-  await wait(() => /(?:\n|\$ )set/.test(terms.actions.terminal[1](at).replaceAll('\r', '')), 'the trap')
+  const said = () => terms.actions.terminal[1](at).replaceAll('\r', '')
+  if (process.platform === 'win32') {
+    terms.actions.input[1]({ ...at, value: 'ping -n 30 127.0.0.1\r' })
+    await wait(() => said().split('127.0.0.1').length > 3, 'the work')
+  } else {
+    // It does not care about a window that closes, as a program with work to finish does.
+    terms.actions.input[1]({ ...at, value: "trap '' HUP; echo set; sleep 30; sleep 30\r" })
+    // Some shells print their prompt only now, in front of it.
+    await wait(() => /(?:\n|\$ )set/.test(said()), 'the trap')
+  }
   terms.close([it.sid])
   assert.equal(terms.of([it.sid]), 1)
   const start = Date.now()
@@ -400,7 +401,23 @@ test('nothing ends the app while its terminals still end', { skip }, async (t) =
   assert.ok(it.news.some(([kind, key]) => kind === 'exit' && key === it.sid + ':0'))
 })
 
-test('nothing is lost when the app ends while the screen is open', { skip }, async (t) => {
+test('tidying up after one window leaves the screens of the next one alone', async (t) => {
+  const it = await setup(t, 'codex')
+  await it.ask('first')
+  await it.enter()
+  await it.say('look here')
+  await it.crash()
+  await it.now.own.recover()
+  await it.enter()
+  await it.say('and here')
+  // Windows looks for consoles nobody uses any more a moment after an end.
+  if (process.platform === 'win32') await new Promise((next) => setTimeout(next, 8000))
+  await it.say('still there')
+  assert.equal(it.now.terms.of([it.sid]), 1)
+  await it.leave()
+})
+
+test('nothing is lost when the app ends while the screen is open', async (t) => {
   const it = await setup(t, 'claude')
   await it.ask('first')
   await it.enter()
@@ -423,7 +440,7 @@ test('nothing is lost when the app ends while the screen is open', { skip }, asy
   )
 })
 
-test('requests wait until the conversation is back', { skip }, async (t) => {
+test('requests wait until the conversation is back', async (t) => {
   const it = await setup(t, 'codex')
   await it.ask('first')
   await it.enter()
@@ -439,7 +456,7 @@ test('requests wait until the conversation is back', { skip }, async (t) => {
   ])
 })
 
-test('work in the screen ends politely, and what it had said stays', { skip }, async (t) => {
+test('work in the screen ends politely, and what it had said stays', async (t) => {
   const it = await setup(t, 'claude')
   await it.ask('first')
   await it.enter()
@@ -455,7 +472,7 @@ test('work in the screen ends politely, and what it had said stays', { skip }, a
   ])
 })
 
-test('the memory a conversation shortened there is told again what it has to know', { skip }, async (t) => {
+test('the memory a conversation shortened there is told again what it has to know', async (t) => {
   const it = await setup(t, 'claude')
   it.base.add(null, { kind: 'work', body: 'Hours are rounded to the half', source: 'own' })
   await it.ask('first')
@@ -471,7 +488,7 @@ test('the memory a conversation shortened there is told again what it has to kno
   assert.deepEqual(it.s.read('spent:' + it.sid), { remote: known, total: 0.75 })
 })
 
-test('a program that cannot begin says why', { skip }, async (t) => {
+test('a program that cannot begin says why', async (t) => {
   const it = await setup(t, 'claude')
   await it.ask('first')
   fs.writeFileSync(path.join(it.home, 'bin/refuse'), '')
@@ -481,7 +498,7 @@ test('a program that cannot begin says why', { skip }, async (t) => {
   assert.ok(!it.now.own.is(it.sid))
 })
 
-test('a conversation only goes there when nothing else goes on with it', { skip }, async (t) => {
+test('a conversation only goes there when nothing else goes on with it', async (t) => {
   const it = await setup(t, 'claude')
   const refused = async (accepted?: boolean) => (await it.enter(accepted)).refused
   it.now.r.enqueue(it.sid, 'chew')
@@ -515,7 +532,7 @@ test('a conversation only goes there when nothing else goes on with it', { skip 
   await it.leave()
 })
 
-test('servers with a key reach Claude Code in a file, and stay away from Codex', { skip }, async (t) => {
+test('servers with a key reach Claude Code in a file, and stay away from Codex', async (t) => {
   const locked = {
     name: 'locked',
     plan: { kind: 'program' as const, command: 'x', args: [], env: { TOKEN: 'hide-me' } }
@@ -532,7 +549,8 @@ test('servers with a key reach Claude Code in a file, and stay away from Codex',
     else {
       assert.equal(begun.servers.mcpServers.locked.env.TOKEN, 'hide-me')
       const file = path.join(it.home, 'own', fs.readdirSync(path.join(it.home, 'own'))[0])
-      assert.equal(fs.statSync(file).mode & 0o777, 0o600)
+      // Windows has no such permissions. The folder belongs to the profile of the person there.
+      if (process.platform !== 'win32') assert.equal(fs.statSync(file).mode & 0o777, 0o600)
     }
     await wait(() => it.screen().includes('›'))
     await it.leave()

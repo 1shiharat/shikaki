@@ -1,3 +1,4 @@
+const writing = require('./writing.ts') as import('./writing').Writing
 const picture = require('./picture.ts')
 const { _electron } = require('playwright') as typeof import('playwright')
 const fs = require('node:fs') as typeof import('node:fs')
@@ -84,6 +85,8 @@ async function main() {
     args: ['.', '--user-data-dir=' + home, '--disable-background-networking'],
     env: {
       ...process.env,
+      SHIKAKI_CLI_PATH: '',
+      SHIKAKI_TEST_AI: '1',
       LANG: 'ja_JP.UTF-8',
       HOME: home,
       SHIKAKI_HOME: home,
@@ -227,8 +230,8 @@ async function main() {
     assert.ok(await id('gridInput').evaluate((x) => x === document.activeElement))
     await cell('A5').click({ button: 'right' })
     await id('gridNote').click()
-    assert.match(await page.locator('.composer textarea').inputValue(), /hours\.csv · A5\n```text\nInk/)
-    await page.locator('.composer textarea').fill('')
+    assert.match(await writing(page).inputValue(), /hours\.csv · A5\n```text\nInk/)
+    await writing(page).fill('')
     await cell('A5').click()
     await press(command + 's')
     await until(() => /Ink,6/.test(text('hours.csv')))
@@ -246,7 +249,7 @@ async function main() {
     await until(() => text('empty.csv') === 'first')
     await row('broken.csv').click()
     await id('tableSource').click()
-    await page.locator('.cm-content', { hasText: 'a,"b' }).waitFor()
+    await page.locator('.editorPane .cm-content', { hasText: 'a,"b' }).waitFor()
 
     // Documents of other programs show their words in the parts they have there.
     await row('papers').click()
@@ -334,17 +337,14 @@ async function main() {
     await page.locator('.cm-remarked').waitFor()
     await lines.nth(3).click({ clickCount: 3 })
     await id('quotePicked').click()
-    assert.equal(
-      await page.locator('.composer textarea').inputValue(),
-      'notes.md:4\n```text\nEveryone writes.\n```\n'
-    )
-    await page.locator('.composer textarea').fill('')
+    assert.equal(await writing(page).inputValue(), 'notes.md:4\n```text\nEveryone writes.\n```\n')
+    await writing(page).fill('')
     await id('remarkDrop').click()
     await until(async () => !(await page.locator('.cm-remarked').count()))
 
     // The tools for writing: one press puts a mark there, the next one takes it away.
     await lines.nth(2).click()
-    await press(command + 'ArrowLeft', 'Shift+End')
+    await press(process.platform === 'darwin' ? command + 'ArrowLeft' : 'Home', 'Shift+End')
     await id('mark-bold').click()
     assert.equal((await written())[2], '**Hours are rounded.**')
     assert.equal(await id('mark-bold').getAttribute('aria-pressed'), 'true')
@@ -364,7 +364,7 @@ async function main() {
       const data = new DataTransfer()
       data.items.add(new File([blob!], 'x.png', { type: 'image/png' }))
       document
-        .querySelector('.cm-content')!
+        .querySelector('.editorPane .cm-content')!
         .dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
     })
     await until(async () => /^Hours are rounded\.!\[\]\(images\/.*\.png\)$/.test((await written())[2]))
@@ -378,7 +378,7 @@ async function main() {
     assert.match(text('papers/copy.md'), /More\.$/)
     assert.doesNotMatch(text('notes.md'), /More/)
     await saveAs(at('notes.md'))
-    await page.locator('.cm-content').click()
+    await page.locator('.editorPane .cm-content').click()
     await press(command + 'Shift+s')
     await until(() => /More/.test(text('notes.md')))
     // The window learns of it a moment after the file does, and would ask about it until then.

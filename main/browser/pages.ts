@@ -2,6 +2,7 @@ import type { Events } from '../../shared/model'
 import { inputs, type Payload } from '../../shared/ipc'
 import { app, dialog, session, systemPreferences, WebContentsView } from 'electron'
 import { randomInt } from 'node:crypto'
+import { mkdirSync } from 'node:fs'
 import { lstat, readdir, writeFile } from 'node:fs/promises'
 import { startsProgram } from '../files/programs'
 import path from 'node:path'
@@ -9,12 +10,14 @@ import { local, openable, siteName } from '../../core/browser/address'
 import { siteOf } from '../../core/browser/logins'
 import { isPhone, type Frame } from '../../shared/frames'
 import type { PageAt, PageState, PageWork, Power, Renewed } from '../../shared/browser'
+import type { NoteMode } from '../../shared/notes'
 import { agentPages, unused, type Used } from './agent'
 import { pageAsks } from './asks'
 import { MAX_VIEWS, clampBounds, isAbortError, pickEviction } from './bounds'
 import { downloads } from './downloads'
 import { crosses, harmless, mayLoad, plainAgent, powersOf, profileFor } from './profile'
-import { INSPECT_START, INSPECT_STOP, SCROLL_START, WORDS, WORLD_ID, WRITTEN } from './scripts'
+import { noteDesk, shoot } from './notes'
+import { SCROLL_START, WORDS, WORLD_ID, WRITTEN } from './scripts'
 import { sites as siteMemory } from './sites'
 import type { Library } from './library'
 import type { Lookers } from './looks'
@@ -52,6 +55,8 @@ export type ViewState = {
   /** How it was sent where it goes now, and the last address that was written down. */
   how?: 'typed' | 'back'
   noted?: string
+  /** A key that the page may want for itself, and when it was pressed. */
+  chord?: { key: string; at: number }
 }
 /** The same page once or several times. The first frame owns the address, the history and the search. */
 export type Site = PageAt & {
@@ -65,8 +70,8 @@ export type Site = PageAt & {
   /** The person changes how it looks. Until then nothing else may touch it. */
   looking?: boolean
   lookedAt?: string
-  inspecting: boolean
-  inspectToken: number
+  /** The person writes notes on it. Until then an agent leaves it alone. */
+  noting?: NoteMode
   icon?: string
   /** How often its questions were put away without an answer. */
   sentAway?: number
@@ -113,13 +118,18 @@ function asScroll(value: unknown): ScrollSpot | undefined {
     return
   return { path: at.path, x: at.x, y: at.y }
 }
-function isPickResult(value: unknown): value is { kind: 'pick'; value: string } {
-  if (!value || typeof value !== 'object') return false
-  const record = value as { kind?: unknown; value?: unknown }
-  return record.kind === 'pick' && typeof record.value === 'string'
-}
 const keyOf = ({ sid, page }: PageAt) => sid + ':' + page
 const hostOf = (url: string) => (openable(url) ? new URL(url).host : '')
+/** Windows names none while the one that was chosen is away, as on a drive that was taken out. */
+function downloadFolder() {
+  try {
+    return app.getPath('downloads')
+  } catch {
+    const own = path.join(app.getPath('home'), 'Downloads')
+    mkdirSync(own, { recursive: true })
+    return own
+  }
+}
 const primary = (input: Electron.Input) => (process.platform === 'darwin' ? input.meta : input.control)
 
 export function pages(options: {
@@ -143,8 +153,16 @@ export function pages(options: {
   const asks = pageAsks(events)
   const keys = signing(win, vault, asks, events, () => recount())
   const memory = siteMemory(path.join(home, 'sites.json'))
+  const notes = noteDesk({
+    win,
+    file: path.join(home, 'notes.json'),
+    events,
+    changed: (site) => emitState(site, site.frames[0]),
+    pressed: (site, event, input) => pressed(site, event, input),
+    visit: (site, url) => void load(site, url)
+  })
   const saved = downloads({
-    folder: () => app.getPath('downloads'),
+    folder: downloadFolder,
     store: path.join(home, 'downloads.json'),
     changed: (list) => events('downloads', list)
   })
@@ -222,6 +240,10 @@ export function pages(options: {
         type: 'frame',
         filePath: path.join(__dirname, '../../preload/page.js')
       })
+    profile.registerPreloadScript({
+      type: 'frame',
+      filePath: path.join(__dirname, '../../preload/chords.js')
+    })
     profile.setUserAgent(plainAgent(profile.getUserAgent()))
     profile.setPermissionRequestHandler((wc, permission, done, details) => {
       if (harmless.has(permission)) return done(true)
@@ -348,6 +370,7 @@ export function pages(options: {
       ...(site.icon && { icon: site.icon }),
       ...(site.agent && { agent: true }),
       ...(site.hand && { hand: site.hand }),
+      ...(site.noting && { noting: site.noting }),
       ...(site.signs && { keys: keys.known(siteOf(wc.getURL())).length }),
       ...(site.secret && { secret: true }),
       ...(site.trouble.count() && { errors: site.trouble.count() }),
@@ -380,16 +403,6 @@ export function pages(options: {
     events('capture', { sid: site.sid, page: site.page, src, url: wc.getURL(), screen: entry.screen })
   }
 
-  function stopInspect(site: Site, runCleanup: boolean, emit = true) {
-    if (!site.inspecting) return
-    site.inspecting = false
-    site.inspectToken++
-    if (runCleanup)
-      for (const wc of contentsOf(site))
-        void wc.executeJavaScriptInIsolatedWorld(WORLD_ID, [{ code: INSPECT_STOP }]).catch(() => false)
-    if (emit) events('inspectEnded', { sid: site.sid, page: site.page })
-  }
-
   /** Puts everything back the way the page had it. */
   function stopLooks(site: Site, tell = true) {
     if (!site.looking) return
@@ -399,12 +412,13 @@ export function pages(options: {
 
   function hideSite(site: Site) {
     site.visible = false
+    notes.hide(site)
     if (site.full) leaveFull(site)
     for (const { view, wc } of site.frames) if (!wc.isDestroyed()) view.setVisible(false)
   }
   function hideAll() {
     for (const site of open.values()) {
-      stopInspect(site, true, false)
+      notes.end(site, false)
       stopLooks(site, false)
       hideSite(site)
     }
@@ -418,7 +432,7 @@ export function pages(options: {
   function destroySite(site: Site) {
     if (open.get(keyOf(site)) !== site) return
     open.delete(keyOf(site))
-    stopInspect(site, false)
+    notes.end(site, false)
     stopLooks(site)
     site.used.stop?.abort()
     asks.drop(site)
@@ -438,6 +452,7 @@ export function pages(options: {
   function endSecret() {
     if (everyone().some((x) => x.secret) || [...asleep.values()].some((x) => x.secret)) return
     const profile = session.fromPartition(secretPlace())
+    notes.forget((x) => x.secret)
     round++
     secretZooms.clear()
     saved.forgetSecret()
@@ -555,6 +570,7 @@ export function pages(options: {
             busy:
               !!site.hand ||
               !!site.looking ||
+              !!site.noting ||
               site.frames.some((x) => x.typed) ||
               contentsOf(site).some((wc) => wc.isCurrentlyAudible() || wc.isDevToolsOpened()),
             lastPlaced: site.lastPlaced
@@ -579,8 +595,6 @@ export function pages(options: {
       visible: false,
       linked: false,
       lastPlaced: ++stamp,
-      inspecting: false,
-      inspectToken: 0,
       agent,
       secret,
       trouble: troubles(() => emitState(site, site.frames[0])),
@@ -595,6 +609,10 @@ export function pages(options: {
     sandbox: true,
     contextIsolation: true,
     nodeIntegration: false,
+    // A page that loads itself again must not take the keys from what the person is typing beside it.
+    focusOnNavigation: false,
+    // Only so the keys of the app are heard from inside of a frame. Nothing else runs there.
+    nodeIntegrationInSubFrames: true,
     // The reader for PDF is a plugin of the browser itself.
     plugins: true,
     safeDialogs: true
@@ -741,7 +759,11 @@ export function pages(options: {
         ? input.key.toLowerCase() === 'v'
         : input.key.length === 1 || /^(?:Process|Backspace|Delete)$/.test(input.key)
       if (input.type === 'keyDown' && writes) entry.typed = true
+      if (wanted(site, entry, input)) return
       pressed(site, event, input)
+    })
+    wc.ipc.on('chord', (_, key: unknown) => {
+      if (entry.chord?.key === key) strike(site, entry)
     })
     wc.on('before-mouse-event', (_, input) => {
       if (first() && input.type === 'mouseDown' && !site.used.driver?.driving) agents.take(site, 'person')
@@ -774,7 +796,6 @@ export function pages(options: {
     wc.on('did-stop-loading', () => emitState(site, entry, { loading: false }))
     wc.on('did-start-navigation', (details) => {
       if (!details.isMainFrame || details.isSameDocument) return
-      stopInspect(site, true)
       if (first()) stopLooks(site)
       if (first()) asks.leave(site, siteOf(details.url))
     })
@@ -806,7 +827,7 @@ export function pages(options: {
       if (first()) site.icon = icons.get(hostOf(wc.getURL()))
       resize(entry)
       enlarge(site, entry)
-      stopInspect(site, true)
+      notes.moved(site, entry)
       emitState(site, entry)
       lead(site, entry)
     })
@@ -815,7 +836,7 @@ export function pages(options: {
       if (!isMainFrame) return
       note(site, entry)
       entry.error = undefined
-      stopInspect(site, true)
+      notes.moved(site, entry, true)
       // Another page of an app that draws itself is another page.
       const place = safeUrl(wc).split(/[?#]/)[0]
       if (first() && place !== site.lookedAt) stopLooks(site)
@@ -893,6 +914,40 @@ export function pages(options: {
   }
   const carriedFrame = (url: string) => /^(?:data|blob|about):/i.test(url)
 
+  /** Writing notes has keys that many pages use as well, so the page gets them first. */
+  function wanted(site: Site, entry: ViewState, input: Electron.Input) {
+    const key = input.key.toLowerCase()
+    if (!primary(input) || !input.shift || input.alt || !['e', 'd'].includes(key)) return false
+    if (input.type !== 'keyDown' || input.isAutoRepeat) return true
+    const chord = { key, at: Date.now() }
+    entry.chord = chord
+    void isPaper(entry.wc).then((paper) => paper && entry.chord === chord && strike(site, entry))
+    return true
+  }
+  /** The viewer for documents takes every key and tells nobody. Only the page knows that it is one. */
+  const isPaper = (wc: Electron.WebContents) =>
+    wc.executeJavaScriptInIsolatedWorld(WORLD_ID, [{ code: 'document.contentType' }]).then(
+      (type: unknown) => type === 'application/pdf',
+      () => false
+    )
+  /** One press counts once, whoever tells of it. */
+  function strike(site: Site, entry: ViewState) {
+    const { chord } = entry
+    entry.chord = undefined
+    if (chord && Date.now() - chord.at < 2000) toggleNotes(site, chord.key)
+  }
+  function toggleNotes(site: Site, key: string) {
+    const mode = key === 'd' ? 'still' : 'notes'
+    if (notes.modeOf(site) === mode) notes.end(site)
+    else void writeOn(site, mode)
+  }
+  async function writeOn(site: Site, mode: NoteMode) {
+    // An agent at work would act on something else than the person sees.
+    if (site.hand === 'works' || !safeUrl(site.frames[0].wc)) return false
+    // Only one thing lies over a page.
+    if (site.looking || looks.has({ sid: site.sid, page: site.page })) return false
+    return notes.begin(site, mode)
+  }
   function pressed(site: Site, event: Electron.Event, input: Electron.Input) {
     const key = input.key.toLowerCase()
     const between = input.control && key === 'tab'
@@ -950,7 +1005,7 @@ export function pages(options: {
       .replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ')
       .slice(0, 80)
     const { filePath, canceled } = await dialog.showSaveDialog(win, {
-      defaultPath: path.join(app.getPath('downloads'), (name.trim() || 'page') + '.pdf'),
+      defaultPath: path.join(downloadFolder(), (name.trim() || 'page') + '.pdf'),
       filters: [{ name: 'PDF', extensions: ['pdf'] }]
     })
     if (!canceled && filePath) await writeFile(filePath, data)
@@ -1076,6 +1131,7 @@ export function pages(options: {
     for (const other of open.values()) if (other.sid !== site.sid && other.visible) hideSite(other)
     site.visible = true
     site.lastPlaced = ++stamp
+    notes.place(site)
     // The window puts its pages into place more often than they move.
     if (spotOf() !== before) keys.closeList()
 
@@ -1254,7 +1310,15 @@ export function pages(options: {
       async (p: Payload<'freezeBrowser'>) => {
         const site = liveSite(p)
         if (!site) return []
-        return Promise.all(site.frames.map(async (f) => (await captureImage(f.wc, 80)) ?? ''))
+        return Promise.all(
+          site.frames.map(async (f) => {
+            if (p.plain || !site.noting) return (await captureImage(f.wc, 80)) ?? ''
+            const page = await shoot(f.wc)
+            if (!page) return ''
+            const both = await notes.over(site, f, page)
+            return 'data:image/jpeg;base64,' + both.toJPEG(80).toString('base64')
+          })
+        )
       }
     ] as const,
     closeBrowser: [
@@ -1278,7 +1342,7 @@ export function pages(options: {
         const site = liveSite(p)
         if (!site) return 'done'
         if (site.hand) return 'used'
-        if (site.looking) return 'written'
+        if (site.looking || site.noting) return 'written'
         for (const { wc, typed } of site.frames) {
           if (!typed || wc.isDestroyed()) continue
           const written = await wc
@@ -1302,60 +1366,18 @@ export function pages(options: {
         return { title: wc.getTitle().slice(0, 200), url: safeUrl(wc), text }
       }
     ] as const,
-    inspectBrowser: [
-      inputs.inspectBrowser,
-      async (p: Payload<'inspectBrowser'>) => {
-        const at = { sid: p.sid, page: p.page }
+    notePage: [
+      inputs.notePage,
+      (p: Payload<'notePage'>) => {
         const site = liveSite(p)
-        if (!p.enabled) {
-          if (site) stopInspect(site, true)
-          return
-        }
-        if (!site || !safeUrl(site.frames[0].wc)) {
-          events('inspectEnded', at)
-          return
-        }
-        if (site.inspecting) return
-        const token = ++site.inspectToken
-        site.inspecting = true
-        const on = () => site.inspectToken === token && site.inspecting
-        const frames = site.frames.filter((f) => safeUrl(f.wc))
-        try {
-          for (const { wc } of frames)
-            await wc.executeJavaScriptInIsolatedWorld(WORLD_ID, [{ code: INSPECT_START }])
-        } catch {
-          if (on()) stopInspect(site, true)
-          return
-        }
-        if (!on()) return
-        if (site.visible && !frames[0].wc.isDestroyed()) frames[0].wc.focus()
-        for (const entry of frames) {
-          const wc = entry.wc
-          void wc
-            .executeJavaScriptInIsolatedWorld(WORLD_ID, [{ code: 'window.__shikakiInspectPromise' }])
-            .then(async (result: unknown) => {
-              if (!on()) return
-              // One choice is enough, so the other frames stop waiting for theirs.
-              stopInspect(site, true, false)
-              if (isPickResult(result) && !wc.isDestroyed()) {
-                const url = safeUrl(wc)
-                if (url) {
-                  const { screen } = entry
-                  const size = screen ? ` (${screen.width} × ${screen.height})` : ''
-                  events('note', { sid: at.sid, value: url + size + '\n' + result.value.slice(0, 600) })
-                  const src = await captureImage(wc, 85, 1200)
-                  if (src && !wc.isDestroyed())
-                    events('capture', { ...at, src, url: safeUrl(wc) || url, screen })
-                }
-              }
-              events('inspectEnded', at)
-            })
-            .catch(() => {
-              if (on()) stopInspect(site, false)
-            })
-        }
+        if (!site) return false
+        if (p.mode) return writeOn(site, p.mode)
+        notes.end(site)
+        return false
       }
     ] as const,
+    takeNotes: [inputs.takeNotes, (p: Payload<'takeNotes'>) => notes.take(p.sid, p.token, p.room)] as const,
+    tookNotes: [inputs.tookNotes, (p: Payload<'tookNotes'>) => notes.took(p.sid, p.token, p)] as const,
     lookPage: [
       inputs.lookPage,
       async (p: Payload<'lookPage'>) => {
@@ -1367,7 +1389,7 @@ export function pages(options: {
         if (!site || site.frames.length > 1 || !safeUrl(site.frames[0].wc)) return false
         // An agent at work would act on something that is not there.
         if (site.hand === 'works') return false
-        stopInspect(site, true)
+        notes.end(site)
         const [{ wc }] = site.frames
         site.looking = true
         site.lookedAt = safeUrl(wc).split(/[?#]/)[0]
@@ -1473,6 +1495,7 @@ export function pages(options: {
         const profiles = (await everyProfile()).map((x) => session.fromPartition(x))
         if (what.includes('signIns')) {
           await Promise.all(profiles.map((x) => x.clearStorageData(origin ? { origin } : {})))
+          notes.forget((x) => !origin || x.origin === origin)
           // Names and passwords given at a door are kept apart from everything else.
           await Promise.all(profiles.map((x) => x.clearAuthCache()))
           for (const site of open.values())
@@ -1482,6 +1505,7 @@ export function pages(options: {
           const profile = session.fromPartition('persist:agent')
           await profile.clearStorageData()
           await profile.clearAuthCache()
+          notes.forget((x) => x.profile === 'persist:agent')
           for (const site of open.values()) if (site.profile === 'persist:agent') reload(site)
         }
         if (what.includes('cache')) await Promise.all(profiles.map((x) => x.clearCache()))

@@ -1,3 +1,4 @@
+const writing = require('../writing.ts') as import('../writing').Writing
 const picture = require('../picture.ts')
 const fs = require('node:fs') as typeof import('node:fs')
 const path = require('node:path') as typeof import('node:path')
@@ -38,6 +39,8 @@ async function measure(kind: 'php' | 'node') {
       : spawn(process.execPath, ['dist/server/index.js'], {
           env: {
             ...process.env,
+            SHIKAKI_CLI_PATH: '',
+            SHIKAKI_TEST_AI: '1',
             SHIKAKI_CONFIG: connection,
             SHIKAKI_BIND: '127.0.0.1',
             PORT: address.split(':')[1]
@@ -85,7 +88,14 @@ async function measure(kind: 'php' | 'node') {
     db.db.close()
     const app = await _electron.launch({
       args: ['.', '--user-data-dir=' + home, '--disable-background-networking'],
-      env: { ...process.env, SHIKAKI_HOME: home, HOME: home, LANG: 'ja_JP.UTF-8' }
+      env: {
+        ...process.env,
+        SHIKAKI_CLI_PATH: '',
+        SHIKAKI_TEST_AI: '1',
+        SHIKAKI_HOME: home,
+        HOME: home,
+        LANG: 'ja_JP.UTF-8'
+      }
     })
     try {
       const win = await app.firstWindow()
@@ -178,7 +188,7 @@ async function measure(kind: 'php' | 'node') {
       await win.locator('[data-id=acceptDecision]').click()
       await win.locator('.joinCard').waitFor()
       await win.locator('[data-id=backToWork]').click()
-      await win.locator('.composer textarea').fill('Private draft')
+      await writing(win).fill('Private draft')
       console.log('department drill-down, directory, resume personal OK')
     } finally {
       await app.close()

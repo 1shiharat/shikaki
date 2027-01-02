@@ -1,3 +1,4 @@
+const writing = require('./writing.ts') as import('./writing').Writing
 const picture = require('./picture.ts')
 const { _electron } = require('playwright') as typeof import('playwright')
 const fs = require('node:fs') as typeof import('node:fs')
@@ -58,6 +59,7 @@ async function main() {
       HOME: home,
       CLAUDE_CONFIG_DIR: path.join(home, 'claude'),
       SHIKAKI_HOME: home,
+      SHIKAKI_TEST_AI: '1',
       SHIKAKI_CLI_PATH: bin,
       SHIKAKI_DISABLE_LOCAL_MODEL: '1',
       SHIKAKI_TEST_REST: '50',
@@ -76,8 +78,8 @@ async function main() {
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     }
     const send = async (text: string) => {
-      await page.locator('.composer textarea').fill(text)
-      await page.locator('.composer textarea').press('Enter')
+      await writing(page).fill(text)
+      await writing(page).press('Enter')
     }
     // An empty folder says what it is for.
     await id('placeChip').click()
@@ -201,7 +203,7 @@ async function main() {
 
     // A narrow window puts one below the other.
     await page.keyboard.press('Escape')
-    await page.locator('.composer textarea').waitFor()
+    await writing(page).waitFor()
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(900, 760))
     await id('placeChip').click()
     await id('place').waitFor()

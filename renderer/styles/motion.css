@@ -65,10 +65,10 @@
     translate: 0 -6px;
   }
 }
-@keyframes slideIn {
+@keyframes slideBack {
   from {
     opacity: 0;
-    translate: -14px 0;
+    translate: 14px 0;
   }
 }
 @keyframes appear {
@@ -381,7 +381,7 @@
 .pageView > * {
   animation: rise 0.26s var(--out);
 }
-.workArea > .treeDrawer {
+.workArea > .treeDrawer:not([data-over='true']) {
   animation: appear 0.18s ease-out;
 }
 .figureWait,

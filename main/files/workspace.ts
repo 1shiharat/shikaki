@@ -1,4 +1,5 @@
 import { readable } from '../../core/bots/handoff'
+import { shown } from '../storage/store'
 import { chosenKey, chosenTraits, unsent } from '../sessions/approved'
 import { readFile as readWords } from '../knowledge/load'
 import { trustedRoot } from '../storage/trust'
@@ -8,10 +9,12 @@ import { worktrees } from '../git/worktrees'
 
 import type { Workspace } from '../context'
 import { limits } from '../../core/knowledge/model'
+import { mostFiles } from '../../shared/attachments'
 import { inputs, loopback, type Payload } from '../../shared/ipc'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { follower } from './follow'
+import { checkRoom } from './waiting'
 import { gather } from './gather'
 import { further } from '../git/further'
 import { tidy } from '../sessions/tidy'
@@ -22,8 +25,20 @@ const exec = require('node:util').promisify(require('node:child_process').execFi
 import { inside, readFile, journal, keepPicture, saveFile } from './documents'
 const projectCmd = async (root: string, cmd: string, args: string[]) =>
   (await exec(gitProgram(cmd), args, { windowsHide: true, cwd: root, timeout: 20000, maxBuffer: 4e6 })).stdout
-function workspace({ s, r, events, win, dialog, guard, identities, providers, give, own }: Workspace) {
-  const attachments = new Map()
+function workspace({
+  s,
+  r,
+  events,
+  win,
+  dialog,
+  guard,
+  identities,
+  providers,
+  give,
+  own,
+  waiting,
+  chosen
+}: Workspace) {
   const root = (p: { sid: number }) => trustedRoot(s, s.thread(p.sid).root)
   const git = (p: { sid: number }, ...a: string[]) => projectCmd(root(p), 'git', ['--no-pager', ...a])
   const service = commandService({ s, r, events })
@@ -105,9 +120,8 @@ function workspace({ s, r, events, win, dialog, guard, identities, providers, gi
       inputs.attach,
       async (p: Payload<'attach'>) => {
         const d = await dialog.showOpenDialog(win, { properties: ['openFile', 'multiSelections'] })
-        return d.filePaths.slice(0, 5).map((f) => {
-          const id = crypto.randomUUID(),
-            name = path.basename(f)
+        return d.filePaths.slice(0, mostFiles).map((f) => {
+          const name = path.basename(f)
           if (!fs.statSync(f).isFile() || fs.statSync(f).size > 2e6) throw Error('2 MB')
           const buffer = fs.readFileSync(f),
             mime = {
@@ -116,9 +130,8 @@ function workspace({ s, r, events, win, dialog, guard, identities, providers, gi
               '.jpeg': 'image/jpeg',
               '.webp': 'image/webp'
             }[path.extname(f).toLowerCase()]
-          if (attachments.size >= 32) attachments.delete(attachments.keys().next().value)
-          attachments.set(id, { sid: p.sid, name, mime, data: buffer.toString(mime ? 'base64' : 'utf8') })
-          return { id, name }
+          const data = buffer.toString(mime ? 'base64' : 'utf8')
+          return { id: waiting.add(p.sid, { name, mime, data }), name, picture: !!mime }
         })
       }
     ] as const,
@@ -136,7 +149,13 @@ function workspace({ s, r, events, win, dialog, guard, identities, providers, gi
     jump: [
       inputs.jump,
       ({ sid, id }: Payload<'jump'>) =>
-        s.all('select * from messages where sid=? and id>=? order by id limit 80', sid, id)
+        s
+          .all<Parameters<typeof shown>[0]>(
+            'select * from messages where sid=? and id>=? order by id limit 80',
+            sid,
+            id
+          )
+          .map(shown)
     ] as const,
     revise: [
       inputs.revise,
@@ -180,10 +199,9 @@ function workspace({ s, r, events, win, dialog, guard, identities, providers, gi
               const old = JSON.parse(task.files) as import('../../shared/model').Attachment[]
               const files = action.files.map((key) => {
                 if (typeof key === 'number' && old[key]) return old[key]
-                const added = attachments.get(key)
-                if (added?.sid !== sid) throw Error('Attachment')
-                return added
+                return waiting.read(sid, String(key))
               })
+              checkRoom(files, s.thread(sid).provider)
               s.run('update tasks set body=?,files=? where id=?', action.body, JSON.stringify(files), id)
             }
             s.run(
@@ -192,7 +210,7 @@ function workspace({ s, r, events, win, dialog, guard, identities, providers, gi
             )
           }
         })
-        if (action.kind === 'save') action.files.forEach((key) => attachments.delete(key))
+        if (action.kind === 'save') waiting.sent(action.files.map(String))
         if (action.kind === 'now') r.hurry(sid, id)
         r.resume()
         return true as const
@@ -212,20 +230,14 @@ function workspace({ s, r, events, win, dialog, guard, identities, providers, gi
     reference: [
       inputs.reference,
       async (p: Payload<'reference'>) => {
-        const data = await readFile(root(p), p.file),
-          id = crypto.randomUUID()
-        if (attachments.size >= 32) attachments.delete(attachments.keys().next().value)
-        attachments.set(id, { sid: p.sid, name: p.file, data })
-        return { id, name: p.file }
+        const data = await readFile(root(p), p.file)
+        return { id: waiting.add(p.sid, { name: p.file, data }), name: p.file }
       }
     ] as const,
     pasteText: [
       inputs.pasteText,
       (p: Payload<'pasteText'>) => {
-        const id = crypto.randomUUID()
-        if (attachments.size >= 32) attachments.delete(attachments.keys().next().value)
-        attachments.set(id, { sid: p.sid, name: p.name, data: p.body })
-        const file = { id, name: p.name }
+        const file = { id: waiting.add(p.sid, { name: p.name, data: p.body }), name: p.name }
         events('attachImage', { sid: p.sid, file })
         return file
       }
@@ -237,27 +249,32 @@ function workspace({ s, r, events, win, dialog, guard, identities, providers, gi
     paste: [
       inputs.paste,
       (p: Payload<'paste'>) => {
-        const id = crypto.randomUUID(),
-          [prefix, data] = p.data.split(','),
+        const [prefix, data] = p.data.split(','),
           mime = prefix.slice(5, -7),
-          name = 'image.' + mime.split('/')[1]
-        if (attachments.size >= 32) attachments.delete(attachments.keys().next().value)
-        attachments.set(id, { sid: p.sid, name, mime, data })
-        const file = { id, name, src: p.data }
+          name = (p.name ?? 'image') + '.' + mime.split('/')[1]
+        // Only what has a name of its own can be spoken of by it.
+        const id = waiting.add(p.sid, { name, mime, data, ...(p.name && { named: true }) })
+        const file = { id, name, src: p.data, picture: true }
         if (p.capture) events('attachImage', { sid: p.sid, file })
         return file
       }
     ] as const,
+    holdFiles: [inputs.holdFiles, (p: Payload<'holdFiles'>) => waiting.hold(p.ids)] as const,
     send: [
       inputs.send,
-      (p: Payload<'send'>) => {
-        const files = p.files.map((id) => {
-          const f = attachments.get(id)
-          if (f?.sid !== p.sid) throw Error('Attachment')
-          return f
-        })
+      async (p: Payload<'send'>) => {
+        const added = p.files.map((id) => waiting.read(p.sid, id))
+        checkRoom(added, p.bot ? '' : s.thread(p.sid).provider)
+        const skills = p.skills?.length
+          ? // A bot has an AI of its own, which is asked when its turn comes.
+            await chosen(
+              p.skills,
+              p.bot === undefined ? { sid: p.sid, body: p.body, files: added } : undefined
+            )
+          : []
+        const files = [...skills, ...added]
         if (!give(p, files)) r.enqueue(p.sid, p.body, files, null, null, p.interrupt)
-        p.files.forEach((id) => attachments.delete(id))
+        waiting.sent(p.files)
         return true as const
       }
     ] as const,
@@ -283,7 +300,7 @@ function workspace({ s, r, events, win, dialog, guard, identities, providers, gi
           )
           s.set(chosenKey(id, t.provider), s.load(chosenKey(p.sid, t.provider), chosenTraits))
           s.run(
-            'insert into messages(sid,role,body,created,provider,usage) select ?,role,body,created,provider,usage from messages where sid=? and id<=? order by id',
+            'insert into messages(sid,role,body,created,provider,usage,skills) select ?,role,body,created,provider,usage,skills from messages where sid=? and id<=? order by id',
             id,
             p.sid,
             p.until

@@ -1,3 +1,4 @@
+const { native } = require('./fixtures.ts') as { native: (file: string, text: string) => string }
 const fs = require('node:fs') as typeof import('node:fs')
 const path = require('node:path') as typeof import('node:path')
 /** A `gh` that answers from a file next to it, so that no request leaves this computer. */
@@ -123,7 +124,7 @@ if (typeof answer === 'string') {
 }
 console.log(JSON.stringify(answer))
 `
-  fs.writeFileSync(path.join(dir, 'gh'), script, { mode: 0o755 })
+  native(path.join(dir, 'gh'), script)
   const say = (next: Record<string, unknown>) => fs.writeFileSync(file, JSON.stringify(next))
   say(answers)
   return {

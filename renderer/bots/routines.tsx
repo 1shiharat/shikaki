@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Ellipsis, Footprints, MessageSquare, Pencil, Play, Plus, Trash2 } from 'lucide-react'
 import { plainLine } from '../../core/text/markdown'
+import { ability } from '../../shared/abilities'
 import type { Bot, Routine, RoutineCommand } from '../../shared/bots'
 import type { Run, Snapshot } from '../../shared/model'
 import { locale, tr } from '../i18n'
@@ -43,7 +44,9 @@ export function BotRoutines({
   const act = (command: RoutineCommand) => run('bots', { command })
   const offers = bot.routines.filter((x) => x.offered)
   const rest = bot.routines.filter((x) => !x.offered)
-  const edit = (x: Routine) => open({ routine: x.id, name: x.name, body: x.body, when: x.when, look: x.look })
+  const unheld = ability(bot.provider).alone === 'none'
+  const edit = (x: Routine) =>
+    open({ routine: x.id, sid: x.sid, name: x.name, body: x.body, when: x.when, look: x.look })
   async function remove(x: Routine) {
     const text = tr('routineGoneAsk').replace('{name}', x.name)
     if (await verify(text, true, tr('routineGone'), tr('cancelChoice'), true))
@@ -68,11 +71,16 @@ export function BotRoutines({
       <div className="routinePage">
         <header>
           <p>{tr('routineHelp')}</p>
-          <button className="primary" data-id="newRoutine" onClick={() => open({})}>
+          <button className="primary" data-id="newRoutine" disabled={unheld} onClick={() => open({})}>
             <Plus />
             {tr('routineNew')}
           </button>
         </header>
+        {(unheld || bot.routines.some((x) => x.loose)) && (
+          <p className="notice" data-id="routineUnheld">
+            {tr('aiNotAlone')}
+          </p>
+        )}
         {offers.map((x) => (
           <section className="routineOffer" key={x.id} data-routine={x.id}>
             <small className="offerMark">{tr('routineOffer').replace('{name}', bot.name)}</small>
@@ -82,6 +90,7 @@ export function BotRoutines({
               <button
                 className="primary"
                 data-id="routineYes"
+                disabled={x.loose}
                 onClick={() => void act({ do: 'routineOn', routine: x.id, on: true })}
               >
                 {tr('routineYes')}
@@ -105,7 +114,7 @@ export function BotRoutines({
               const waiting = snapshot.waiting.includes(x.sid)
               const over = x.when.kind === 'once' && !x.due
               return (
-                <li key={x.id} data-routine={x.id} data-on={x.on && !bot.paused && !over}>
+                <li key={x.id} data-routine={x.id} data-on={x.on && !bot.paused && !over && !x.loose}>
                   <div className="routineTop">
                     <button className="routineMain" onClick={() => edit(x)}>
                       <Words {...{ x, bot }} />
@@ -123,12 +132,13 @@ export function BotRoutines({
                       title={tr('actions')}
                       onClick={(e) =>
                         openMenu(e, [
-                          !bot.paused && {
-                            id: 'routineNow',
-                            label: tr('routineNow'),
-                            icon: <Play />,
-                            run: () => void begin(x)
-                          },
+                          !bot.paused &&
+                            !x.loose && {
+                              id: 'routineNow',
+                              label: tr('routineNow'),
+                              icon: <Play />,
+                              run: () => void begin(x)
+                            },
                           {
                             id: 'routineEdit',
                             label: tr('routineEdit'),
@@ -192,9 +202,17 @@ export function BotRoutines({
                     {x.due && !bot.paused ? (
                       <span className="routineNext">{tr('routineNext').replace('{time}', soon(x.due))}</span>
                     ) : (
-                      (!x.on || bot.paused || over) && (
+                      (!x.on || bot.paused || over || x.loose) && (
                         <span className="routineNext">
-                          {tr(over ? 'routineOver' : bot.paused ? 'botPaused' : 'routineOff')}
+                          {tr(
+                            over
+                              ? 'routineOver'
+                              : bot.paused
+                                ? 'botPaused'
+                                : x.on
+                                  ? 'routineLoose'
+                                  : 'routineOff'
+                          )}
                         </span>
                       )
                     )}
@@ -204,7 +222,7 @@ export function BotRoutines({
             })}
           </ul>
         )}
-        {!bot.routines.length && (
+        {!bot.routines.length && !unheld && (
           <div className="routineIdeas">
             <h2>{tr('routineNone')}</h2>
             <ul>
@@ -247,12 +265,15 @@ function Words({ x, bot }: { x: Routine; bot: Bot }) {
         <b className="clip">{x.name}</b>
         <small className="clip">
           {whenLabel(x.when)}
-          {x.when.kind !== 'event' && x.when.act && bot.access !== 'read' && (
-            <em>
-              {' · '}
-              {tr('routineActs')}
-            </em>
-          )}
+          {x.when.kind !== 'event' &&
+            x.when.act &&
+            bot.access !== 'read' &&
+            ability(bot.provider).alone === 'act' && (
+              <em>
+                {' · '}
+                {tr('routineActs')}
+              </em>
+            )}
         </small>
       </span>
     </span>

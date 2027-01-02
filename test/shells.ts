@@ -1,3 +1,4 @@
+const writing = require('./writing.ts') as import('./writing').Writing
 const picture = require('./picture.ts')
 const { _electron } = require('playwright') as typeof import('playwright')
 const fs = require('node:fs') as typeof import('node:fs')
@@ -30,6 +31,8 @@ async function main() {
       args: ['.', '--user-data-dir=' + home, '--disable-background-networking'],
       env: {
         ...process.env,
+        SHIKAKI_CLI_PATH: '',
+        SHIKAKI_TEST_AI: '1',
         LANG: 'ja_JP.UTF-8',
         HOME: home,
         SHIKAKI_HOME: home,
@@ -64,13 +67,61 @@ async function main() {
   }
   const pane = (n: number) => now.page.locator(`.terminalPane[data-owner="${sid}:${n}"]`)
   const type = (value: string, n = 0) => now.call('input', { sid, pane: n, value: value + '\r' })
+  /** Lets the shell write something, in the words of the shell that each system has. */
+  const print = (text: string) => {
+    const codes = (to: (code: number) => string) => text.replace(/[\x00-\x1f]/g, (x) => to(x.charCodeAt(0)))
+    return process.platform === 'win32'
+      ? type(`[Console]::Write("${codes((x) => `$([char]${x})`)}")`)
+      : type(`printf '${codes((x) => '\\0' + x.toString(8).padStart(2, '0'))}'`)
+  }
   const shows = (text: string, n = 0) =>
     until(async () => (await pane(n).locator('.xterm-rows').innerText()).includes(text))
   try {
     await now.page.locator('button[data-mode=development]').click()
     await now.id('terminal').click()
     await pane(0).locator('.xterm.focus').waitFor()
-    await type("printf 'first line\\nHours are wrong\\nlast line\\n'")
+    await print('first line\nHours are wrong\nlast line\n')
+    await shows('last line')
+
+    // A link opens, whether its address is written there or lies under other words.
+    await now.app.evaluate(({ shell }) => {
+      const opened: string[] = []
+      Object.assign(globalThis, { opened })
+      Object.defineProperty(shell, 'openExternal', { value: async (url: string) => void opened.push(url) })
+    })
+    if (process.platform === 'win32') {
+      await type('clear')
+      await print(
+        '\x1b]8;;https://example.com/under\x1b\\See the terms\x1b]8;;\x1b\\\nhttps://example.com/plain\n'
+      )
+    } else
+      await type(
+        "clear; printf '\\033]8;;https://example.com/under\\033\\\\See the terms\\033]8;;\\033\\\\\\nhttps://example.com/plain\\n'"
+      )
+    for (const [words, address] of [
+      ['See the terms', 'https://example.com/under'],
+      ['https://example.com/plain', 'https://example.com/plain']
+    ]) {
+      const line = pane(0)
+        .locator('.xterm-rows > div', { hasText: new RegExp('^' + words.replaceAll(' ', '\\s')) })
+        .first()
+      const at = (await line.boundingBox())!
+      await now.page.mouse.move(at.x + 30, at.y + at.height / 2)
+      await now.page.mouse.move(at.x + 34, at.y + at.height / 2)
+      await now.page.mouse.click(at.x + 34, at.y + at.height / 2, { delay: 40 })
+      const asked = now.page.locator('dialog.verify')
+      await asked.waitFor()
+      assert.ok((await asked.innerText()).includes(address))
+      if (words === 'See the terms') await shot('shells-link')
+      await asked.locator('[data-id=acceptDecision]').click()
+      await until(
+        async () =>
+          (await now.app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened)).at(-1) ===
+          address
+      )
+    }
+    await type('clear')
+    await print('first line\nHours are wrong\nlast line\n')
     await shows('last line')
 
     // What the mouse marks is offered to the conversation.
@@ -97,7 +148,7 @@ async function main() {
     await shot('shells-pick')
     await pane(0).locator('[data-id=tellPicked]').click()
     await pane(0).locator('.pickBar').waitFor({ state: 'detached' })
-    const draft = now.page.locator('.composer textarea').first()
+    const draft = writing(now.page)
     assert.match(await draft.inputValue(), /端末 1 の出力です。\n\n```text\nHours are wrong\n```/)
     await draft.fill('')
     await pane(0)
@@ -153,11 +204,23 @@ async function main() {
         .evaluate((x) => x.getBoundingClientRect().height)
     const before = await height()
     await pane(0).locator('.xterm-helper-textarea').focus()
-    await now.page.keyboard.press('ControlOrMeta+=')
-    await now.page.keyboard.press('ControlOrMeta+=')
+    const key = process.platform === 'darwin' ? 'Meta+' : 'Control+Shift+'
+    await now.page.keyboard.press(key + 'Equal')
+    await now.page.keyboard.press(key + 'Equal')
     await until(async () => (await height()) > before)
-    await now.page.keyboard.press('ControlOrMeta+0')
+    await now.page.keyboard.press(key + 'Digit0')
     await until(async () => (await height()) === before)
+    if (process.platform === 'win32') {
+      // The same keys as in the other terminals there.
+      await now.app.evaluate(({ clipboard }) => clipboard.writeText('echo by-the-clipboard'))
+      await now.page.keyboard.press('Control+v')
+      await shows('echo by-the-clipboard')
+      await now.page.keyboard.press(key + 'a')
+      await now.page.keyboard.press('Control+c')
+      const copied = await now.app.evaluate(({ clipboard }) => clipboard.readText())
+      assert.match(copied, /Hours are wrong[^]*echo by-the-clipboard/)
+      await now.page.keyboard.press('Control+c')
+    }
     await now.id('settings').click()
     await now.id('terminalLook').scrollIntoViewIfNeeded()
     await now.id('termSize').fill('16')
@@ -176,7 +239,7 @@ async function main() {
     await now.id('addTab').click()
     await now.page.locator('.menu [data-id=add-terminal]').click()
     await pane(1).locator('.xterm.focus').waitFor()
-    await type("printf '\\033]9;Which one?\\007'")
+    await print('\x1b]9;Which one?\x07')
     const toasts = now.page.locator('.toasts .toast')
     await toasts.filter({ hasText: '端末 1 · Which one?' }).waitFor()
     const mark = now.page.locator('.tabChip [data-call]')
@@ -184,21 +247,21 @@ async function main() {
     if (process.env.SCENE_DIR)
       await now.page.screenshot({ path: path.join(process.env.SCENE_DIR, 'shells-calls.png') })
     // It is told once.
-    await type("printf 'again\\007'")
+    await print('again\x07')
     await until(async () => (await now.call('terminals')).length === 2)
     assert.equal(await toasts.count(), 1)
     await toasts.locator('button', { hasText: '開く' }).click()
     await pane(0).locator('.xterm.focus').waitFor()
     await mark.waitFor({ state: 'detached' })
     // One in sight says it on its own screen, and one that ends out of sight is told.
-    await type("printf 'seen\\007'")
+    await print('seen\x07')
     await shows('seen')
     assert.equal(await mark.count(), 0)
     await type('exit 3', 1)
     await toasts.filter({ hasText: '端末 2 · 終わりました (3)' }).waitFor()
 
     // After a restart the shell is new, and what it showed before can be read.
-    await type("printf '\\033[31mred words\\033[0m\\n'")
+    await print('\x1b[31mred words\x1b[0m\n')
     await shows('red words')
     await now.app.close()
     now = await start()
@@ -209,9 +272,7 @@ async function main() {
     await shot('shells-past')
     assert.ok(!fs.readFileSync(path.join(home, 'studio.db')).includes('red words'))
     await kept.locator('[data-id=tellPast]').first().click()
-    await until(async () =>
-      (await now.page.locator('.composer textarea').first().inputValue()).includes('red words')
-    )
+    await until(async () => (await writing(now.page).inputValue()).includes('red words'))
     await now.id('earlier').click()
     await now.id('dropScreens').click()
     await now.id('acceptDecision').click()
@@ -220,6 +281,37 @@ async function main() {
     await now.id('acceptDecision').click()
     await until(async () => !(await now.call('screens', { sid })).on)
     await shot('shells-past-off')
+    if (process.platform === 'win32') {
+      // Another shell is chosen with the pointer, and the list must wait for it where it opened.
+      await now.page.keyboard.press('Escape')
+      await kept.waitFor({ state: 'detached' })
+      await type('exit')
+      const list = pane(0).locator('select')
+      const middle = async (at: import('playwright').Locator) => {
+        const box = (await at.boundingBox())!
+        return [box.x + box.width / 2, box.y + box.height / 2] as const
+      }
+      await list.waitFor()
+      await now.page.mouse.click(...(await middle(list)))
+      const option = list.locator('option', { hasText: 'cmd' })
+      // The list slides in for a moment.
+      await now.page.waitForTimeout(400)
+      const place = await middle(option)
+      await now.page.mouse.move(...place)
+      await now.page.waitForTimeout(400)
+      assert.deepEqual(await middle(option), place)
+      await now.page.mouse.click(...place)
+      await until(async () => (await list.inputValue()) === 'cmd')
+      await now.id('reconnect').click()
+      await list.waitFor({ state: 'detached' })
+      // This one does not paste by itself.
+      await shows('Orbit>')
+      await now.app.evaluate(({ clipboard }) => clipboard.writeText('echo %OS%-chosen'))
+      await pane(0).locator('.xterm-helper-textarea').focus()
+      await now.page.keyboard.press('Control+v')
+      await now.page.keyboard.press('Enter')
+      await shows('Windows_NT-chosen')
+    }
     process.stdout.write('Shells OK\n')
   } catch (error) {
     if (process.env.SCENE_DIR)

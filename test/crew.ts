@@ -1,3 +1,4 @@
+const writing = require('./writing.ts') as import('./writing').Writing
 const picture = require('./picture.ts')
 const { _electron } = require('playwright') as typeof import('playwright')
 const fs = require('node:fs') as typeof import('node:fs')
@@ -38,6 +39,7 @@ async function main() {
       LANG: 'ja_JP.UTF-8',
       HOME: home,
       SHIKAKI_HOME: home,
+      SHIKAKI_TEST_AI: '1',
       SHIKAKI_CLI_PATH: bin,
       SHIKAKI_DISABLE_LOCAL_MODEL: '1',
       SHELL: '/bin/sh'
@@ -167,7 +169,7 @@ async function main() {
     // What waits can be put off. It leaves the page and the counts, and stands under its own heading.
     await row('Nao').click()
     await tab('chat').click()
-    const box = page.locator('.composer textarea')
+    const box = writing(page)
     await box.fill('時間の丸め方を決めて pose')
     await box.press('Enter')
     await tab('items').locator('.countBadge').waitFor()

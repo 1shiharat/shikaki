@@ -82,6 +82,8 @@ export function verify(
     if (rest) {
       const body = document.createElement('p')
       body.textContent = rest
+      body.id = 'decision-' + crypto.randomUUID()
+      dialog.setAttribute('aria-describedby', body.id)
       dialog.append(body)
     }
     row.className = 'row'

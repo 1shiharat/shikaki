@@ -74,8 +74,8 @@
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: 50px;
-  padding: 6px 10px;
+  min-height: max(24px, calc(50px * var(--dense, 1)));
+  padding: calc(6px * var(--dense, 1)) 10px;
   text-align: left;
   border-radius: 10px;
 }

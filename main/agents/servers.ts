@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { forClaude, serverPlan, shownPlace, type ServerPlan } from '../../core/agents/servers'
 import { inputs, type Payload } from '../../shared/ipc'
@@ -10,15 +10,48 @@ import { seenServers } from './serverScan'
 const key = 'servers'
 const most = 60
 /** The whole plan is sealed, because a secret can stand in an argument or in an address as well. */
-const kept = z.array(z.object({ name: z.string(), on: z.boolean(), plan: z.string() })).default([])
+const kept = z
+  .array(
+    z.object({
+      name: z.string(),
+      on: z.boolean(),
+      plan: z.string(),
+      /** Given when something first points at it, and never to another one, even of the same name. */
+      id: z.string().uuid().optional(),
+      /** What it was when the person let it start to have its tools read. */
+      agreed: z.string().optional()
+    })
+  )
+  .default([])
 type Kept = z.output<typeof kept>[number]
-const keysOf = (plan: ServerPlan) => Object.keys(plan.kind === 'program' ? plan.env : plan.headers)
+const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
+/** What runs or is reached, and which keys it gets. Their values may be renewed without asking again. */
+export const printOf = (plan: ServerPlan) =>
+  hash(
+    plan.kind === 'program'
+      ? [plan.command, plan.args, Object.keys(plan.env).sort()]
+      : [plan.url, plan.transport, Object.keys(plan.headers).sort()]
+  )
+/** All of it, also the values. What was shown and what is agreed to are the same only if this is. */
+export const wholeOf = (plan: ServerPlan) =>
+  hash([printOf(plan), Object.entries(plan.kind === 'program' ? plan.env : plan.headers).sort()])
+export type LedgerServer = {
+  id: string
+  name: string
+  plan: ServerPlan
+  print: string
+  whole: string
+  mark: string
+  agreed: boolean
+}
+export const keysOf = (plan: ServerPlan) => Object.keys(plan.kind === 'program' ? plan.env : plan.headers)
 
 /** The servers of tools that the person gives to every agent. The settings of the agents themselves are only read. */
 export function serverBook(
   s: Store,
   { seal, unseal }: { seal: (value: string) => string; unseal: (value: string) => string },
-  events: (kind: string) => void
+  events: (kind: string) => void,
+  changed?: () => void
 ) {
   const all = () => s.load(key, kept)
   function planOf(item: Kept): ServerPlan | undefined {
@@ -38,6 +71,7 @@ export function serverBook(
   function save(list: Kept[]) {
     s.set(key, list)
     events('refresh')
+    changed?.()
   }
   const views = (): ServerRow[] =>
     all().map((item) => {
@@ -62,6 +96,60 @@ export function serverBook(
     if (list.length > most) throw Error('Too many servers')
     save(list)
     return views()
+  }
+  function ledger(): LedgerServer[] {
+    const list = all()
+    if (list.some((x) => !x.id)) {
+      for (const item of list) item.id ??= randomUUID()
+      s.set(key, list)
+    }
+    return list.flatMap((item) => {
+      const plan = planOf(item)
+      if (!plan) return []
+      const print = printOf(plan)
+      const { id, name, agreed } = item
+      const mark = hash(item.plan)
+      return [{ id: id!, name, plan, print, whole: wholeOf(plan), mark, agreed: agreed === print }]
+    })
+  }
+  const pick = (id: string) => ledger().find((x) => x.id === id)
+  /** The person saw all of it and let it start. Another command or address has to be agreed to anew. */
+  function agree(id: string, whole: string) {
+    const list = all()
+    const item = list.find((x) => x.id === id)
+    const found = pick(id)
+    if (!item || !found || found.whole !== whole) throw Error('File changed')
+    item.agreed = found.print
+    save(list)
+  }
+  /** Adds one only to read from. No conversation gets it until the person switches it on. */
+  function bring(name: string, plan: ServerPlan) {
+    const list = all()
+    const names = new Set(list.map((x) => x.name))
+    let free = name
+    for (let n = 2; names.has(free); n++) free = name.slice(0, 60) + '-' + n
+    if (list.length >= most) throw Error('Too many servers')
+    const id = randomUUID()
+    save([...list, { id, name: free, on: false, plan: sealed(plan) }])
+    return id
+  }
+  /** A key goes straight from its own field into the vault. */
+  function setKey(id: string, name: string, value: string) {
+    const list = all()
+    const item = list.find((x) => x.id === id)
+    const plan = item && planOf(item)
+    if (!plan) throw Error('Server')
+    const before = printOf(plan)
+    const next = serverPlan.parse(
+      plan.kind === 'program'
+        ? { ...plan, env: { ...plan.env, [name]: value } }
+        : { ...plan, headers: { ...plan.headers, [name]: value } }
+    )
+    // The person just gave it this key, so what they agreed to stays agreed.
+    if (item.agreed === before) item.agreed = printOf(next)
+    item.plan = sealed(next)
+    save(list)
+    return { before, after: printOf(next) }
   }
   function find(name: string) {
     const list = all()
@@ -168,5 +256,5 @@ export function serverBook(
       .slice(0, 12)
     return { version, list }
   }
-  return { actions, given }
+  return { actions, given, ledger, pick, agree, bring, setKey, scan }
 }

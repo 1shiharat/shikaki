@@ -1,7 +1,9 @@
 import type { Handed } from '../../core/bots/handoff'
+import { namesIn, skillsIn, withNames } from '../../core/text/attached'
 import { called, roomLimits, turnOf, type RoomMode } from '../../core/bots/room'
 import type { Room, RoomCommand } from '../../shared/bots'
-import { least } from '../../shared/catalog'
+import { ability } from '../../shared/abilities'
+import { least, type Access } from '../../shared/catalog'
 import type { Attachment, ThreadSummary } from '../../shared/model'
 import type { Store } from '../context'
 import { accessOf } from '../policy/access'
@@ -65,8 +67,7 @@ export function rooms(s: Store, { row, line, hands, wake, stop }: Deps) {
       )
       .reverse()
       .flatMap((m) => {
-        if (m.role === 'user')
-          return m.body.split('\n📎 ')[0] === body ? [] : [{ who: 'Person', text: m.body }]
+        if (m.role === 'user') return namesIn(m.body).body === body ? [] : [{ who: 'Person', text: m.body }]
         const y = JSON.parse(m.body) as Handed
         return y.answer && y.bot !== bot.id && y.answer !== body ? [{ who: y.name, text: y.answer }] : []
       })
@@ -120,8 +121,7 @@ export function rooms(s: Store, { row, line, hands, wake, stop }: Deps) {
       const room = one(sid)!
       const list = chosen(sid, room, body)
       s.transaction(() => {
-        const names = files.map((f) => f.name).join(' · ')
-        s.add(sid, 'user', names ? body + '\n📎 ' + names : body)
+        s.add(sid, 'user', withNames(body, files), null, skillsIn(files))
         s.run('update threads set updated=? where id=?', Date.now(), sid)
         for (const bot of list) hands().put(sid, bot, { body, files, room: true })
       })
@@ -143,8 +143,17 @@ export function rooms(s: Store, { row, line, hands, wake, stop }: Deps) {
           } catch {
             break
           }
-          const access = least(accessOf(s, s.thread(x.work)), x.access ?? 'full')
-          hands().put(x.sid, bot, { body: answer, asker: self, depth, access, room: true })
+          const t = s.thread(x.work)
+          const may = ability(t.provider).hands ? accessOf(s, t) : 'read'
+          const body = answer
+          let access: Access
+          try {
+            access = hands().granted(x.sid, bot, least(may, x.access ?? 'full'), !!x.alone)
+          } catch {
+            hands().decline(x.sid, bot, { body, asker: self, why: 'Asked by one that only reads' })
+            continue
+          }
+          hands().put(x.sid, bot, { body, asker: self, depth, access, alone: !!x.alone, room: true })
         }
       }
       next(x.sid)

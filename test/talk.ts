@@ -1,3 +1,4 @@
+const writing = require('./writing.ts') as import('./writing').Writing
 const picture = require('./picture.ts')
 const { _electron } = require('playwright') as typeof import('playwright')
 const fs = require('node:fs') as typeof import('node:fs')
@@ -34,6 +35,7 @@ async function main() {
       HOME: home,
       PATH: bin + path.delimiter + process.env.PATH,
       SHIKAKI_HOME: home,
+      SHIKAKI_TEST_AI: '1',
       SHIKAKI_CLI_PATH: bin,
       SHIKAKI_TEST_EARS: ears.file,
       SHIKAKI_DISABLE_LOCAL_MODEL: '1',
@@ -79,16 +81,16 @@ async function main() {
       }
       throw Error(what + ' ' + JSON.stringify([ears.told(), await said()]))
     }
-    const hint = () => page.locator('.composer textarea').getAttribute('placeholder')
+    const hint = () => writing(page).hint()
     const log = () => fs.readFileSync(path.join(bin, 'log'), 'utf8')
 
     // An empty input offers to talk. With words in it the same place sends them.
     await id('talk').waitFor()
     assert.equal(await id('send').count(), 0)
-    await page.locator('.composer textarea').fill('x')
+    await writing(page).fill('x')
     await id('send').waitFor()
     assert.equal(await id('talk').count(), 0)
-    await page.locator('.composer textarea').fill('')
+    await writing(page).fill('')
     await id('talk').click()
     await phase('listening')
     assert.match((await hint())!, /聞いています/)
@@ -128,10 +130,10 @@ async function main() {
     await until(() => ears.told().at(-1) === 'on', 'interrupted')
 
     // What is typed meanwhile is answered aloud, too.
-    await page.locator('.composer textarea').fill('typed who')
+    await writing(page).fill('typed who')
     await id('send').click()
     await until(async () => (await said()).filter((x) => x.startsWith('mode ')).length === 2, 'typed')
-    await page.locator('.composer textarea').press('Escape')
+    await writing(page).press('Escape')
     await phase('listening')
 
     // The microphone can rest, and the voice can be changed or left out.

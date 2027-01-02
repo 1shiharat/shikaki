@@ -7,6 +7,8 @@ const { earsDouble } = require('./earsDouble.ts') as {
 }
 const { voice } = require('../dist/main/voice.js') as typeof import('../main/voice')
 const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms))
+// Only a Mac has the ears, so what follows has nothing to run on elsewhere.
+const onMac = { skip: process.platform !== 'darwin' && 'Talking is only on macOS' }
 type Told = { sid: number; kind: string; text?: string; reason?: string }
 
 function setting(waits = { quiet: 60000, idle: 60000 }, busy = () => false) {
@@ -32,7 +34,7 @@ function setting(waits = { quiet: 60000, idle: 60000 }, busy = () => false) {
   return { ears, told, one, talk, until }
 }
 
-test('words become one request after a pause, and thinking aloud becomes none', async () => {
+test('words become one request after a pause, and thinking aloud becomes none', onMac, async () => {
   const { ears, told, one, talk, until } = setting()
   try {
     talk({ act: 'start', sid: 4, lang: 'ja' })
@@ -71,7 +73,7 @@ test('words become one request after a pause, and thinking aloud becomes none', 
     one.close()
   }
 })
-test('it ends by itself when nobody speaks, but not while the agent works', async () => {
+test('it ends by itself when nobody speaks, but not while the agent works', onMac, async () => {
   let working = true
   const { one, talk, told, until } = setting({ quiet: 80, idle: 150 }, () => working)
   try {
@@ -85,7 +87,7 @@ test('it ends by itself when nobody speaks, but not while the agent works', asyn
     one.close()
   }
 })
-test('a missing permission, a lock and broken ears each give their reason', async () => {
+test('a missing permission, a lock and broken ears each give their reason', onMac, async () => {
   for (const [act, reason] of [
     [(x: ReturnType<typeof setting>) => x.ears.hear({ error: 'denied' }), 'denied'],
     [(x: ReturnType<typeof setting>) => x.one.locked(), 'locked'],

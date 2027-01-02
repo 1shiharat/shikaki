@@ -24,13 +24,13 @@ Claude Code や Codex などのエージェントを、作業ツリー・差分�
 
 ## 今の状態
 
-最初の公開版なので、粗い所があります。主に AI エージェントを使って非公開で開発してきたため、公開の履歴はこの版から始まります。
+公開を始めたばかりなので、粗い所があります。主に AI エージェントを使って非公開で開発してきたため、公開の履歴は 0.4.2 から始まります。
 
 |対象|状態|
 |---|---|
 |macOS 13 以降（Apple シリコン）|署名と公証を済ませた配布版あり。開発と試験はこの環境|
 |Intel Mac、Linux|ソースからビルド。Linux は単体試験だけ合格。アプリの動作は未確認|
-|Windows|インストーラーは作れるが、実機で動かしていないため配布していない|
+|Windows|x64 のインストーラーあり。署名なしなので、開く時に警告が出る。Windows Server 2025 で確認。Windows 11 と arm64 は未確認|
 |Claude Code、Codex、OpenCode|本物のプログラムで確認|
 |ほかのエージェントと API|代役のプログラムでだけ確認|
 |チーム用サーバー|PostgreSQL と MySQL を使い、1 台の中で確認。会社のアカウントでのログインは、本物の提供元では未確認|
@@ -39,11 +39,11 @@ Claude Code や Codex などのエージェントを、作業ツリー・差分�
 
 ## 入れ方
 
-1. [Releases](https://github.com/1shiharat/shikaki/releases/latest) から DMG を取り、Shikaki を「アプリケーション」へ入れます。
+1. [Releases](https://github.com/1shiharat/shikaki/releases/latest) から DMG を取り、Shikaki を「アプリケーション」へ入れます。Windows は、[ファイルを照合](docs/WINDOWS.md)してから x64 のインストーラーを開きます。
 2. [Claude Code](https://code.claude.com/docs) か [Codex](https://github.com/openai/codex) を使うなら、先に入れてログインしておきます。Shikaki が自動で見つけます。
 3. 「一人で使う」を選び、フォルダを開きます。
 
-更新は GitHub で確認し、自動で取得します。設定で切れます。
+更新は GitHub で確認し、自動で取得します。Windows では、取得したインストーラーを自分で開きます。設定で切れます。
 
 ## この PC から外へ出る物
 

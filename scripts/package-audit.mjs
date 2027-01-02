@@ -43,7 +43,23 @@ export function inspect(root, platform, arch) {
     assert.doesNotMatch(file, /\.(?:gguf|dylib|exe|dll|pdb)$|^dist\/dictate$/i)
     if (file.endsWith('.node')) modules.push(file)
   }
-  for (const file of ['dist/main/main.js', 'dist/preload/preload.js', 'dist/preload/page.js'])
+  const needed = [
+    'main/main.js',
+    'preload/preload.js',
+    'preload/page.js',
+    'preload/chords.js',
+    'preload/notes.js',
+    'preload/looks.js'
+  ]
+  for (const file of [
+    ...needed,
+    'looks.js',
+    'notes.js',
+    'notesInside.js',
+    'notes.html',
+    'panel.js',
+    'panel.html'
+  ].map((x) => 'dist/' + x))
     assert.ok(entries.includes(file), file)
   for (const file of fs.readdirSync(resources, { recursive: true })) assert.doesNotMatch(file, /\.gguf$/i)
   if (platform === 'win32') {

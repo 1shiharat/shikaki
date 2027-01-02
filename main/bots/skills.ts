@@ -1,7 +1,9 @@
 import { isSkill, type Skill } from '../../core/bots/skill'
 import type { Store } from '../context'
-import { installed } from '../playbooks/library'
+import { installed, shelf as library } from '../playbooks/library'
 import { agentCommands, commandKey } from '../sessions/approved'
+import { tellSkill } from '../skills/send'
+import { entriesOf, skillStore } from '../skills/store'
 import type { BotRow } from './service'
 
 /** The skills a bot could be given. They are looked up each time, because they come and go. */
@@ -30,7 +32,11 @@ export function skills(s: Store) {
     read(bot: BotRow, name: string) {
       const found = names(bot).includes(name) && shelf().find((x) => x.name === name)
       if (!found) throw Error('There is no such skill among those you read with this tool.')
-      return found.body
+      // A skill that is a folder is told with the place of its files.
+      const row = library(s).own.get(found.digest)?.row
+      if (!row) return found.body
+      const files = entriesOf(skillStore(s).version(row.id, row.version).files)
+      return tellSkill(s, { ref: row.id, name, version: row.version, files }, bot.provider)
     }
   }
 }

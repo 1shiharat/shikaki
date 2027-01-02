@@ -8,10 +8,9 @@ test('confine paths and previews', async () => {
   fs.writeFileSync(root + '/ok', 'hey')
   assert.equal(await readFile(root, 'ok'), 'hey')
   for (const p of ['../', '/tmp', '.git/config', 'C:/']) assert.throws(() => inside(root, p))
-  if (process.platform !== 'win32') {
-    fs.symlinkSync('..', root + '/out')
-    assert.throws(() => inside(root, 'out'))
-  }
+  // On Windows a junction leads out the same way, and anyone may make one.
+  fs.symlinkSync(path.dirname(root), root + '/out', 'junction')
+  assert.throws(() => inside(root, 'out'))
   for (const u of [
     'file:///a',
     'javascript:void(0)',

@@ -1,5 +1,7 @@
 -- A digest identifies a device. Invitations expire before a device can inherit the role.
 begin;
+-- Counting what an older version stored can take longer than a request may.
+set local statement_timeout = '10min';
 create schema if not exists shikaki;
 revoke all on schema shikaki from public;
 create table if not exists shikaki.version (
@@ -22,6 +24,12 @@ begin
 end if;
 end
 $$;
+-- `anon`: the public web role may call the function, which then asks for the key of a device or an
+-- invitation made for that. `keyed`: nobody makes an organization over the web without a start code,
+-- also not with an account.
+alter table shikaki.version
+  add column if not exists keyed boolean not null default false,
+  add column if not exists anon boolean not null default false;
 create table if not exists shikaki.orgs (
   id uuid primary key default gen_random_uuid (),
   name text not null,
@@ -45,3 +53,12 @@ create table if not exists shikaki.invites (
   access text,
   expires timestamptz default now() + interval '7 days'
 );
+-- Whether people join with a link alone. An organization whose people sign in at Supabase never
+-- changes to that, and neither do its invitations.
+alter table shikaki.orgs
+  add column if not exists keyed boolean not null default false;
+-- An invitation goes when the device that made it is revoked. Older ones do not know who that was.
+alter table shikaki.invites
+  add column if not exists id uuid not null default gen_random_uuid (),
+  add column if not exists keyed boolean not null default false,
+  add column if not exists issuer uuid;

@@ -14,7 +14,6 @@ const { agentTraits, chosenKey, chosenTraits, traitKey } =
 const { choices } = require('../dist/main/storage/choices') as typeof import('../main/storage/choices')
 const { claudeDouble } = require('./claudeDouble.ts') as { claudeDouble: (dir: string) => string }
 
-const skip = process.platform === 'win32'
 const alive = (pid: number) => {
   try {
     process.kill(pid, 0)
@@ -96,7 +95,7 @@ function setup(t: import('node:test').TestContext, env: Record<string, string> =
   }
 }
 
-test('one agent answers request after request and follows every choice', { skip }, async (t) => {
+test('one agent answers request after request and follows every choice', async (t) => {
   const it = setup(t)
   it.s.set(editKey(it.sid, 'claude'), 'full')
   await it.send('who')
@@ -129,7 +128,7 @@ test('one agent answers request after request and follows every choice', { skip 
   assert.equal(it.costs.at(-1), 0.5)
 })
 
-test('taking a permission back makes the agent ask again', { skip }, async (t) => {
+test('taking a permission back makes the agent ask again', async (t) => {
   const it = setup(t)
   it.r.enqueue(it.sid, 'run')
   await it.until(() => it.r.questions.has(it.sid), 'asked')
@@ -149,7 +148,7 @@ test('taking a permission back makes the agent ask again', { skip }, async (t) =
   )
 })
 
-test('the agent goes on by itself, before the requests that wait', { skip }, async (t) => {
+test('the agent goes on by itself, before the requests that wait', async (t) => {
   const it = setup(t, { BESIDE: '150' })
   await it.send('beside')
   assert.deepEqual(it.live.working(), [it.sid])
@@ -186,7 +185,7 @@ test('the agent goes on by itself, before the requests that wait', { skip }, asy
   )
 })
 
-test('words from before a request stay apart from its answer', { skip }, async (t) => {
+test('words from before a request stay apart from its answer', async (t) => {
   const it = setup(t, { BESIDE: '60' }, 300)
   it.r.enqueue(it.sid, 'beside')
   it.r.enqueue(it.sid, 'who')
@@ -199,7 +198,7 @@ test('words from before a request stay apart from its answer', { skip }, async (
   ])
 })
 
-test('something in the background can ask, and rules reach it as well', { skip }, async (t) => {
+test('something in the background can ask, and rules reach it as well', async (t) => {
   const it = setup(t)
   await it.send('wonder')
   await it.until(() => it.r.questions.has(it.sid), 'asked by itself')
@@ -218,7 +217,7 @@ test('something in the background can ask, and rules reach it as well', { skip }
   assert.ok(!it.live.awake(it.sid))
 })
 
-test('stopping keeps the agent, and one that does not listen is replaced', { skip }, async (t) => {
+test('stopping keeps the agent, and one that does not listen is replaced', async (t) => {
   const it = setup(t)
   const halt = async (body: string, said: RegExp) => {
     it.r.enqueue(it.sid, body)
@@ -237,7 +236,7 @@ test('stopping keeps the agent, and one that does not listen is replaced', { ski
   assert.match(it.talk().at(-1)![1], /said 1/)
 })
 
-test('a stop also counts before the agent has read the request', { skip }, async (t) => {
+test('a stop also counts before the agent has read the request', async (t) => {
   // Newer versions take the request back and are idle again, which has to be enough to end the answer.
   await early(setup(t))
   await early(setup(t, { SOON: '60' }))
@@ -258,7 +257,7 @@ async function early(it: ReturnType<typeof setup>) {
   assert.equal(it.starts(), 1, 'nobody had to be thrown out')
 }
 
-test('a conversation the agent lost starts over with what was said', { skip }, async (t) => {
+test('a conversation the agent lost starts over with what was said', async (t) => {
   // Newer versions report it as an answer that failed as well.
   for (const remote of ['gone', 'goner']) {
     const it = setup(t)
@@ -272,7 +271,7 @@ test('a conversation the agent lost starts over with what was said', { skip }, a
   }
 })
 
-test('ending the app ends everything the agents started', { skip }, async (t) => {
+test('ending the app ends everything the agents started', async (t) => {
   const it = setup(t)
   await it.send('serve')
   const { pid } = it.log().find((x) => x.pid)
@@ -281,74 +280,67 @@ test('ending the app ends everything the agents started', { skip }, async (t) =>
   assert.ok(!alive(pid))
 })
 
-test(
-  'a workflow is followed by phase and agent, asks for its agents and ends with a stop',
-  { skip },
-  async (t) => {
-    const it = setup(t)
-    const act = it.beside.actions(it.live)
-    const asked = async (name: string) => {
-      const question = () => it.r.questions.get(it.sid)
-      await it.until(() => question()?.value.name === name, name)
-      const { value, done } = question()
-      done(0)
-      return value
-    }
-    it.r.enqueue(it.sid, 'flow')
-    await asked('Workflow')
-    await it.rest()
-    const line = () => it.beside.list(it.sid).find((x) => x.kind === 'flow')!
-    assert.equal(line().aside, true)
-    assert.equal(
-      line().tool,
-      JSON.parse(it.s.history(it.sid).find((m) => m.role === 'tool')!.body).id,
-      'It belongs to the step that began it'
-    )
-    // The answer is long over when one of them wants to run something.
-    assert.equal((await asked('Bash')).from, 'rounding')
-    await it.until(() => line().flow?.failed === 1, 'the first phase')
-    assert.deepEqual(line().flow, {
-      name: 'two-sides',
-      phase: 'Decide',
-      done: 1,
-      failed: 1,
-      total: 3,
-      run: line().flow!.run
-    })
-    assert.match(line().flow!.run!, /^wf_/)
-    const flow = act.sideFlow[1]({ sid: it.sid, id: line().id })
-    assert.ok(!('place' in flow))
-    assert.deepEqual(
-      flow.agents.map((x) => [x.label, x.phase, x.state, x.uses, x.result]),
-      [
-        ['rounding', 1, 'done', 1, 'Half hours are right'],
-        ['edge cases', 1, 'failed', 3, 'Nothing came back'],
-        ['judge', 2, 'running', undefined, undefined]
-      ]
-    )
-    const talk = await act.flowAgent[1]({ sid: it.sid, id: line().id, index: 1 })
-    assert.deepEqual(
-      talk.map((m) => m.role),
-      ['user', 'assistant', 'tool', 'assistant']
-    )
-    assert.equal(talk[0].body, 'Check that the rounding is right.\nSay why.')
-    assert.deepEqual(it.live.working(), [it.sid])
-    await act.sideTask[1]({ sid: it.sid, id: line().id, action: 'stop' })
-    await it.until(() => line().state === 'stopped', 'stopped')
-    assert.equal(act.sideFlow[1]({ sid: it.sid, id: line().id }).agents[2].state, 'stopped')
-
-    // The script can be kept under its name, once.
-    const root = it.s.thread(it.sid).root
-    const keep = () => act.keepFlow[1]({ sid: it.sid, id: line().id })
-    assert.deepEqual(await keep(), { file: path.join('.claude', 'workflows', 'two-sides.js'), fresh: true })
-    assert.equal((await keep()).fresh, false)
-    assert.match(
-      fs.readFileSync(path.join(root, '.claude/workflows/two-sides.js'), 'utf8'),
-      /phase\('Look'\)/
-    )
+test('a workflow is followed by phase and agent, asks for its agents and ends with a stop', async (t) => {
+  const it = setup(t)
+  const act = it.beside.actions(it.live)
+  const asked = async (name: string) => {
+    const question = () => it.r.questions.get(it.sid)
+    await it.until(() => question()?.value.name === name, name)
+    const { value, done } = question()
+    done(0)
+    return value
   }
-)
-test('work beside the answer is recorded, readable and can be ended', { skip }, async (t) => {
+  it.r.enqueue(it.sid, 'flow')
+  await asked('Workflow')
+  await it.rest()
+  const line = () => it.beside.list(it.sid).find((x) => x.kind === 'flow')!
+  assert.equal(line().aside, true)
+  assert.equal(
+    line().tool,
+    JSON.parse(it.s.history(it.sid).find((m) => m.role === 'tool')!.body).id,
+    'It belongs to the step that began it'
+  )
+  // The answer is long over when one of them wants to run something.
+  assert.equal((await asked('Bash')).from, 'rounding')
+  await it.until(() => line().flow?.failed === 1, 'the first phase')
+  assert.deepEqual(line().flow, {
+    name: 'two-sides',
+    phase: 'Decide',
+    done: 1,
+    failed: 1,
+    total: 3,
+    run: line().flow!.run
+  })
+  assert.match(line().flow!.run!, /^wf_/)
+  const flow = act.sideFlow[1]({ sid: it.sid, id: line().id })
+  assert.ok(!('place' in flow))
+  assert.deepEqual(
+    flow.agents.map((x) => [x.label, x.phase, x.state, x.uses, x.result]),
+    [
+      ['rounding', 1, 'done', 1, 'Half hours are right'],
+      ['edge cases', 1, 'failed', 3, 'Nothing came back'],
+      ['judge', 2, 'running', undefined, undefined]
+    ]
+  )
+  const talk = await act.flowAgent[1]({ sid: it.sid, id: line().id, index: 1 })
+  assert.deepEqual(
+    talk.map((m) => m.role),
+    ['user', 'assistant', 'tool', 'assistant']
+  )
+  assert.equal(talk[0].body, 'Check that the rounding is right.\nSay why.')
+  assert.deepEqual(it.live.working(), [it.sid])
+  await act.sideTask[1]({ sid: it.sid, id: line().id, action: 'stop' })
+  await it.until(() => line().state === 'stopped', 'stopped')
+  assert.equal(act.sideFlow[1]({ sid: it.sid, id: line().id }).agents[2].state, 'stopped')
+
+  // The script can be kept under its name, once.
+  const root = it.s.thread(it.sid).root
+  const keep = () => act.keepFlow[1]({ sid: it.sid, id: line().id })
+  assert.deepEqual(await keep(), { file: path.join('.claude', 'workflows', 'two-sides.js'), fresh: true })
+  assert.equal((await keep()).fresh, false)
+  assert.match(fs.readFileSync(path.join(root, '.claude/workflows/two-sides.js'), 'utf8'), /phase\('Look'\)/)
+})
+test('work beside the answer is recorded, readable and can be ended', async (t) => {
   const it = setup(t)
   const act = it.beside.actions(it.live)
   const side = (id: string, action: 'stop' | 'output') => act.sideTask[1]({ sid: it.sid, id, action })
@@ -400,45 +392,41 @@ test('work beside the answer is recorded, readable and can be ended', { skip }, 
   assert.ok(it.beside.list(it.sid).every((x) => x.state !== 'running'))
 })
 
-test(
-  'the space in memory is known, and a summary makes room without breaking the talk',
-  { skip },
-  async (t) => {
-    const it = setup(t)
-    await it.send('brim')
-    await it.until(() => it.room()?.used === 154000, 'full')
-    assert.deepEqual(it.room(), { used: 154000, max: 200000, talk: 136000 })
-    await it.send('/compact')
-    assert.equal(it.log().findLast((x) => x.text).text, '/compact')
-    await it.until(() => it.room()?.used === 21000, 'emptier')
-    assert.deepEqual(it.talk().slice(-2), [
-      ['user', '/compact'],
-      ['compacted', '{"state":"done","before":154000,"after":21000}']
-    ])
-    await it.send('cramped')
-    assert.deepEqual(it.talk().slice(-2), [
-      ['compacted', '{"state":"failed"}'],
-      ['assistant', 'went on']
-    ])
-    assert.equal(it.starts(), 1)
+test('the space in memory is known, and a summary makes room without breaking the talk', async (t) => {
+  const it = setup(t)
+  await it.send('brim')
+  await it.until(() => it.room()?.used === 154000, 'full')
+  assert.deepEqual(it.room(), { used: 154000, max: 200000, talk: 136000 })
+  await it.send('/compact')
+  assert.equal(it.log().findLast((x) => x.text).text, '/compact')
+  await it.until(() => it.room()?.used === 21000, 'emptier')
+  assert.deepEqual(it.talk().slice(-2), [
+    ['user', '/compact'],
+    ['compacted', '{"state":"done","before":154000,"after":21000}']
+  ])
+  await it.send('cramped')
+  assert.deepEqual(it.talk().slice(-2), [
+    ['compacted', '{"state":"failed"}'],
+    ['assistant', 'went on']
+  ])
+  assert.equal(it.starts(), 1)
 
-    // Another AI gets what was said, and nothing about how the memory was kept.
-    let handed = ''
-    const other = runner(it.s, () => undefined, {
-      execute: async (options) => {
-        handed = options.context || ''
-        return {}
-      }
-    })
-    it.s.run("update threads set provider='codex', remote=null where id=?", it.sid)
-    other.enqueue(it.sid, 'go on')
-    await it.until(() => !!handed, 'handed over')
-    assert.match(handed, /A lot was read/)
-    assert.ok(!handed.includes('"state"'))
-  }
-)
+  // Another AI gets what was said, and nothing about how the memory was kept.
+  let handed = ''
+  const other = runner(it.s, () => undefined, {
+    execute: async (options) => {
+      handed = options.context || ''
+      return {}
+    }
+  })
+  it.s.run("update threads set provider='codex', remote=null where id=?", it.sid)
+  other.enqueue(it.sid, 'go on')
+  await it.until(() => !!handed, 'handed over')
+  assert.match(handed, /A lot was read/)
+  assert.ok(!handed.includes('"state"'))
+})
 
-test('what the person adds is read at the next step, and nothing said is ever lost', { skip }, async (t) => {
+test('what the person adds is read at the next step, and nothing said is ever lost', async (t) => {
   const it = setup(t)
   const waiting = () =>
     it.s.all<{ body: string; state: string }>(
@@ -492,50 +480,46 @@ test('what the person adds is read at the next step, and nothing said is ever lo
   assert.equal(it.talk().filter(([role, body]) => role === 'user' && body === 'who').length, 2)
 })
 
-test(
-  'a goal keeps Claude Code at work, tells what is missing and never outlives a stop',
-  { skip },
-  async (t) => {
-    const it = setup(t, { GOAL: '60' })
-    const act = (act: 'set' | 'resume' | 'clear', text?: string) => it.act.goal[1]({ sid: it.sid, act, text })
-    const news = () => it.talk().flatMap(([role, body]) => (role === 'goal' ? [JSON.parse(body)] : []))
-    await act('set', 'All tests pass')
-    await it.until(() => it.view().goal?.note === '1 of the tests still fail.', 'the reason')
-    assert.deepEqual([it.view().goal?.state, it.view().goal?.rounds], ['active', 2])
-    await it.rest()
-    assert.equal(it.view().goal, undefined)
-    assert.deepEqual(
-      news().map((x) => [x.event, x.rounds]),
-      [
-        ['round', 1],
-        ['round', 2],
-        ['done', 3]
-      ]
-    )
-    // Shikaki asks behind the scenes whether the goal is reached. That leaves no trace in the talk.
-    assert.ok(!it.talk().some(([, body]) => /No goal set|Goal set/.test(body)))
-    assert.equal(it.talk().filter(([role]) => role === 'assistant').length, 3)
+test('a goal keeps Claude Code at work, tells what is missing and never outlives a stop', async (t) => {
+  const it = setup(t, { GOAL: '60' })
+  const act = (act: 'set' | 'resume' | 'clear', text?: string) => it.act.goal[1]({ sid: it.sid, act, text })
+  const news = () => it.talk().flatMap(([role, body]) => (role === 'goal' ? [JSON.parse(body)] : []))
+  await act('set', 'All tests pass')
+  await it.until(() => it.view().goal?.note === '1 of the tests still fail.', 'the reason')
+  assert.deepEqual([it.view().goal?.state, it.view().goal?.rounds], ['active', 2])
+  await it.rest()
+  assert.equal(it.view().goal, undefined)
+  assert.deepEqual(
+    news().map((x) => [x.event, x.rounds]),
+    [
+      ['round', 1],
+      ['round', 2],
+      ['done', 3]
+    ]
+  )
+  // Shikaki asks behind the scenes whether the goal is reached. That leaves no trace in the talk.
+  assert.ok(!it.talk().some(([, body]) => /No goal set|Goal set/.test(body)))
+  assert.equal(it.talk().filter(([role]) => role === 'assistant').length, 3)
 
-    await act('set', 'the impossible')
-    await it.rest()
-    assert.equal(it.view().goal?.state, 'blocked')
-    assert.equal(news().at(-1).event, 'blocked')
+  await act('set', 'the impossible')
+  await it.rest()
+  assert.equal(it.view().goal?.state, 'blocked')
+  assert.equal(news().at(-1).event, 'blocked')
 
-    await act('resume')
-    await it.until(() => it.view().goal?.state === 'active', 'taken up again')
-    it.r.stop(it.sid)
-    await it.rest()
-    await it.until(() => it.view().goal?.state === 'paused', 'paused')
-    // On a busy computer the agent hears of it a moment later.
-    await it.until(() => it.log().findLast((x) => x.text)?.text === '/goal clear', 'told')
-    await it.send('who')
-    assert.match(it.talk().at(-1)![1], /^mode/)
-    await act('clear')
-    assert.equal(it.view().goal, undefined)
-  }
-)
+  await act('resume')
+  await it.until(() => it.view().goal?.state === 'active', 'taken up again')
+  it.r.stop(it.sid)
+  await it.rest()
+  await it.until(() => it.view().goal?.state === 'paused', 'paused')
+  // On a busy computer the agent hears of it a moment later.
+  await it.until(() => it.log().findLast((x) => x.text)?.text === '/goal clear', 'told')
+  await it.send('who')
+  assert.match(it.talk().at(-1)![1], /^mode/)
+  await act('clear')
+  assert.equal(it.view().goal, undefined)
+})
 
-test('Claude Code goes on at the moments it set, and says when they are lost', { skip }, async (t) => {
+test('Claude Code goes on at the moments it set, and says when they are lost', async (t) => {
   const it = setup(t)
   await it.send('clock')
   const [often, once] = it.view().timers
@@ -566,7 +550,7 @@ test('Claude Code goes on at the moments it set, and says when they are lost', {
   assert.equal(it.talk().at(-1)![0], 'assistant')
 })
 
-test('Claude Code tells what can be chosen, and every choice reaches it', { skip }, async (t) => {
+test('Claude Code tells what can be chosen, and every choice reaches it', async (t) => {
   const it = setup(t)
   it.s.set(editKey(it.sid, 'claude'), 'edit')
   await it.send('who')
@@ -616,7 +600,7 @@ test('Claude Code tells what can be chosen, and every choice reaches it', { skip
   await it.send('who')
   assert.ok((it.log().findLast((x) => x.args).args as string[]).includes('--resume'))
 })
-test('planning first ends with the approval of a plan', { skip }, async (t) => {
+test('planning first ends with the approval of a plan', async (t) => {
   const it = setup(t)
   it.s.set(editKey(it.sid, 'claude'), 'edit')
   it.s.set(chosenKey(it.sid, 'claude'), { mode: 'plan', style: 'Concise' })
@@ -634,4 +618,94 @@ test('planning first ends with the approval of a plan', { skip }, async (t) => {
   assert.deepEqual(it.s.load(chosenKey(it.sid, 'claude'), chosenTraits), { mode: '', style: 'Concise' })
   await it.send('planned')
   assert.equal(it.talk().at(-1)?.[1], 'mode acceptEdits')
+})
+test(
+  'one with an earlier login is not asked what is left, and keeps its work until somebody agrees',
+  { timeout: 60000 },
+  async (t) => {
+    const it = setup(t, { BESIDE: '20000', USAGE: '1' })
+    await it.send('beside')
+    await it.rest()
+    assert.equal((await it.live.usage(it.sid))?.limits[0].remaining, 60)
+    assert.deepEqual(
+      it.live.beside(() => true),
+      [it.sid]
+    )
+    assert.deepEqual(
+      it.live.beside(() => false),
+      []
+    )
+    it.live.renewAll(
+      () => true,
+      () => false
+    )
+    assert.equal(await it.live.usage(it.sid), undefined)
+    assert.ok(it.live.busyBeside(it.sid))
+    it.live.renewAll(
+      () => true,
+      () => true
+    )
+    await it.until(() => it.beside.list(it.sid)[0].state !== 'running', 'it ends')
+  }
+)
+
+test('One that is held to a few tools gets nothing else, whatever it asks for', { timeout: 60000 }, async (t) => {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'held-')))
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }))
+  const { claude } = require('../dist/main/agents/dialogue') as typeof import('../main/agents/dialogue')
+  const file = claudeDouble(root)
+  const called: string[] = []
+  const asked: unknown[] = []
+  await claude(
+    {
+      thread: {
+        ...{
+          id: 0,
+          project: 0,
+          root,
+          title: '',
+          remote: null,
+          updated: 0,
+          pinned: 0,
+          archived: 0,
+          unread: 0
+        },
+        ...{ provider: 'claude', model: '', effort: '' }
+      },
+      ...{ body: 'held', context: '', images: [], files: [], access: 'read', only: 'Only connect things.' },
+      env: { ...process.env, CLAUDE_CONFIG_DIR: root },
+      tools: {
+        version: '1',
+        list: [{ name: 'look', description: 'Looks', inputSchema: { type: 'object' } }],
+        call: async (name) => (called.push(name), 'seen')
+      },
+      signal: AbortSignal.timeout(20000),
+      emit: () => undefined,
+      config: () => ({}),
+      plugin: async () => {
+        throw Error('Denied')
+      },
+      // Even a yes changes nothing.
+      ask: async (_, details) => (asked.push((details as { name: string }).name), 0)
+    },
+    file
+  )
+  const log = fs
+    .readFileSync(path.join(root, 'log'), 'utf8')
+    .trim()
+    .split('\n')
+    .map((x) => JSON.parse(x))
+  const { args } = log.find((x) => x.args)
+  const after = (flag: string) => args[args.indexOf(flag) + 1]
+  assert.equal(after('--tools'), '')
+  assert.equal(after('--system-prompt'), 'Only connect things.')
+  assert.equal(after('--allowedTools'), 'mcp__shikaki__look')
+  for (const flag of ['--restricted', '--strict-mcp-config', '--no-session-persistence'])
+    assert.ok(args.includes(flag), flag)
+  assert.deepEqual(called, ['look'])
+  assert.deepEqual(asked, ['Write', 'Bash', 'mcp__other__send'])
+  assert.deepEqual(
+    log.flatMap((x) => (x.answer ? [x.answer.behavior] : [])),
+    ['deny', 'deny', 'deny']
+  )
 })

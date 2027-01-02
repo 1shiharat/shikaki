@@ -14,7 +14,6 @@ const { inputs } = require('../dist/shared/ipc') as typeof import('../shared/ipc
 const { claudeDouble } = require('./claudeDouble.ts') as { claudeDouble: (dir: string) => string }
 const { codexDouble } = require('./codexDouble.ts') as { codexDouble: (dir: string) => string }
 
-const skip = process.platform === 'win32'
 type Told = {
   args?: string[]
   text?: string
@@ -124,7 +123,7 @@ test('servers are kept sealed and shown without what is secret', (t) => {
   // The name of the tools of Shikaki is taken.
   assert.throws(() => inputs.addServers.parse({ servers: [{ name: 'shikaki', plan: notes }] }))
 })
-test('Claude Code hears of servers over its line and never in its arguments', { skip }, async (t) => {
+test('Claude Code hears of servers over its line and never in its arguments', async (t) => {
   const it = setup(t, 'claude', { LINK: '150' })
   const { actions } = it.book
   actions.addServers[1]({
@@ -170,7 +169,7 @@ test('Claude Code hears of servers over its line and never in its arguments', { 
   await it.send('who')
   assert.equal(sets().length, 2)
 })
-test('a request waits for the servers, but not for ever', { skip }, async (t) => {
+test('a request waits for the servers, but not for ever', async (t) => {
   const it = setup(t, 'claude', { LINK: '400' })
   it.book.actions.addServers[1]({ servers: [{ name: 'notes', plan: notes }] })
   const begun = Date.now()
@@ -179,7 +178,7 @@ test('a request waits for the servers, but not for ever', { skip }, async (t) =>
   const order = it.log().flatMap((x) => (x.text ? ['said'] : (x.control?.subtype ?? [])))
   assert.ok(order.indexOf('mcp_set_servers') < order.indexOf('said'))
 })
-test('Codex gets them with the conversation, and not the ones it cannot speak to', { skip }, async (t) => {
+test('Codex gets them with the conversation, and not the ones it cannot speak to', async (t) => {
   const it = setup(t, 'codex')
   it.book.actions.addServers[1]({
     servers: [

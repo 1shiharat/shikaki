@@ -53,7 +53,7 @@ function FileLink({ path, text, open }: { path: string; text: string; open: (pat
     </button>
   )
 }
-function WebLink({ href, children }: { href: string; children: ReactNode }) {
+export function WebLink({ href, children }: { href: string; children: ReactNode }) {
   const mail = /^mailto:/i.test(href)
   return (
     <a
@@ -73,7 +73,7 @@ function WebLink({ href, children }: { href: string; children: ReactNode }) {
   )
 }
 const limit = 28
-const CodeBlock = memo(function CodeBlock({
+export const CodeBlock = memo(function CodeBlock({
   code,
   language,
   open: streaming

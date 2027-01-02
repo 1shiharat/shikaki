@@ -36,8 +36,7 @@ test('Git readers can verify a recorded range and detect a changed note', async 
     require('./fixtureTrust.ts')(db, root)
     const { provenance } = require('../dist/main/provenance/git') as typeof import('../main/provenance/git')
     const args = { path: 'a.txt', start: 1, end: 1 }
-    db.set('skill:personal:' + sid, 'Review@3')
-    require('../dist/main/work/repository').recordRun(db, db.thread(sid), { version: 1 })
+    require('../dist/main/work/repository').recordRun(db, db.thread(sid), { version: 1 }, 'Review@3')
     db.set('work:' + sid, {
       ...currentWork(db, sid),
       state: 'done',

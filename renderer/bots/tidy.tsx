@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { enough } from '../../core/bots/tidy'
+import { ability } from '../../shared/abilities'
 import type { Bot, BotCommand } from '../../shared/bots'
 import type { Run, Snapshot } from '../../shared/model'
 import { locale, tr } from '../i18n'
@@ -32,6 +33,7 @@ export function TidyMemory({
 }) {
   const { tidy } = bot
   const now = useNow(30000)
+  const unheld = tidy ? tidy.loose : ability(bot.provider).alone === 'none'
   const known = read(tidy?.when.kind === 'cron' ? tidy.when.expr : undefined)
   const [clock, setClock] = useState(known.clock)
   const [busy, setBusy] = useState(false)
@@ -81,7 +83,7 @@ export function TidyMemory({
       <div className="wayRow">
         <span>
           {tr('tidyName')}
-          <small>{tr('tidyHelp')}</small>
+          <small>{tr(unheld ? 'aiNotAlone' : 'tidyHelp')}</small>
         </span>
         <div className="row">
           {tidy?.on && (
@@ -103,6 +105,7 @@ export function TidyMemory({
           )}
           <select
             data-id="tidyRhythm"
+            disabled={unheld && !tidy?.on}
             aria-label={tr('frequency')}
             value={tidy?.on ? known.day : ''}
             onChange={(e) =>
@@ -150,7 +153,7 @@ export function TidyMemory({
         <button
           data-id="tidyNow"
           data-busy={busy || working}
-          disabled={busy || working || bot.paused || loose < enough}
+          disabled={busy || working || unheld || bot.paused || loose < enough}
           onClick={() => void begin()}
         >
           {tr('tidyNow')}

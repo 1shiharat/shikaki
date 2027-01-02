@@ -1,3 +1,4 @@
+const writing = require('./writing.ts') as import('./writing').Writing
 const picture = require('./picture.ts')
 const { _electron } = require('playwright') as typeof import('playwright')
 const fs = require('node:fs') as typeof import('node:fs')
@@ -141,6 +142,7 @@ async function main() {
       HOME: home,
       PATH: bin + path.delimiter + process.env.PATH,
       SHIKAKI_HOME: home,
+      SHIKAKI_TEST_AI: '1',
       SHIKAKI_CLI_PATH: bin,
       SHIKAKI_DISABLE_LOCAL_MODEL: '1',
       SHELL: '/bin/sh'
@@ -194,8 +196,9 @@ async function main() {
     await page.locator('.conflictFoot', { hasText: 'すべて選びました' }).waitFor()
     await id('saveConflicts').click()
     await page.locator('.conflicts').waitFor({ state: 'detached' })
+    // The ends of lines are those that Git on this machine writes.
     const now = fs.readFileSync(path.join(project, 'hours.js'), 'utf8')
-    assert.equal(now, hours('(minutes) => minutes / 60', "'half hours of time'"))
+    assert.equal(now.replaceAll('\r\n', '\n'), hours('(minutes) => minutes / 60', "'half hours of time'"))
     assert.match(git('status', '--porcelain'), /^M {2}hours.js$/m)
     // A file that one side deleted has no places. It is still decided as a whole.
     await file('gone.txt').locator('button.grow').click()
@@ -234,6 +237,8 @@ async function main() {
     await until(async () => (await lines()) > before + 10)
     await shot('merge-unfold')
     await id('calm').click()
+    // What was unfolded goes as soon as the other patch is there.
+    await until(async () => (await lines()) <= before)
     await page.locator('.patch .plus', { hasText: 'line 50' }).waitFor({ state: 'detached' })
     assert.equal(await page.locator('.patch .plus').count(), 1)
     await id('calm').click()
@@ -268,7 +273,7 @@ async function main() {
     await id('readLog').click()
     await page.locator('.checkLog pre', { hasText: 'got 0.51' }).waitFor()
     await id('logToAI').click()
-    const composer = page.locator('.composer textarea')
+    const composer = writing(page)
     await until(async () => /Tests \/ unit[^]*got 0\.51/.test(await composer.inputValue()))
     await card.locator('textarea').fill('Because people bill in half hours.')
     await card.locator('[data-id=sendReply]').click()

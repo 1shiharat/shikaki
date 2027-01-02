@@ -248,7 +248,15 @@ details[open] > summary > .chevron {
 }
 .sideRow.repo .rowMain {
   gap: 7px;
-  padding-left: 6px;
+  padding-left: 2px;
+}
+:is(.sideRow:has(> [aria-current='true']), .rowBox[data-page='true']) {
+  border-radius: 8px;
+  background: var(--pick);
+  box-shadow: var(--pickLine);
+}
+.sideRow > .rowMain[aria-current='true']:is(:hover, :active) {
+  background: none;
 }
 .sideRow.repo b {
   flex: 0 1 auto;
@@ -257,6 +265,11 @@ details[open] > summary > .chevron {
   position: absolute;
   right: 4px;
   opacity: 0;
+}
+/* A tight row has no room for the usual height of a button. */
+:is(.sideRow > .onHover, .foldButton) {
+  height: min(28px, 100%);
+  min-height: 0;
 }
 .sideRow:is(:hover, :focus-within) .onHover {
   opacity: 1;
@@ -465,7 +478,8 @@ details[open] > summary > .chevron {
 }
 .rowRename {
   flex: 1;
-  height: 28px;
+  height: min(28px, 100%);
+  min-height: 0;
   margin: 0 6px;
 }
 
@@ -627,7 +641,10 @@ details[open] > summary > .chevron {
   stroke-linecap: round;
   transition: stroke-dasharray 0.6s var(--out);
 }
-.budget[data-low='true'] .ring circle + circle {
+.budget[data-level='less'] .ring circle + circle {
+  stroke: var(--warn);
+}
+.budget:is([data-level='few'], [data-level='none']) .ring circle + circle {
   stroke: var(--bad);
 }
 .dotCount {

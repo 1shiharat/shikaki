@@ -1,6 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import type { Download, PageAsk, PageAt, PageState } from '../../shared/browser'
 import * as tabs from '../workspace/model'
+import { seenIcon } from './kept'
 import { updateArea } from '../workspace/useArea'
 
 /** What the pages of every conversation are doing, also while nobody looks at them. */
@@ -55,6 +56,7 @@ export function usePageNews(notice: (done: Download) => void) {
       if (kind === 'browserState' && !data.frame) {
         keepState(data)
         const { sid, page, url, title } = data
+        if (data.icon) seenIcon(url)
         if (url) updateArea(sid, (a) => tabs.patch(a, tabIdOf(page), { url, name: title.slice(0, 200) }))
       }
       if (kind === 'pageOpened') {

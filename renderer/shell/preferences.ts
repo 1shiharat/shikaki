@@ -8,6 +8,7 @@ type Setting =
   | 'develop'
   | 'poll'
   | 'draftConsent'
+  | 'linkAI'
   | 'folded'
   | 'botsFolded'
   | 'botsResting'
@@ -19,10 +20,12 @@ type Setting =
   | 'engine'
   | 'ideas'
   | 'markBar'
+  | 'looks'
   | 'quickFolder'
   | 'layouts'
+  | 'shelf'
   | `term:${number}:${number}`
-  | `${'alias' | 'draft' | 'remarks' | 'unsaved' | 'split' | 'pane' | 'documents' | 'area' | 'notes'}:${number}`
+  | `${'alias' | 'draft' | 'remarks' | 'skills' | 'unsaved' | 'split' | 'pane' | 'documents' | 'area' | 'notes'}:${number}`
 export function openPreferences(store: Storage) {
   if (!store.getItem('preferences.version')) {
     for (const key of ['widths', 'options']) {

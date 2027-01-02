@@ -212,7 +212,7 @@ async function contract(kind: string) {
         '--user-data-dir=' + dir + '/browser',
         '--disable-background-networking'
       ],
-      env: { ...process.env, HOME: dir }
+      env: { ...process.env, SHIKAKI_CLI_PATH: '', SHIKAKI_TEST_AI: '1', HOME: dir }
     })
     try {
       const tab = await browser.firstWindow()

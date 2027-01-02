@@ -1,0 +1,630 @@
+/* Connections to the tools of a server: chosen by hand, or found in a conversation. */
+.modal.large {
+  width: min(720px, 94vw);
+}
+.modal.large > .modalBox {
+  max-height: min(80vh, 820px);
+}
+.feedPart {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.feedPart > h3 {
+  font-size: 0.89rem;
+  font-weight: 600;
+}
+.feedWait {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.toolList,
+.foundServers {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-height: 272px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+}
+.toolList > button,
+.foundServers > li > div:first-child,
+.chosenTool {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 42px;
+  padding: calc(6px * var(--dense, 1)) 12px;
+}
+.toolList > button {
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  text-align: left;
+  background: none;
+  box-shadow: none;
+}
+.toolList > button:focus-visible {
+  outline-offset: -2px;
+}
+.toolList > button + button,
+.foundServers > li + li {
+  border-top: 1px solid var(--rule);
+}
+.toolList > button:hover:enabled {
+  background: var(--hover);
+}
+.toolList > .quiet {
+  padding: 12px;
+}
+:is(.toolList > button, .foundServers li > div, .chosenTool) > svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: var(--sub);
+}
+:is(.toolList > button, .foundServers li > div, .chosenTool) > b {
+  flex: 0 1 auto;
+  max-width: 50%;
+  font-weight: 560;
+}
+:is(.toolList > button, .foundServers li > div, .chosenTool) > small {
+  color: var(--sub);
+}
+:is(.toolList > button, .foundServers li > div, .chosenTool) > small.grow {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.toolList .toolMark {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 20px;
+  color: var(--good);
+  background: var(--soft);
+}
+.toolList [data-mark='unmarked'] .toolMark {
+  color: var(--warn);
+  background: var(--warnSoft);
+}
+.toolSearch {
+  position: relative;
+}
+.toolSearch > svg {
+  position: absolute;
+  top: 50%;
+  left: 10px;
+  width: 14px;
+  height: 14px;
+  translate: 0 -50%;
+  color: var(--faint);
+}
+.toolSearch > input {
+  width: 100%;
+  padding-left: 32px;
+}
+.chosenTool {
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: var(--well);
+}
+.foundServers > li[data-known='true'] {
+  color: var(--sub);
+}
+.foundServers .wholePlace {
+  margin: 0 12px 10px;
+}
+.foundServers .cardActions {
+  padding: 0 12px 12px;
+}
+.wholePlace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+}
+.wholePlace > code {
+  max-height: 120px;
+  padding: 8px 10px;
+  overflow: auto;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--well);
+}
+.wholePlace > small,
+.cardActions > small {
+  color: var(--sub);
+}
+/* What is said on the left, and the one thing to do on the right. */
+.cardActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 12px;
+}
+.cardActions > small.grow {
+  flex: 1 1 240px;
+}
+.linkCard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: var(--bg);
+}
+.serverKey {
+  display: grid;
+  gap: 12px;
+}
+.keyGoes {
+  color: var(--sub);
+  overflow-wrap: anywhere;
+}
+.keyPair {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 12px;
+}
+.argFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px 16px;
+}
+.argField {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(2, auto);
+  align-items: end;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+}
+.argField > .field {
+  grid-column: 1;
+}
+.argField > .iconButton {
+  height: 32px;
+}
+.argField > small {
+  display: -webkit-box;
+  grid-column: 1 / -1;
+  overflow: hidden;
+  color: var(--sub);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.argField em {
+  margin-left: 3px;
+  font-style: normal;
+  color: var(--bad);
+}
+.slotChip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--radius);
+  font-weight: 560;
+  color: var(--accent);
+  background: var(--soft);
+}
+.slotChip svg {
+  flex: none;
+  width: 13px;
+  height: 13px;
+}
+.mapping {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 12px;
+}
+.replyTree,
+.replyWords {
+  max-height: 300px;
+  margin: 0;
+  padding: 6px;
+  overflow: auto;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  font-size: 0.86rem;
+}
+.replyWords {
+  max-height: 180px;
+  padding: 10px 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.treeBranch > button,
+.treeLeaf {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 26px;
+  padding: 2px 7px;
+  border: 0;
+  border-radius: 6px;
+  text-align: left;
+  background: none;
+  box-shadow: none;
+}
+.treeLeaf {
+  padding-left: 24px;
+}
+:is(.treeBranch > button, .treeLeaf) {
+  justify-content: flex-start;
+}
+:is(.treeBranch > button, .treeLeaf):hover {
+  background: var(--hover);
+}
+.treeBranch > div {
+  margin-left: 13px;
+  padding-left: 3px;
+  border-left: 1px solid var(--rule);
+}
+.treeBranch small,
+.treeKey {
+  flex: none;
+  color: var(--sub);
+}
+.treeKey {
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.treeValue {
+  flex: 1;
+  min-width: 0;
+}
+.treeLeaf[data-used='true'] {
+  background: var(--pick);
+}
+.treeLeaf > small {
+  font-weight: 600;
+  color: var(--accent);
+}
+.fieldPick {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+}
+.fieldPick > button {
+  display: grid;
+  place-content: start;
+  justify-items: start;
+  gap: 0;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  padding: 5px 11px;
+  border: 1px solid var(--rule);
+  text-align: left;
+  background: var(--bg);
+  box-shadow: none;
+}
+.fieldPick > button > b {
+  font-size: 0.79rem;
+  font-weight: 560;
+  color: var(--sub);
+}
+.fieldPick > button > span {
+  max-width: 100%;
+  font-size: 0.86rem;
+}
+.fieldPick > button[data-empty='true'] > span {
+  color: var(--faint);
+}
+.fieldPick > button[aria-checked='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.fieldPick > small {
+  padding: 2px 2px 0;
+  color: var(--sub);
+}
+.mailSamples {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+}
+.sampleRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 9px 12px;
+}
+.sampleRow + .sampleRow {
+  border-top: 1px solid var(--rule);
+}
+.sampleRow .rowTitle > .clip {
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+.sampleRow .lacking {
+  flex: none;
+  font-size: 0.8rem;
+  font-style: normal;
+  font-weight: 400;
+  color: var(--warn);
+}
+.sampleBody {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--sub);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.snagCard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  color: var(--bad);
+  background: var(--badSoft);
+}
+.groupBody > .snagCard {
+  margin: 0 12px 12px;
+}
+.snagCard > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+.snagCard > div > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.snagCard > div > span {
+  flex: 1 1 200px;
+}
+.snagCard button {
+  flex: none;
+  margin-left: auto;
+  color: var(--fg);
+  background: var(--raised);
+}
+.snagCard summary {
+  width: fit-content;
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+.snagCard pre {
+  max-height: 140px;
+  margin: 6px 0 0;
+  overflow: auto;
+  font-size: 0.79rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--fg);
+}
+@media (width <= 620px) {
+  .mapping,
+  .keyPair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .toolList > button > small.grow:not(:last-child) {
+    display: none;
+  }
+}
+
+/* The conversation. Its bubbles and its letters are those of every other one. */
+.modal[data-id='talkDialog'] > .modalBox {
+  height: min(80vh, 720px);
+}
+.modal[data-id='talkDialog'] > .modalBox > header > h2 {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.modal[data-id='talkDialog'] > .modalBox > header > :is(button, .identity) {
+  flex: none;
+}
+.serverKey input {
+  text-align: left;
+}
+.askCard .foundServers {
+  max-height: none;
+}
+.modalBox > .linkTalk {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.askLog {
+  flex: 1;
+  min-height: 0;
+  padding: 12px 20px 4px;
+  overflow: auto;
+  user-select: text;
+}
+.askLog > .entry,
+.askLog > .entry.user {
+  margin-bottom: 18px;
+}
+.linkTalk > .composerBox {
+  flex: none;
+  margin: 8px 16px 16px;
+}
+.linkTalk > .composerBox > textarea {
+  min-height: 48px;
+  max-height: 132px;
+  width: 100%;
+  outline: none;
+}
+.linkTalk .sendBar > small {
+  padding-left: 6px;
+  color: var(--sub);
+}
+.askStart {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 18px;
+  min-height: 100%;
+  text-align: center;
+}
+.askStart > p {
+  font-size: 1.07rem;
+  font-weight: 600;
+}
+.askStart > .chips {
+  justify-content: center;
+}
+.askStep {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-size: 0.89rem;
+  color: var(--sub);
+}
+.askStep > svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.askStep > .spinner {
+  flex: none;
+}
+.askCard {
+  margin-bottom: 16px;
+}
+.linkCard[data-card='failed'],
+.linkCard[data-card='silent'] {
+  padding: 0;
+  border: 0;
+}
+.argTable {
+  display: grid;
+  margin: 0;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  font-size: 0.86rem;
+}
+.argTable > div {
+  display: grid;
+  grid-template-columns: minmax(90px, 1fr) 3fr;
+  gap: 12px;
+  padding: 6px 12px;
+}
+.argTable > div + div {
+  border-top: 1px solid var(--rule);
+}
+.argTable dt {
+  color: var(--sub);
+  overflow-wrap: anywhere;
+}
+.argTable dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.planHead {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.planHead > .providerMark {
+  flex: none;
+  width: 17px;
+  height: 17px;
+}
+.planHead > small {
+  color: var(--sub);
+}
+.planFacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  font-size: 0.86rem;
+  color: var(--sub);
+}
+.linkedCard {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.linkedCard > svg {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  fill: none;
+  stroke: var(--good);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.linkedCard > svg > * {
+  animation: drawMark 0.42s var(--out) backwards;
+}
+.linkedCard > svg > path {
+  animation-delay: 0.24s;
+}
+@keyframes drawMark {
+  from {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+  }
+}
+.linkedCard > span {
+  display: grid;
+  min-width: 0;
+}
+.linkedCard small {
+  color: var(--sub);
+}
+.mailSamples:not([data-still='true']) > .sampleRow {
+  animation: sampleIn 0.18s ease-out backwards;
+  animation-delay: calc(var(--n) * 40ms);
+}
+@keyframes sampleIn {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .linkedCard > svg > *,
+  .mailSamples > .sampleRow {
+    animation: none !important;
+  }
+}
+@media (width <= 620px) {
+  [data-id='freshTalk'] > span {
+    display: none;
+  }
+  .cardActions > small.grow {
+    flex-basis: 100%;
+  }
+}

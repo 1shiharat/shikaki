@@ -2,7 +2,7 @@ import {
   CircleCheckBig,
   Mail,
   MessageSquareText,
-  Search,
+  CircleDashed,
   Plug,
   Terminal,
   Unplug,
@@ -193,7 +193,7 @@ const marks: Record<string, ReactNode> = {
       ))}
     </svg>
   ),
-  local: <Search />,
+  local: <CircleDashed />,
   cline: (
     <svg viewBox="0 0 24 24">
       <path

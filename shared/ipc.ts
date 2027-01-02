@@ -3,12 +3,14 @@ import { validModel } from './modelChoices'
 import { updateAction, type UpdateState } from './updates'
 import { loginCommand, type LoginReply } from './organization/login'
 import { guideMode, tutorial } from './guide'
-import { accountAction, kinds } from './aiAccounts'
+import { accountAction, cliProvider, kinds } from './aiAccounts'
 import { theme } from './theme'
 import { rules, type Layer, type decide } from '../core/policy/rules'
 import { operationCommand, operations } from './organization/operations'
 import { query, statistics } from './organization/statistics'
 import { libraryCommand, type LibraryState } from './playbooks/actions'
+import { skillCommand, skillRef, type SkillReply } from './skills'
+import { limits as skillLimits } from '../core/skills/paths'
 import { inboxCommand, type Inbox } from './integrations/inbox'
 import {
   appQuery,
@@ -18,6 +20,7 @@ import {
   connector,
   type Account
 } from './integrations/catalog'
+import { googleCommand, type GoogleState } from './integrations/google'
 import { artifact, packet, exchange, type SharedWork, type DocumentVersion } from '../core/work/handoff'
 import { trace, type TraceResult } from '../core/provenance/trace'
 import { edit, type Work } from '../core/work/model'
@@ -31,6 +34,8 @@ import {
   type Commands
 } from '../core/work/commands'
 import { directoryCommand, type DirectoryResult } from './organization/directory'
+import { invitationCommand, type InvitationReply } from './organization/invitation'
+import { foundingCommand, type FoundingState } from './organization/supabase'
 import { memoryCommand, placeCommand } from './knowledge'
 import { botCommand, type BotReply } from './bots'
 import {
@@ -52,12 +57,17 @@ import {
   type SitePowers,
   type Visit
 } from './browser'
+import { mostFiles, mostWaiting } from './attachments'
+import { noteRoom, type NoteParcel } from './notes'
+import { most as mostNotes } from '../core/notes/shape'
 import { lookCommand, type Looked } from '../core/looks/edits'
 import { gatherCommand, type CloneState, type Gathered } from './gather'
 import { treeMark } from './worktree'
 import { lineNote, noteBody, threadId } from './reviews'
 import type { FileCommit, LineOrigin } from './review'
 import { serverName, serverPlan } from '../core/agents/servers'
+import { feedCommand, type FeedReply } from './integrations/mcp'
+import { talkCommand, type Talk } from './integrations/talk'
 import type { ProgramVersion, SeenServer, ServerRow, ToolSources } from './servers'
 import { engines, openable } from '../core/browser/address'
 import type { Place } from '../core/browser/suggest'
@@ -71,6 +81,8 @@ const modelPicks = z
 const custom = ['ACP', 'MCP']
 /** The commit that was shown, so that nothing is said about another one. */
 const head = z.string().regex(/^[a-f0-9]{40,64}$/)
+/** Files and skills of one request. */
+const mostSent = mostFiles + skillLimits.chosen
 const id = z.number().int().positive(),
   sid = z.object({ sid: id }),
   empty = z.object({})
@@ -152,7 +164,14 @@ const base = sid,
 const webAddress = z.string().max(8192).refine(openable)
 /** One page of the browser. */
 const paperId = z.number().int().min(1).max(1e9)
-const web = base.extend({ page: z.number().int().min(0).max(pageLimit).default(0) })
+const pageId = z.number().int().min(0).max(pageLimit)
+const web = base.extend({ page: pageId.default(0) })
+/** A page or a file whose look is being changed. */
+const looksAt = z.strictObject({
+  sid: id,
+  page: pageId.optional(),
+  paper: paperId.optional()
+})
 const loopback = (url: string) => {
   try {
     const u = new URL(url)
@@ -188,7 +207,7 @@ export const inputs = {
   acceptGuide: z.object({ sid: id, revision: z.number().int().nonnegative() }),
   aiAccount: accountAction,
   checkAI: z.object({
-    provider: z.enum(['claude', 'codex']),
+    provider: cliProvider,
     id: z.union([z.string().uuid(), z.literal('default')])
   }),
   operations: z.object({ command: operationCommand }),
@@ -201,6 +220,7 @@ export const inputs = {
   }),
   privacy: z.object({ minimum: z.number().int().min(1).max(100) }),
   library: sid.extend({ command: libraryCommand }),
+  skills: skillCommand,
   simulate: sid.extend({
     provider: str,
     model: str,
@@ -214,6 +234,9 @@ export const inputs = {
   connectorApp: appQuery,
   preset: presetRequest,
   connectors: z.object({ command: connector }),
+  googleClient: z.object({ command: googleCommand }),
+  feeds: z.object({ command: feedCommand }),
+  linkTalk: z.object({ command: talkCommand }),
   provenance: sid.extend({ trace }),
   /** The draft is the same work in words, written by the person's own app. */
   transfer: sid.extend({ packet, draft: z.string().max(24000).optional() }),
@@ -360,6 +383,17 @@ export const inputs = {
   stop: sid,
   companyLogin: z.object({ command: loginCommand }),
   connect: connection.extend({ action: z.enum(['check', 'migrate', 'register']) }),
+  /** Makes the database of an organization at Supabase, step by step. */
+  founding: z.object({ command: foundingCommand }),
+  /** What a link for joining leads to, and joining it. */
+  invitation: z.object({ command: invitationCommand }),
+  /** The link for joining that opened the app. It is kept until the page that shows it `taken` it. */
+  openedLink: z.object({ taken: z.string().max(10000).optional() }),
+  /** Where others reach the Gateway that this computer calls by an address of its own. */
+  linkAddress: z.object({
+    url: z.string().max(1024),
+    codes: z.array(z.string().regex(/^[a-f0-9]{64}$/)).max(200)
+  }),
   disconnect: z.object({}),
   consent: z.object({ enabled: z.boolean() }),
   outcome: sid.extend({
@@ -371,6 +405,8 @@ export const inputs = {
   report: z.object({}),
   invite: z.object({ person: str.min(1), team: str, access: z.enum(['member', 'viewer', 'admin']) }),
   revoke: z.object({ id: z.string().uuid() }),
+  /** Takes an invitation back that nobody has used yet. */
+  withdrawInvite: z.object({ id: z.string().uuid() }),
   policy: z.object({ policy }),
   purge: z.object({}),
   csv: z.object({ rows: z.array(z.record(str, z.union([str, z.number(), z.null()]))).max(100000) }),
@@ -384,6 +420,7 @@ export const inputs = {
   }),
   rpc: z.object({ provider: z.enum(custom), args: z.array(z.string().max(500)).max(30) }),
   probe: z.object({ provider: z.enum(Object.keys(commands)) }),
+  listModels: z.object({ provider: z.enum(Object.keys(commands)) }),
   /** Servers of tools that every agent gets. */
   servers: empty,
   addServers: z.object({
@@ -585,27 +622,42 @@ export const inputs = {
       .nullable(),
     linked: z.boolean().optional()
   }),
-  freezeBrowser: web,
+  /** `plain` leaves out what is written above the page. */
+  freezeBrowser: web.extend({ plain: z.boolean().optional() }),
   closeBrowser: web,
   /** Loads it again after its files have changed, unless that would destroy something. */
   renewPage: web,
   pageErrors: web,
   pageWords: web,
-  inspectBrowser: web.extend({ enabled: z.boolean() }),
+  /** Lets the person write on a page: notes on its parts, or on a picture of it. Nothing ends it. */
+  notePage: web.extend({ mode: z.enum(['notes', 'still']).nullable() }),
+  /** What was written comes here on its way into a draft, as far as there is room for its pictures. */
+  takeNotes: z.strictObject({ sid: id, token: z.uuid(), room: noteRoom }),
+  tookNotes: z.strictObject({
+    sid: id,
+    token: z.uuid(),
+    to: z.enum(['chat', 'clipboard']),
+    text: z.string().max(400000).optional(),
+    /** Those that really went, because there may be more than fit. */
+    notes: z.array(z.uuid()).max(mostNotes.notes)
+  }),
   /** Lets the person change how a page looks, for as long as they do. Answers whether it began. */
   lookPage: web.extend({ on: z.boolean() }),
-  look: z.strictObject({
-    sid: id,
-    page: web.shape.page.optional(),
-    paper: paperId.optional(),
-    command: lookCommand
-  }),
+  look: looksAt.extend({ command: lookCommand }),
+  /** Shows the panel over such a page or file, hides it, or lets go of it. */
+  placeLooks: looksAt.extend({ shown: z.boolean().nullable() }),
+  freezeLooks: looksAt,
+  /** What was typed anywhere counts from now on. Answers with everything that is changed. */
+  settleLooks: looksAt,
+  /** Whether a file that was just written looks the way its page does. Both have the numbers of their parts. */
+  checkLooks: looksAt.extend({ copy: z.string().max(6e6), base: z.string().max(6e6) }),
   /** Shows a file the way it looks. Its text comes along, because it may not be saved yet. */
   openPaper: z.strictObject({
     sid: id,
     paper: paperId,
     file: z.string().max(4096),
-    body: z.string().max(6e6)
+    body: z.string().max(6e6),
+    round: z.number().int().min(0)
   }),
   /** The pages of a document, shown by the viewer the system of pages brings along. */
   openPages: z.strictObject({ sid: id, paper: paperId, file: file.shape.file }),
@@ -749,7 +801,7 @@ export const inputs = {
     agent: text.optional(),
     /** Lets Claude Code lead a team, beginning with these words. */
     team: z.string().max(20000).optional(),
-    shell: z.enum(['PowerShell', 'cmd', 'WSL']).optional()
+    shell: z.enum(['PowerShell', 'cmd', 'Git Bash', 'WSL']).optional()
   }),
   /** Goes on with a conversation in the screen of its own agent, and comes back from it. */
   ownScreen: sid.extend({ on: z.boolean(), accepted: z.boolean().optional() }),
@@ -762,9 +814,20 @@ export const inputs = {
   keepScreens: z.strictObject({ on: z.boolean() }),
   dropScreens: sid,
   attach: base,
-  lookup: base.extend({ q: text, content: z.boolean().optional(), symbol: z.boolean().optional() }),
+  lookup: base.extend({
+    q: text,
+    content: z.boolean().optional(),
+    symbol: z.boolean().optional(),
+    /** Only files whose names end like this. */
+    ends: z.array(z.string().min(1).max(12)).max(12).optional()
+  }),
   paste: base.extend({
     capture: z.boolean().optional(),
+    /** What it is called, without the ending. */
+    name: z
+      .string()
+      .regex(/^[\w-]{1,60}$/)
+      .optional(),
     data: z
       .string()
       .max(2700000)
@@ -776,6 +839,8 @@ export const inputs = {
     body: z.string().trim().min(1).max(200000)
   }),
   reference: file,
+  /** The files that stand in the drafts of all conversations. */
+  holdFiles: z.strictObject({ ids: z.array(z.uuid()).max(mostWaiting.files) }),
   revise: base.extend({
     id,
     action: z.discriminatedUnion('kind', [
@@ -784,7 +849,18 @@ export const inputs = {
       z.object({
         kind: z.literal('save'),
         body: z.string().trim().min(1).max(200000),
-        files: z.array(z.union([z.number().int().min(0).max(4), z.string().uuid()])).max(5)
+        files: z
+          .array(
+            z.union([
+              z
+                .number()
+                .int()
+                .min(0)
+                .max(mostSent - 1),
+              z.string().uuid()
+            ])
+          )
+          .max(mostSent)
       })
     ])
   }),
@@ -807,7 +883,9 @@ export const inputs = {
       .min(1)
       .max(200000)
       .refine((s) => s.trim().length > 0),
-    files: z.array(z.string().uuid()).max(5).default([]),
+    files: z.array(z.string().uuid()).max(mostFiles).default([]),
+    /** Skills the person chose for this one request. */
+    skills: z.array(skillRef).max(skillLimits.chosen).default([]),
     /** Goes to this bot, and the agent of the conversation stays out of it. */
     bot: id.optional()
   }),
@@ -827,7 +905,7 @@ export function validate<K extends Action>(key: K, value: unknown): Payload<K> {
   return parsed.data as Payload<K>
 }
 import type { ChatMessage, PastSession, Snapshot } from './model'
-export type Picked = { id: string; name: string; src?: string }
+export type Picked = { id: string; name: string; src?: string; picture?: boolean }
 /** One thing the person said, and how the answer to it begins. */
 export type Heading = { id: number; label: string; created: number; reply?: string | null }
 export type FileResult = { undo: string; redo: string; file?: string; created?: boolean }
@@ -835,12 +913,16 @@ type Replies = {
   operations: z.output<typeof operations>
   statistics: z.output<typeof statistics>
   library: LibraryState
+  skills: SkillReply
   simulate: ReturnType<typeof decide> & { sources: Layer[] }
   scopeRules: number
   inbox: Inbox
   connectorApp: PublicApplication
   preset: Preset
   connectors: Account[]
+  googleClient: GoogleState
+  feeds: FeedReply
+  linkTalk: Talk
   provenance: TraceResult
   exchange: SharedWork[]
   schedule: boolean
@@ -862,7 +944,7 @@ type Replies = {
     devices: { address: string; id: string; name: string; seen: number }[]
   }
   checkAI: import('./aiAccounts').Availability
-  aiAccount: string | void
+  aiAccount: string | boolean | void
   guide: boolean
   sample: number
   tutorial: number
@@ -890,6 +972,7 @@ type Replies = {
   attach: Picked[] | undefined
   paste: Picked
   reference: Picked
+  holdFiles: void
   outline: Heading[]
   /** Empty when nothing clearly follows. */
   nextWords: string
@@ -1013,9 +1096,17 @@ type Replies = {
   pageWords: { title: string; url: string; text: string }
   pasteText: Picked
   followFiles: void
-  inspectBrowser: void
+  notePage: boolean
+  takeNotes: NoteParcel | null
+  /** Whether it was still waited for. Only then may it go into the draft. */
+  tookNotes: boolean
   lookPage: boolean
   look: void
+  placeLooks: void
+  /** Pictures of the panel and where they lie over the page. */
+  freezeLooks: { src: string; x: number; y: number; width: number; height: number }[]
+  settleLooks: Looked | undefined
+  checkLooks: { name: string; what: string }[] | undefined
   openPaper: boolean
   openPages: boolean
   placePaper: void
@@ -1058,7 +1149,12 @@ type Replies = {
   report: import('./organization/report').Report
   companyLogin: LoginReply
   connect: number
+  founding: FoundingState
+  invitation: InvitationReply
+  openedLink: string
+  linkAddress: string[]
   probe: { version: string; status: boolean | null }
+  listModels: boolean
   servers: ServerRow[]
   addServers: ServerRow[]
   serverPlan: import('../core/agents/servers').ServerPlan | null
@@ -1092,10 +1188,16 @@ export type NotificationArgs =
   | [kind: 'storageError']
   | [kind: 'reload']
   | [kind: 'refresh', data?: number]
+  /** Something arrived from the tools of a server, or could not be read. */
+  | [kind: 'letters']
+  | [kind: 'linkTalk', data: Talk]
   | [kind: 'chunk', data: { sid: number; id: number; part: string }]
   | [kind: 'finish', data: number]
   | [kind: 'cloning', data: CloneState]
   | [kind: 'openTalk', data: number]
+  | [kind: 'founding', data: FoundingState]
+  /** The app was opened with a link for joining an organization. */
+  | [kind: 'openedLink']
   /** Something was chosen in the menu of the app. */
   | [kind: 'menu', data: string]
   | [kind: 'note', data: { sid: number; value: string }]
@@ -1147,11 +1249,14 @@ export type NotificationArgs =
     ]
   | [kind: 'filesChanged', data: { sid: number }]
   | [kind: 'browserState', data: PageState]
-  | [kind: 'inspectEnded', data: PageAt]
+  /** Notes wait to be taken into the draft of this conversation. */
+  | [kind: 'notesReady', data: { sid: number; token: string }]
   /** Without a state it is over, because the page went somewhere or was let go. */
   /** A person pressed a link in a document with pages, or wants to keep a copy of it. */
   | [kind: 'paperSaid', data: { paper: number; url?: string; save?: boolean; gone?: boolean }]
-  | [kind: 'looks', data: LookAt & { state?: Looked }]
+  | [kind: 'looks', data: LookAt & { state?: Looked; over?: boolean; pending?: boolean }]
+  /** What the person wants of the app from that panel. */
+  | [kind: 'looksSaid', data: LookAt & { say: 'leave' | 'save' | 'attach'; text?: string }]
   | [kind: 'pageAsk', data: PageAsk]
   | [kind: 'pageAskOver', data: string]
   | [kind: 'pageMenu', data: PageMenu]

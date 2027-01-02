@@ -23,6 +23,10 @@ export function displayModel(p: string, m: string) {
     .join(' ')
 }
 
+/** What a model is called: by its agent, or else by its id. */
+export const modelTitle = (s: Pick<Snapshot, 'modelNames'>, p: string, m: string) =>
+  s.modelNames?.[p]?.[m] ?? displayModel(p, m)
+
 export function pickerModels(s: Pick<Snapshot, 'models' | 'recentModels' | 'modelPicks'>, provider: string) {
   const selected = s.modelPicks?.[provider]
   if (selected) return selected

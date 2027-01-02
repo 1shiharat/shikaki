@@ -4,6 +4,7 @@ alter table shikaki.orgs enable row level security;
 alter table shikaki.devices enable row level security;
 alter table shikaki.invites enable row level security;
 alter table shikaki.events enable row level security;
+alter table shikaki.daily enable row level security;
 alter table shikaki.audit enable row level security;
 create or replace function shikaki.subject ()
   returns text
@@ -38,3 +39,4 @@ drop policy if exists scoped on shikaki.events;
 create policy scoped on shikaki.events
   for select
     using (shikaki.visible (org, device));
+revoke all on function shikaki.bucket (uuid, text, text, text, text), shikaki.tally (), shikaki.judged () from public;

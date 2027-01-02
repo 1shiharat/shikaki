@@ -16,7 +16,7 @@ import type { ToolSource } from '../../shared/servers'
 import { launchAgent, stopTree } from '../system/launch'
 import { attached, lead } from './attached'
 import { list, record, text, type Loose } from './claude'
-import { codexLimits } from './limits'
+import { codexUsage } from './limits'
 import type { Addition, Reports, Resident } from './residents'
 import type { Access } from '../../shared/catalog'
 
@@ -254,6 +254,10 @@ export class CodexDialogue implements Resident {
     })
     this.ready = this.begin(options)
     this.ready.catch(() => undefined)
+  }
+  async usage() {
+    await this.ready
+    return codexUsage(await this.call('account/rateLimits/read', null))
   }
   async sources(): Promise<ToolSource[]> {
     await this.ready
@@ -641,7 +645,7 @@ export class CodexDialogue implements Resident {
   private write(value: object) {
     return this.child.stdin.writable && (this.child.stdin.write(JSON.stringify(value) + '\n'), true)
   }
-  private call(method: string, params: object) {
+  private call(method: string, params: object | null) {
     const id = ++this.count
     return new Promise<Loose>((resolve, reject) => {
       this.replies.set(id, (reply) => {
@@ -675,7 +679,8 @@ export class CodexDialogue implements Resident {
       this.asking.get(p.requestId as number | string)?.abort()
       return
     }
-    if (method === 'account/rateLimits/updated') return this.turn?.options.limits?.(codexLimits(p))
+    if (method === 'account/rateLimits/updated')
+      return this.turn?.options.limits?.(codexUsage(p)?.limits ?? [])
     if (method === 'item/commandExecution/outputDelta') {
       const found = this.running.get(text(p.itemId))
       if (found) found.output = (found.output + text(p.delta)).slice(-longest)

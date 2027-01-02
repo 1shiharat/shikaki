@@ -2,6 +2,7 @@ import { useState } from 'react'
 import {
   ChevronRight,
   FilePen,
+  ImageOff,
   FolderSearch,
   Globe,
   Hand,
@@ -38,6 +39,7 @@ const looks: Record<Exclude<RequestKind, 'page'>, { Icon: typeof Wrench; title?:
   edit: { Icon: FilePen, title: 'askEdit' },
   web: { Icon: Globe, title: 'askWeb' },
   read: { Icon: FolderSearch, title: 'askRead' },
+  pictures: { Icon: ImageOff, title: 'askPictures' },
   other: { Icon: ShieldCheck }
 }
 export function Question(props: { question: Prompt; sid: number; run: Run }) {

@@ -1,3 +1,5 @@
+import { namesIn } from './attached'
+
 /** Every so many of a long list, but always the first, the last and the one being read. */
 export function thinned<T extends { id: number }>(list: T[], now: number, room: number) {
   if (list.length <= room) return list
@@ -9,8 +11,7 @@ export function thinned<T extends { id: number }>(list: T[], now: number, room: 
 }
 /** The words of a line of text without the signs that shape it. */
 export const plainLine = (text: string) =>
-  text
-    .replace(/\n📎 [^\n]*$/, '')
-    .replace(/[#*`>|]+|(?<=^|\n)\s*-\s/g, ' ')
+  namesIn(text)
+    .body.replace(/[#*`>|]+|(?<=^|\n)\s*-\s/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()

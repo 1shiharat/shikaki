@@ -1,5 +1,8 @@
 import { html, parse, parseFragment, type DefaultTreeAdapterTypes as Tree } from 'parse5'
+import { addressOf, saidFrom } from '../../core/looks/between'
 import type { Edit } from '../../core/looks/edits'
+import { parts } from '../../core/looks/values'
+import { declarations, reaches, type Declared } from './declared'
 import { markName } from './engine'
 
 /** Something in the text of a file that is replaced by something else. Everything around it stays as it was. */
@@ -69,43 +72,98 @@ function reworded(raw: string, to: string, loose: boolean) {
   while (end > start && tail - old[end - 1].reads.length >= lead && to.endsWith(old[end - 1].reads, tail))
     tail -= old[--end].reads.length
   const all = (list: typeof old) => list.map((x) => x.raw).join('')
-  return all(old.slice(0, start)) + written(to.slice(lead, tail)) + all(old.slice(end))
+  const said = written(to.slice(lead, tail))
+  // A line that was begun in running text needs a tag, because line ends there mean nothing.
+  return all(old.slice(0, start)) + (loose ? said.replace(/\n/g, '<br>') : said) + all(old.slice(end))
 }
-/** The declarations in a `style`, cut where a `;` is no part of a value. */
-function declarations(style: string) {
-  const list: string[] = []
-  let depth = 0
-  let quote = ''
-  let from = 0
-  // Entities end with the same sign.
-  const plain = style.replace(/&(?:#\w+|\w+);/g, (x) => '_'.repeat(x.length))
-  for (let i = 0; i <= plain.length; i++) {
-    const c = plain[i]
-    if (quote) quote = c === quote ? '' : quote
-    else if (c === '"' || c === "'") quote = c
-    else if (c === '(') depth++
-    else if (c === ')') depth--
-    if (c === undefined || (c === ';' && !quote && depth <= 0)) {
-      if (style.slice(from, i).trim()) list.push(style.slice(from, i).trim())
-      from = i + 1
-    }
-  }
-  return list
-}
-const property = (declaration: string) => declaration.split(':')[0].trim().toLowerCase()
-function restyled(style: string, edits: Edit['styles']) {
-  let list = declarations(style)
-  for (const { key, to, strong } of edits) {
-    // A short form such as `padding` that insists would win over the one side.
-    const insists = list.some((x) => /!\s*important/i.test(x) && (key + '-').startsWith(property(x) + '-'))
-    list = list.filter((x) => property(x) !== key)
-    list.push(`${key}: ${to}${strong || insists ? ' !important' : ''}`)
-  }
-  return list.join('; ')
+/** What a change needs to know of the file as it was shown. */
+export type Shown = {
+  /** The addresses of pictures by the numbers that stand for them in values. */
+  images: ReadonlyMap<number, string>
+  page: string
 }
 const inAttribute = (value: string) => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+const picture = /url\(#(\d+)\)/g
+const quotedName = /(^|[(,]\s*)"(?:[^"\\\n]|\\.)*"(?=\s*(?:[),]|$))/g
+/** What could end the declaration outside of a name in quotes is not written at all. */
+const clean = (value: string) => !/["'<&;{}\\\n]|\/\*/.test(value.replace(quotedName, '$1'))
+/** The pictures a style names, the way they are written there, by where they lead to. */
+function pictured(list: Declared[], page: string) {
+  const found = new Map<string, string>()
+  for (const { name, parts } of list)
+    if (/^background(?:-image)?$/.test(name))
+      for (const part of [
+        ...parts(','),
+        ...parts(' '),
+        ...parts(',').flatMap((x) => x.split(/\s+(?=url\()/i))
+      ]) {
+        const [raw, , said] = /^url\(\s*(&quot;|&#39;|["']|)([^]*?)\1\s*\)$/i.exec(part) ?? []
+        if (raw === undefined || /\burl\(/i.test(said)) continue
+        const src = URL.parse(plain(said), page)?.href
+        if (src) found.set(saidFrom(src, page), raw)
+      }
+  return found
+}
+const plain = (raw: string) => pieces(raw, false).reduce((text, x) => text + x.reads, '')
+/** Values that are lists. Of any other one everything is new. */
+const lists = /^(?:background-(?:image|size|position|repeat)|box-shadow|filter|backdrop-filter|font-family)$/
+/** Lengths and colors that follow the letters, which may be other ones now. */
+const follows = /\d(?:em|ex|ch|cap|ic|lh)\b|currentcolor|var\(/i
+/** Writes values into a style. What of them was there before stays the way it was written. */
+function restyled(style: string, edits: Edit['styles'], quote: string, { images, page }: Shown) {
+  const other = quote === '"' ? "'" : '"'
+  const first = declarations(style)
+  if (!first) return
+  const own = pictured(first, page)
+  const encoded = (value: string) =>
+    (value.includes(quote) && !value.includes(other) ? value.replaceAll(quote, other) : value)
+      .replace(/&/g, '&amp;')
+      .replaceAll(quote, quote === '"' ? '&quot;' : '&#39;')
+  const written = (value: string) => {
+    // Pieces that are written already are only put in once the rest is.
+    const ready: string[] = []
+    const text = value.replace(picture, (_, n: string) => {
+      const src = images.get(Number(n))!
+      const raw = own.get(src)
+      return raw ? `\0${ready.push(raw) - 1}\0` : `url("${src.replace(/["\\\n]/g, '\\$&')}")`
+    })
+    return encoded(text).replace(/\0(\d+)\0/g, (_, n: string) => ready[Number(n)])
+  }
+  const lettered = edits.some((x) => /^(?:font-|line-height$|color$)/.test(x.key))
+  let text = style
+  for (const { key, css: value, to, was, strong } of edits) {
+    const now = value ?? to
+    if (!clean(now.replace(picture, '')) || [...now.matchAll(picture)].some((x) => !images.has(Number(x[1]))))
+      return
+    const list = declarations(text)
+    if (!list) return
+    const at = list.findLastIndex((x) => x.name === key)
+    const insists = list.some((x) => x.strong && reaches(x.name, key))
+    const sign = /filter$/.test(key) ? ' ' : ','
+    const before = parts(was ?? '', sign)
+    const parted = at < 0 ? [] : list[at].parts(sign)
+    const same = lists.test(key) && parted.length === before.length
+    let from = 0
+    const next = parts(now, sign).map((x) => {
+      const n = same ? before.indexOf(x, from) : -1
+      if (n < 0 || (lettered && follows.test(parted[n]))) return written(x)
+      from = n + 1
+      return parted[n]
+    })
+    const said = `${key}: ${next.join(sign === ',' ? ', ' : ' ')}${strong || insists ? ' !important' : ''}`
+    if (at >= 0 && !list.slice(at + 1).some((x) => reaches(x.name, key))) {
+      text = text.slice(0, list[at].from) + said + text.slice(list[at].to)
+      continue
+    }
+    for (const x of list.filter((x) => x.name === key).reverse())
+      text = text.slice(0, x.from) + text.slice(x.next)
+    const ended = /;\s*$/.test(text)
+    text = text.trim() ? text.trimEnd() + (ended ? ' ' : '; ') + said + (ended ? ';' : '') : said
+  }
+  return text
+}
 
-function patchesFor(source: string, el: Tree.Element, edit: Edit): Patch[] | undefined {
+function patchesFor(source: string, el: Tree.Element, edit: Edit, shown: Shown): Patch[] | undefined {
   const spot = spotOf(el)
   if (edit.gone) {
     // What is left of the line goes too.
@@ -131,19 +189,20 @@ function patchesFor(source: string, el: Tree.Element, edit: Edit): Patch[] | und
       patches.push({ from: at, to: at, text: ` ${name}=${value}` })
     }
   }
-  const styles = edit.styles.filter((x) => !/["'<&;{}]/.test(x.to))
-  if (styles.length !== edit.styles.length) return
+  const { styles } = edit
   if (styles.length) {
     const old = spot.attrs?.style
     const [, quote = '"', inner = ''] = old
       ? (/=\s*(["'])([^]*)\1$/.exec(source.slice(old.startOffset, old.endOffset)) ??
-        ([, '"', el.attrs.find((x) => x.name === 'style')?.value.replace(/"/g, '&quot;') ?? ''] as const))
+        ([, '"', /=\s*([^]*)$/.exec(source.slice(old.startOffset, old.endOffset))?.[1] ?? ''] as const))
       : []
-    attribute('style', quote + restyled(inner, styles) + quote)
+    const style = restyled(inner, styles, quote, shown)
+    if (style === undefined) return
+    attribute('style', quote + style + quote)
   }
   if (edit.picture) {
     if (el.tagName !== 'img') return
-    attribute('src', `"${inAttribute(encodeURI(edit.picture.to))}"`)
+    attribute('src', `"${inAttribute(addressOf(edit.picture.to))}"`)
     attribute('srcset', undefined)
     attribute('sizes', undefined)
   }
@@ -166,21 +225,35 @@ function patchesFor(source: string, el: Tree.Element, edit: Edit): Patch[] | und
   }
   return patches
 }
-/** Writes the changes into the text of a file. `missed` counts those that have no place in it. */
-export function applied(source: string, edits: Edit[]) {
+const nowhere: Shown = { images: new Map(), page: '' }
+/**
+ * Writes the changes into the text of a file. `missed` counts those that have no place in it. In `copy` the same
+ * text has the numbers of `marked`, by which its parts are found again.
+ */
+export function applied(source: string, edits: Edit[], shown = nowhere) {
   const all = elements(source)
   const patches: Patch[] = []
   let missed = 0
   for (const edit of edits) {
     const el = edit.mark === undefined ? undefined : all[edit.mark]
-    const mine = el && patchesFor(source, el, edit)
+    const mine = el && patchesFor(source, el, edit, shown)
     if (mine) patches.push(...mine)
     else missed++
   }
-  let body = source
-  for (const { from, to, text } of patches.sort((a, b) => b.from - a.from || b.to - a.to))
-    body = body.slice(0, from) + text + body.slice(to)
-  return { body, missed }
+  const numbers = all
+    .map((el, i) => ({ at: spotOf(el).startTag.startOffset + 1 + el.tagName.length, i }))
+    .filter(({ at }) => !patches.some((x) => x.from < at && x.to > at))
+    .map(({ at, i }) => ({ from: at, to: at, text: ` ${markName}="${i}"` }))
+  const put = (list: Patch[]) => {
+    let text = ''
+    let at = 0
+    for (const x of list.sort((a, b) => a.from - b.from || a.to - b.to)) {
+      text += source.slice(at, x.from) + x.text
+      at = x.to
+    }
+    return text + source.slice(at)
+  }
+  return { body: put([...patches]), copy: put([...numbers, ...patches]), missed }
 }
 /** Whether there is anything on it that can be changed. Some files are drawn by their scripts alone. */
 export const empty = (source: string) =>

@@ -1,3 +1,4 @@
+const writing = require('./writing.ts') as import('./writing').Writing
 const picture = require('./picture.ts')
 const { _electron } = require('playwright') as typeof import('playwright')
 const fs = require('node:fs') as typeof import('node:fs')
@@ -57,6 +58,7 @@ async function main() {
       HOME: home,
       CLAUDE_CONFIG_DIR: path.join(home, 'claude'),
       SHIKAKI_HOME: home,
+      SHIKAKI_TEST_AI: '1',
       SHIKAKI_CLI_PATH: bin,
       SHIKAKI_DISABLE_LOCAL_MODEL: '1',
       SHIKAKI_TEST_CAPTURE: tool,
@@ -70,7 +72,7 @@ async function main() {
   }
   try {
     const page = await app.firstWindow()
-    await page.locator('.composer textarea').waitFor()
+    await writing(page).waitFor()
     await app.evaluate(({ Menu, globalShortcut, powerSaveBlocker }) => {
       const seen: Seen = { menus: [], keys: new Map(), refuse: '', awake: new Set(), ever: 0 }
       Object.assign(globalThis, { seen })
@@ -111,7 +113,7 @@ async function main() {
       if (process.env.SCENE_DIR) await picture(at, path.join(process.env.SCENE_DIR, name + '.png'))
       assert.ok(await at.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     }
-    const input = page.locator('.composer textarea')
+    const input = writing(page)
     await input.waitFor()
     /** The labels of the newest menu that has this item, and the way to press it. */
     const menu = (has: string) =>
@@ -356,8 +358,8 @@ async function main() {
     await press('files')
     if (!(await page.locator('.explorer').isVisible())) await press('files')
     await page.locator('.explorer button[title="notes.txt"]').first().click()
-    await page.locator('.cm-content').press('End')
-    await page.locator('.cm-content').pressSequentially('!')
+    await page.locator('.editorPane .cm-content').press('End')
+    await page.locator('.editorPane .cm-content').pressSequentially('!')
     await page.locator('[role=tab][aria-selected=true] .editedDot').waitFor()
     await close()
     await until(visible, (x) => x === false, 'put away with unsaved work')

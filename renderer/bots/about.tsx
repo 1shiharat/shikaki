@@ -7,7 +7,8 @@ import { tr } from '../i18n'
 import { Card, Instructions, Memories } from '../knowledge/place'
 import { Switch } from '../knowledge/switch'
 import { usePlace } from '../knowledge/usePlace'
-import { FaceField, WayFields } from './fields'
+import { unnamed } from './ai'
+import { FaceField, WayFields, type Way } from './fields'
 import { BotSkills } from './skills'
 import { TidyMemory } from './tidy'
 
@@ -41,7 +42,16 @@ export function AboutBot({
       .call('bots', { command: { do: 'picture', id: bot.id } })
       .then((x) => setPicture(x.picture ?? ''))
   }, [bot.picture])
+  // A service without a model could answer nothing, so the AI before it stays until there is one.
+  const [draft, setDraft] = useState<Partial<Way>>()
+  useEffect(() => setDraft(undefined), [bot.id])
   const change = (next: Change) => run('bots', { command: { do: 'change', id: bot.id, ...next } })
+  function work(next: Partial<Way>) {
+    const whole = { ...draft, ...next }
+    const waits = unnamed(snapshot, { ...bot, ...whole })
+    setDraft(waits ? whole : undefined)
+    if (!waits) void change(whole)
+  }
   function rename() {
     const next = name.trim()
     if (next && next !== bot.name) void change({ name: next })
@@ -91,7 +101,7 @@ export function AboutBot({
           </section>
           <Card id="botWay" title={tr('botWay')} help={tr('botWayHelp')} icon={<SlidersHorizontal />}>
             <div className="wayRows">
-              <WayFields way={bot} snapshot={snapshot} change={(x) => void change(x)} />
+              <WayFields way={{ ...bot, ...draft }} draft={!!draft} {...{ snapshot, run }} change={work} />
             </div>
           </Card>
           <BotSkills {...{ bot, run }} />

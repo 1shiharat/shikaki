@@ -41,7 +41,7 @@ export function currentWork(s: Store, sid: number): Work {
   if (!item.request) item.request = thread.title
   return item
 }
-export function recordRun(s: Store, thread: Thread, policy: object) {
+export function recordRun(s: Store, thread: Thread, policy: object, skill?: string) {
   const item = currentWork(s, thread.id)
   if (item.state !== 'open') return
   item.agent = thread.provider
@@ -49,7 +49,7 @@ export function recordRun(s: Store, thread: Thread, policy: object) {
   item.policy = createHash('sha256').update(JSON.stringify(policy)).digest('hex')
   const context = (currentMembership(s)?.org || 'personal') + ':' + thread.id
   item.playbook = s.read('playbook:' + context, '')
-  item.skill = s.read('skill:' + context, '')
+  item.skill = skill ?? ''
   s.set('work:' + thread.id, item)
 }
 export function workActions(s: Store) {

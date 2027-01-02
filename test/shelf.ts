@@ -72,6 +72,8 @@ async function main() {
       ],
       env: {
         ...process.env,
+        SHIKAKI_CLI_PATH: '',
+        SHIKAKI_TEST_AI: '1',
         LANG: 'ja_JP.UTF-8',
         HOME: home,
         SHIKAKI_HOME: home,
@@ -285,6 +287,12 @@ async function main() {
     await id('markBar').click()
     const bar = w.locator('.markBar')
     await bar.waitFor()
+    // The picture of a site takes the place of its letter once the page has brought it.
+    await until(
+      () => bar.locator('.siteLetter').count(),
+      (n) => !n,
+      'pictures'
+    )
     assert.deepEqual(await bar.locator('> div > button').allInnerTexts(), [
       'Cooking',
       'Morning news',

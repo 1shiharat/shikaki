@@ -146,7 +146,17 @@ export function Conflicts({
   )
 }
 /** The lines that both sides agree on. Only those beside a conflict are needed to understand it. */
-function Same({ text, from, first, last }: { text: string; from: number; first: boolean; last: boolean }) {
+export function Same({
+  text,
+  from,
+  first,
+  last
+}: {
+  text: string
+  from: number
+  first: boolean
+  last: boolean
+}) {
   const [all, showAll] = useState(false)
   const list = lines(text)
   const head = first ? 0 : around,
@@ -170,7 +180,7 @@ function Same({ text, from, first, last }: { text: string; from: number; first: 
     </div>
   )
 }
-function Place({
+export function Place({
   sid,
   run,
   file,
@@ -184,8 +194,9 @@ function Place({
   before,
   after
 }: {
-  sid: number
-  run: Run
+  /** The conversation whose AI may be asked. Without one, people decide alone. */
+  sid?: number
+  run?: Run
   file: string
   piece: Conflict
   at: number
@@ -249,20 +260,22 @@ function Place({
               >
                 <PencilLine />
               </button>
-              <AskWords
-                {...{ sid, run }}
-                title={tr('askConflict')}
-                about={() => ({
-                  kind: 'conflict',
-                  file,
-                  before,
-                  after,
-                  ours: piece.ours.slice(0, 20000),
-                  theirs: piece.theirs.slice(0, 20000),
-                  ...(piece.base !== undefined && { base: piece.base.slice(0, 20000) })
-                })}
-                done={(words) => begin(words.body, words.title)}
-              />
+              {sid && run && (
+                <AskWords
+                  {...{ sid, run }}
+                  title={tr('askConflict')}
+                  about={() => ({
+                    kind: 'conflict',
+                    file,
+                    before,
+                    after,
+                    ours: piece.ours.slice(0, 20000),
+                    theirs: piece.theirs.slice(0, 20000),
+                    ...(piece.base !== undefined && { base: piece.base.slice(0, 20000) })
+                  })}
+                  done={(words) => begin(words.body, words.title)}
+                />
+              )}
             </>
           )
         ) : (

@@ -74,7 +74,8 @@ export function Patch({
   name: string
   apply?: (row: Line) => void
   reverse: boolean
-  annotate: (text: string) => void
+  /** Takes a quote of some lines into the conversation. Without it the lines can only be read. */
+  annotate?: (text: string) => void
 }) {
   const [split, setSplit] = useState(false),
     [line, setLine] = useState<Line>(),
@@ -188,7 +189,7 @@ export function Patch({
             )
             .map((x) => x.raw)
             .join('\n')
-    annotate((name || line.file) + ' L' + from + numberOf(until) + '\n' + said + '\n' + note)
+    annotate?.((name || line.file) + ' L' + from + numberOf(until) + '\n' + said + '\n' + note)
     finish()
   }
   function finish() {
@@ -238,7 +239,7 @@ export function Patch({
         )}
         {(!split || !right) && <span>{r}</span>}
         {(!split || right) && <span>{s}</span>}
-        {!hunk && (r != null || s != null) && (
+        {annotate && !hunk && (r != null || s != null) && (
           <button
             title={tr('note') + (remark ? ' · ' + tr('noteRange') : '')}
             data-id="noteLine"

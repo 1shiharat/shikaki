@@ -1,3 +1,4 @@
+const writing = require('./writing.ts') as import('./writing').Writing
 const fs = require('node:fs'),
   assert = require('node:assert/strict'),
   path = require('node:path')
@@ -7,7 +8,7 @@ s.project(home)
 require('./fixtureTrust.ts')(s, home)
 s.add(1, 'user', '  text\n🙂  ')
 s.db.close()
-const env = { ...process.env, HOME: home, SHIKAKI_HOME: home }
+const env = { ...process.env, SHIKAKI_CLI_PATH: '', SHIKAKI_TEST_AI: '1', HOME: home, SHIKAKI_HOME: home }
 const args = ['.', '--user-data-dir=' + home, '--disable-background-networking']
 const launch = () => (require('playwright') as typeof import('playwright'))._electron.launch({ args, env })
 async function test() {
@@ -15,7 +16,7 @@ async function test() {
   try {
     const w = await app.firstWindow()
     const draft = '  再起動 🙂\n続き  '
-    await w.locator('.composer textarea').fill(draft)
+    await writing(w).fill(draft)
     await require('./until.ts')(
       w,
       async (t: string) => (await window.shikaki.call('state')).draft === t,
@@ -26,7 +27,7 @@ async function test() {
     const code = await new Promise((resolve) => second.on('exit', resolve))
     clearTimeout(timer)
     assert.equal(code, 0)
-    assert.equal(await w.locator('.composer textarea').inputValue(), draft)
+    assert.equal(await writing(w).inputValue(), draft)
     const processRef = app.process()
     const exit = new Promise((ok) => processRef.once('exit', ok))
     processRef.kill('SIGKILL')
@@ -34,11 +35,7 @@ async function test() {
     app = await launch()
     const next = await app.firstWindow()
     await next.locator('article.user').waitFor()
-    await require('./until.ts')(
-      next,
-      (t: string) => document.querySelector<HTMLInputElement>('.composer textarea')?.value === t,
-      draft
-    )
+    await writing(next).until((x) => x === draft)
     assert.equal(
       await next.evaluate(async () => (await window.shikaki.call('state')).messages[0].body),
       '  text\n🙂  '
@@ -54,7 +51,7 @@ async function test() {
       async (value: string) => (await window.shikaki.call('state')).draft === value,
       newer
     )
-    assert.equal(await next.locator('.composer textarea').inputValue(), newer)
+    assert.equal(await writing(next).inputValue(), newer)
     console.log('single instance, hard restart, exact Unicode and whitespace OK')
   } finally {
     await app.close().catch(() => {})

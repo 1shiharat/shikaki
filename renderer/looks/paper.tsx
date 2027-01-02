@@ -2,12 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { MonitorSmartphone } from 'lucide-react'
 import { tr } from '../i18n'
 import { openMenu } from '../shell/menu'
-import { LookDock } from './dock'
 import { closePaper, paperOf, showPaper, type Paper } from './papers'
-import { Pictures } from './pictures'
+import { PanelOver } from './over'
 import { usePlaced } from './place'
 import { empty } from './source'
-import { look, onLooks, useLooking } from './store'
+import { look, onLooks, onSaid, useLooking } from './store'
 
 const widths = [
   [undefined, 'wideFit'],
@@ -15,16 +14,6 @@ const widths = [
   [820, 'wideTablet'],
   [390, 'widePhone']
 ] as const
-/** From the folder of one file to another one. */
-export function between(from: string, to: string) {
-  const start = from.split('/').slice(0, -1)
-  const end = to.split('/')
-  while (start.length && end.length > 1 && start[0] === end[0]) {
-    start.shift()
-    end.shift()
-  }
-  return [...start.map(() => '..'), ...end].join('/')
-}
 /** A file the way it looks, to be changed there. Everything that is changed goes into its text at once. */
 export function PaperView({
   sid,
@@ -50,7 +39,10 @@ export function PaperView({
   const nothing = useMemo(() => empty(paper?.base ?? body), [paper?.base])
   const ready = !!paper?.ready
   const looking = useLooking({ sid, paper: paper?.id ?? -1 })
+  // Words that are still being written there would be gone with it.
+  const busy = !!looking?.state.typing && !!paperOf(sid, file)?.ready
   useEffect(() => {
+    if (busy) return
     let live = true
     // What a person types into the same file elsewhere arrives in many small pieces.
     const own = paperOf(sid, file)
@@ -70,7 +62,7 @@ export function PaperView({
       live = false
       clearTimeout(timer)
     }
-  }, [sid, file, body])
+  }, [sid, file, body, busy])
   const latest = useRef({ save, leave })
   latest.current = { save, leave }
   useEffect(
@@ -81,8 +73,15 @@ export function PaperView({
           setPaper(undefined)
           setFailed(true)
         }
-        if (state?.key === 'save') latest.current.save()
-        if (state?.key === 'leave') latest.current.leave()
+      }),
+    [paper]
+  )
+  useEffect(
+    () =>
+      onSaid((said) => {
+        if (!paper || said.paper !== paper.id) return
+        if (said.say === 'save') latest.current.save()
+        if (said.say === 'leave') latest.current.leave()
       }),
     [paper]
   )
@@ -94,7 +93,6 @@ export function PaperView({
     placed: (by) => look({ sid, paper: paper!.id }, { do: 'scale', by })
   })
   const at = { sid, paper: paper?.id ?? -1 }
-  const state = looking?.state
   return (
     <div className="paperPane">
       <div className="browserSurface paperSurface" ref={surface} data-live={visible}>
@@ -127,47 +125,31 @@ export function PaperView({
           {tr('paperMissed').replace('{n}', () => String(paper.missed))}
         </div>
       )}
-      {ready && state && (
-        <LookDock
-          looked={state}
-          lead={tr(nothing ? 'paperEmpty' : 'lookLead')}
-          send={(command) => look(at, command)}
-          pictures={
-            name ? (
-              <Pictures
-                sid={sid}
-                choose={(target) => {
-                  const path = between(name, target)
-                  look(at, { do: 'picture', src: encodeURI(path), name: path })
-                }}
-              />
-            ) : undefined
-          }
-        >
-          <div className="lookFoot">
-            <small className="grow">{tr('paperNote')}</small>
-            <button
-              data-id="paperWide"
-              title={tr('paperWidth')}
-              onClick={(e) =>
-                openMenu(
-                  e,
-                  widths.map(([size, label]) => ({
-                    label: tr(label),
-                    id: 'wide-' + (size ?? 'fit'),
-                    hint: size ? size + ' px' : undefined,
-                    checked: wide === size,
-                    run: () => setWide(size)
-                  }))
-                )
-              }
-            >
-              <MonitorSmartphone />
-              {wide ? wide + ' px' : tr('wideFit')}
-            </button>
-          </div>
-        </LookDock>
+      {ready && looking && (
+        <div className="paperFoot">
+          <small className="grow">{tr(nothing ? 'paperEmpty' : 'paperNote')}</small>
+          <button
+            data-id="paperWide"
+            title={tr('paperWidth')}
+            onClick={(e) =>
+              openMenu(
+                e,
+                widths.map(([size, label]) => ({
+                  label: tr(label),
+                  id: 'wide-' + (size ?? 'fit'),
+                  hint: size ? size + ' px' : undefined,
+                  checked: wide === size,
+                  run: () => setWide(size)
+                }))
+              )
+            }
+          >
+            <MonitorSmartphone />
+            {wide ? wide + ' px' : tr('wideFit')}
+          </button>
+        </div>
       )}
+      {paper && looking && <PanelOver {...{ at, surface, round }} shown={ready} />}
     </div>
   )
 }

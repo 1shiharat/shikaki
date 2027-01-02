@@ -1,9 +1,11 @@
+const writing = require('./writing.ts') as import('./writing').Writing
 const picture = require('./picture.ts')
 const { _electron } = require('playwright') as typeof import('playwright')
 const fs = require('node:fs') as typeof import('node:fs')
 const path = require('node:path') as typeof import('node:path')
 const http = require('node:http') as typeof import('node:http')
 const assert: typeof import('node:assert/strict') = require('node:assert/strict')
+const { noteLayer, writeNote } = require('./noteLayer.ts') as import('./noteLayer').NoteLayers
 type Host = import('electron').WebContentsView
 
 /** Pages that leave nothing behind, and pages of a project under work: errors, new files, their words. */
@@ -102,6 +104,8 @@ async function main() {
       ],
       env: {
         ...process.env,
+        SHIKAKI_CLI_PATH: '',
+        SHIKAKI_TEST_AI: '1',
         LANG: 'ja_JP.UTF-8',
         HOME: home,
         SHIKAKI_HOME: home,
@@ -122,7 +126,7 @@ async function main() {
   const tabs = () => w.locator('.tabStrip [data-tab=browser]')
   const pane = () => w.locator('.browserPane:not([hidden])')
   const field = () => pane().locator('.browser-url')
-  const draft = () => w.locator('.composer textarea').inputValue()
+  const draft = () => writing(w).inputValue()
   const until = async <T>(read: () => Promise<T>, right: (value: T) => boolean, what: string) => {
     let last: T | undefined
     for (let i = 0; i < 80; i++) {
@@ -208,6 +212,13 @@ async function main() {
     await shot('secret-page')
     await id('askOnce').click()
     await shows('#state', 'notify granted')
+    // What is written on it stays in memory as long as it does.
+    await id('pickElement').click()
+    const layer = await noteLayer(app)
+    await writeNote(layer, { x: 60, y: 60 }, 'moonflower wish')
+    assert.equal(await layer.locator('.noteBar .noteCount').innerText(), '1')
+    await id('pickElement').click()
+    await w.locator('[data-id=pickElement][aria-pressed=false]').waitFor()
     await click('#file')
     await w.locator('.toast', { hasText: 'petals.csv' }).waitFor()
     // The system remembers where a file came from. For this one it must not.

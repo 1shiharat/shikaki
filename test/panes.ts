@@ -27,6 +27,8 @@ async function main() {
     args: ['.', '--user-data-dir=' + home, '--disable-background-networking'],
     env: {
       ...process.env,
+      SHIKAKI_CLI_PATH: '',
+      SHIKAKI_TEST_AI: '1',
       LANG: 'ja_JP.UTF-8',
       HOME: home,
       SHIKAKI_HOME: home,
@@ -215,13 +217,13 @@ async function main() {
 
     // What is not saved stays open next to what comes back.
     await tab('hours.md').click()
-    await page.locator('.cm-content').click()
+    await page.locator('.editorPane .cm-content').click()
     await page.keyboard.type('Draft ')
     await tab('rooms.md').click()
     await tab('rooms.md').click({ button: 'middle' })
     await open('docs/words.md')
     await id('treeToggle').click()
-    await page.locator('.cm-content').click()
+    await page.locator('.editorPane .cm-content').click()
     await page.keyboard.type('Open ')
     await page.waitForTimeout(200)
     await page.keyboard.press(command + '+Shift+a')
@@ -231,13 +233,16 @@ async function main() {
     const back = await tabs()
     assert.deepEqual([...back].sort(), [...all, 'words.md'].sort())
     await tab('hours.md').click()
-    assert.match(await page.locator('.tabGroup').nth(1).locator('.cm-content').innerText(), /Draft/)
+    assert.match(
+      await page.locator('.tabGroup').nth(1).locator('.editorPane .cm-content').innerText(),
+      /Draft/
+    )
     await page.locator('.toast button', { hasText: '元に戻す' }).first().click()
     await until(async () => (await page.locator('.tabGroup').count()) === 1, 'Not undone')
 
     for (const name of ['hours.md', 'words.md']) {
       await tab(name).click()
-      await page.locator('.cm-content').click()
+      await page.locator('.editorPane .cm-content').click()
       await page.keyboard.press(command + '+s')
     }
     await until(async () => !(await page.locator('.tabChip .editedDot').count()), 'Not saved')

@@ -146,7 +146,14 @@ export async function overwriteDocument(run: Run, sid: number, file: string) {
 export function forgetDocument(sid: number, file: string) {
   if (documents.delete(documentKey(sid, file))) publish()
 }
-export async function saveDocument(run: Run, doc: Document) {
+type Ready = (doc: Document) => Promise<Document | undefined>
+let ready: Ready = (doc) => Promise.resolve(doc)
+/** Something that has the last word about a text before it is written, and can keep it from being written. */
+export const beforeSaving = (fn: Ready) => void (ready = fn)
+export const readyToSave = (doc: Document) => (doc.kind === 'text' ? ready(doc) : Promise.resolve(doc))
+export async function saveDocument(run: Run, wanted: Document) {
+  const doc = await readyToSave(wanted)
+  if (!doc) return false
   const { sid, file, body, original } = doc
   let version = doc.version
   if (version) {

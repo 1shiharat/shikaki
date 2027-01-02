@@ -22,7 +22,9 @@ import {
   Settings,
   ShieldAlert,
   ShieldCheck,
+  Check,
   Square,
+  SquareSlash,
   SquarePen,
   Sparkles,
   SquareTerminal,
@@ -33,6 +35,8 @@ import {
   Zap,
   Unplug
 } from 'lucide-react'
+import type { FileRef } from './waiting'
+import { mostFiles } from '../../shared/attachments'
 import type { Room } from '../../shared/bots'
 import type { Run, Snapshot, Thread } from '../../shared/model'
 import { hasScreen } from '../../core/agents/ownScreen'
@@ -50,19 +54,22 @@ import { carries, filesOf } from '../shell/dragOut'
 import { openMenu } from '../shell/menu'
 import { toast } from '../shell/toast'
 import { keyLabel } from '../shell/tooltip'
-import { asPrompt, kinds } from '../playbooks/content'
+import { asPrompt, kinds, readSteps } from '../playbooks/content'
+import { WritingField, type Hand } from '../writing/field'
 import { useNextWords } from './nextWords'
 import { RemarkList } from './remarkList'
 import { changeRemarks, useRemarks } from './remarks'
 import { ReviewDialog } from './review'
+import { choose, chooseNamed, leave, recall, useChosen, useSkills } from '../skills/chosen'
+import { SkillPicker } from '../skills/picker'
+import { finds, folded } from '../../core/skills/search'
 import type { Release } from '../../core/playbooks/library'
 import type { Checkout } from '../../shared/worktree'
+import { sortModes } from '../../shared/modes'
 import { AccessChip } from '../sessions/access'
 import { folderName } from '../sidebar/rows'
 
 const { call } = window.shikaki
-export type FileRef = { id: string; name: string; src?: string }
-export const attachmentLimit = 5
 /** The systems whose own tool for cutting out a part of the screen is used. */
 export const canGrab = /^(?:Mac|Win)/.test(navigator.platform)
 /** The most a goal may use, in tokens. */
@@ -79,6 +86,7 @@ const commands = {
   settings: Settings
 }
 const reasons = {
+  ai: 'gateNoAI',
   halted: 'gateHalted',
   login: 'gateLogin',
   role: 'gateRole',
@@ -96,6 +104,7 @@ const reasons = {
 /** Fixed words from the rules. Anything else in a detail is a name and is shown as it is. */
 const details: Record<string, string> = { network: 'gateNetwork', trust: 'untrusted', personal: 'personal' }
 const partKey = (x: Release) => 'part:' + x.digest
+const skillKey = (ref: string) => 'skill:' + ref
 const botKey = (id: number) => 'bot:' + id
 const everyone = 'bot:all'
 const agentKey = (name: string) => 'agent:' + name
@@ -131,7 +140,7 @@ export function Composer(props: Props) {
   const { snapshot, thread, room, run, body, write, files, setFiles, send, execute, recording, talk } = props
   const talking = talk.phase !== 'idle'
   const sid = thread.id
-  const input = useRef<HTMLTextAreaElement>(null)
+  const input = useRef<Hand>(null)
   const list = useRef<HTMLDivElement>(null)
   const [hits, setHits] = useState<string[]>([])
   const [index, setIndex] = useState(0)
@@ -144,6 +153,7 @@ export function Composer(props: Props) {
   const bots = snapshot.bots.filter((x) => (room ? room.bots.includes(x.id) : x.id !== thread.bot))
   const target = room ? undefined : bots.find((x) => x.id === chosen)
   const [reviewing, review] = useState(false)
+  const [picking, pickSkill] = useState(false)
   const [starting, start] = useState(false)
   const busy = room ? room.busy.length > 0 : snapshot.running.includes(sid)
   const gate = snapshot.gate
@@ -159,10 +169,7 @@ export function Composer(props: Props) {
     let live = true
     void call('library', { sid, command: { action: 'list' } })
       .then(({ entries, active }) => {
-        if (live)
-          setParts(
-            entries.filter((x) => active.includes(x.digest) && (x.kind === 'skill' || x.kind === 'playbook'))
-          )
+        if (live) setParts(entries.filter((x) => active.includes(x.digest) && x.kind === 'playbook'))
       })
       .catch(() => {
         if (live) setParts([])
@@ -171,6 +178,8 @@ export function Composer(props: Props) {
       live = false
     }
   }, [sid, slash])
+  const given = useChosen(sid)
+  const { skills, gone } = useSkills(slash || given.length > 0, given)
   useEffect(() => {
     let live = true
     setIndex(0)
@@ -197,6 +206,8 @@ export function Composer(props: Props) {
   // Claude Code takes its commands away together with its tools.
   const pursues = thread.provider === 'codex' || (thread.provider === 'claude' && snapshot.access !== 'read')
   const pursue = !room && ['claude', 'codex'].includes(thread.provider)
+  const plans =
+    pursue || (!room && !!sortModes(snapshot.traits.find((x) => x.id === 'mode')?.options ?? []).plan)
   // These two ask for more in the app, and are there before the agent has told what it knows.
   const asked: Snapshot['commands'] =
     !pursues || room
@@ -220,7 +231,7 @@ export function Composer(props: Props) {
   const next = useNextWords(sid, {
     on: props.foresee && !room && !snapshot.question,
     busy,
-    empty: !body && !remarks.length && !files.length && !aiming && !target && !talking
+    empty: !body && !remarks.length && !files.length && !given.length && !aiming && !target && !talking
   })
   const planning = snapshot.chosen.mode === 'plan'
   const called = token?.toLocaleLowerCase() ?? ''
@@ -243,6 +254,16 @@ export function Composer(props: Props) {
       ? []
       : slash
         ? [
+            ...(skills ?? [])
+              .filter((x) => x.enabled && x.usable && finds(typed, x.name, x.description, ...x.tags))
+              .sort(
+                (a, b) =>
+                  +folded(b.name).startsWith(folded(typed)) - +folded(a.name).startsWith(folded(typed)) ||
+                  b.used - a.used ||
+                  a.name.localeCompare(b.name)
+              )
+              .slice(0, 30)
+              .map((x) => skillKey(x.ref)),
             ...parts
               .filter((x) => (x.name + ' ' + x.description).toLocaleLowerCase().includes(typed))
               .map(partKey),
@@ -264,11 +285,12 @@ export function Composer(props: Props) {
   const add = (next: FileRef[]) =>
     setFiles((old) => {
       const all = [...old, ...next.filter((x) => !old.some((y) => y.id === x.id))]
-      if (all.length > attachmentLimit) toast(tr('attachLimit'))
-      return all.slice(0, attachmentLimit)
+      if (all.length > mostFiles) toast(tr('attachLimit'))
+      return all.slice(0, mostFiles)
     })
   async function pick(item: string) {
     const part = parts.find((x) => partKey(x) === item)
+    const skill = slash && skills?.find((x) => skillKey(x.ref) === item)
     const bot = slash ? undefined : bots.find((x) => botKey(x.id) === item)
     const name = item === everyone ? all : room && bot ? bot.name : ''
     if (bot?.paused) return
@@ -278,9 +300,14 @@ export function Composer(props: Props) {
       write((old) => old.slice(0, old.lastIndexOf('@')))
       aim(false)
       hand(bot.id)
+    } else if (skill) {
+      if (choose(sid, skill)) write('')
     } else if (part) {
       const done = await run('library', { sid, command: { action: 'use', hash: part.digest, input: '' } })
-      if (done) write(asPrompt(part) + '\n')
+      if (done) {
+        write(asPrompt(part) + '\n')
+        void chooseNamed(sid, readSteps(part.body)?.skills ?? [])
+      }
     } else if (item === agentKey('goal')) {
       write('')
       aim(true)
@@ -305,7 +332,7 @@ export function Composer(props: Props) {
   }
   function images(data: DataTransfer) {
     const found = [...data.files].filter((x) => x.type.startsWith('image/'))
-    for (const image of found.slice(0, attachmentLimit)) {
+    for (const image of found.slice(0, mostFiles)) {
       const reader = new FileReader()
       reader.onload = async () => {
         const file = await run('paste', { sid, data: String(reader.result) })
@@ -329,8 +356,10 @@ export function Composer(props: Props) {
     if (file) add([file])
     input.current?.focus()
   }
-  const wants = !!body.trim() || remarks.length > 0
-  const canSend = wants && (!blocked || !!target) && !props.sending && !starting
+  // A goal is words only.
+  const wants = !!body.trim() || remarks.length > 0 || (given.length > 0 && !aiming)
+  const lost = !aiming && given.some((x) => gone(x.ref))
+  const canSend = wants && !lost && (!blocked || !!target) && !props.sending && !starting
   async function submit(interrupt = false) {
     if (target) {
       if (await send(false, target.id)) hand(undefined)
@@ -370,7 +399,7 @@ export function Composer(props: Props) {
         if (!paths.length && !e.dataTransfer.types.includes('Files')) return
         e.preventDefault()
         if (paths.length) {
-          for (const path of paths.slice(0, attachmentLimit)) {
+          for (const path of paths.slice(0, mostFiles)) {
             const file = await run('reference', { sid, file: path })
             if (!file) break
             add([file])
@@ -381,24 +410,34 @@ export function Composer(props: Props) {
       }}
     >
       {items.length > 0 && (
-        <div className="suggestions" role="listbox" ref={list} aria-label={tr(slash ? 'command' : 'files')}>
+        <div
+          className="suggestions"
+          id="suggestions"
+          role="listbox"
+          ref={list}
+          aria-label={tr(slash ? 'command' : 'files')}
+        >
           {items.map((x, i) => {
             const bot = !slash && found.find((y) => botKey(y.id) === x)
             const part = slash ? parts.find((y) => partKey(y) === x) : undefined
+            const skill = slash ? skills?.find((y) => skillKey(y.ref) === x) : undefined
             const command = slash ? offered.find((y) => agentKey(y.name) === x) : undefined
             const Icon = command
-              ? Sparkles
-              : x === everyone
-                ? UsersRound
-                : part
-                  ? kinds[part.kind]
-                  : slash
-                    ? commands[x as keyof typeof commands]
-                    : File
+              ? SquareSlash
+              : skill
+                ? Sparkles
+                : x === everyone
+                  ? UsersRound
+                  : part
+                    ? kinds[part.kind]
+                    : slash
+                      ? commands[x as keyof typeof commands]
+                      : File
             const at = x.lastIndexOf('/') + 1
             return (
               <button
                 key={x}
+                id={'suggestion' + i}
                 role="option"
                 aria-selected={i === index}
                 aria-disabled={!!bot && bot.paused}
@@ -417,6 +456,12 @@ export function Composer(props: Props) {
                   <>
                     <b className="clip">{all}</b>
                     <small className="clip">{tr('roomAllHelp')}</small>
+                  </>
+                ) : skill ? (
+                  <>
+                    <b className="clip">{skill.name}</b>
+                    <small className="clip">{skill.description || tr('skill')}</small>
+                    {given.some((y) => y.ref === skill.ref) && <Check aria-label={tr('skillChosen')} />}
                   </>
                 ) : part ? (
                   <>
@@ -458,6 +503,11 @@ export function Composer(props: Props) {
               )
               .join('\n')}
           </span>
+          {gate.reasons.some((x) => x.code === 'ai') && (
+            <button data-id="gateConnect" onClick={() => execute('aiAccounts')}>
+              {tr('connectAI')}
+            </button>
+          )}
           {gate.reasons.some((x) => x.code === 'login') && (
             <button data-id="gateLogin" onClick={() => execute('signIn')}>
               {tr('org')}
@@ -497,6 +547,16 @@ export function Composer(props: Props) {
           {...{ sid, run }}
         />
       )}
+      {picking && (
+        <SkillPicker
+          {...{ sid }}
+          manage={() => execute('library')}
+          close={() => {
+            pickSkill(false)
+            requestAnimationFrame(() => input.current?.focus())
+          }}
+        />
+      )}
       {talking ? <TalkGlow talk={talk} /> : null}
       <TalkNotice talk={talk} />
       <Tray {...{ snapshot, thread, room, run, busy, execute }} checkout={props.checkout} handed={!!target} />
@@ -505,6 +565,7 @@ export function Composer(props: Props) {
         data-recording={recording}
         data-aiming={aiming}
         data-talking={talking ? (talk.draft ? 'draft' : 'on') : undefined}
+        data-next={!!next.words}
       >
         {aiming && (
           <div className="aimBar">
@@ -547,8 +608,34 @@ export function Composer(props: Props) {
             </button>
           </div>
         )}
-        {files.length > 0 && (
+        {files.length + given.length > 0 && (
           <div className="attachments">
+            {given.map((x) => {
+              const card = skills?.find((y) => y.ref === x.ref)
+              const missing = gone(x.ref)
+              return (
+                <span
+                  className="attachment skillChip"
+                  key={x.ref}
+                  data-gone={missing}
+                  title={card?.description || card?.name || x.name}
+                >
+                  <Sparkles />
+                  <span className="clip">{card?.name ?? x.name}</span>
+                  {missing && <small>{tr('skillGone')}</small>}
+                  <button
+                    className="iconButton"
+                    title={tr('skillLeave')}
+                    onClick={() => {
+                      leave(sid, x.ref)
+                      input.current?.focus()
+                    }}
+                  >
+                    <X />
+                  </button>
+                </span>
+              )
+            })}
             {files.map((f) => (
               <span className="attachment" key={f.id} title={f.name}>
                 {f.src ? <img alt="" src={f.src} /> : <Paperclip />}
@@ -582,12 +669,11 @@ export function Composer(props: Props) {
             Tab
           </button>
         )}
-        <textarea
+        <WritingField
           ref={input}
-          rows={1}
-          data-next={!!next.words}
-          aria-label={tr('ask')}
-          placeholder={
+          sid={sid}
+          label={tr('ask')}
+          hint={
             talking
               ? talkHint(talk)
               : next.words ||
@@ -608,15 +694,24 @@ export function Composer(props: Props) {
                   .replace('{name}', target?.name ?? '')
           }
           value={body}
-          onPaste={(e) => {
-            if (images(e.clipboardData)) e.preventDefault()
-          }}
-          onChange={(e) => {
-            write(e.target.value)
+          write={(text) => {
+            write(text)
             setIndex(0)
           }}
-          onKeyDown={(e) => {
-            if (e.nativeEvent.isComposing) return
+          keys={props.keys}
+          names={[
+            ...files.map((x) => '@' + x.name),
+            ...(room ? [...bots.map((x) => '@' + x.name), '@' + all] : []),
+            ...offered.map((x) => '/' + x.name)
+          ]}
+          list={
+            items.length
+              ? { id: 'suggestions', option: 'suggestion' + Math.min(index, items.length - 1) }
+              : undefined
+          }
+          onPaste={images}
+          passes={(data) => data.types.includes('Files') || carries(data, sid)}
+          onKey={(e) => {
             if (
               items.length &&
               !e.shiftKey &&
@@ -653,12 +748,14 @@ export function Composer(props: Props) {
               hand(undefined)
               return aim(false)
             }
+            if (e.key === 'Backspace' && !body && !e.repeat && given.length)
+              return leave(sid, given.at(-1)!.ref)
             if (e.key === 'Backspace' && !body && target) return hand(undefined)
             if (e.key === 'ArrowUp' && !body) {
-              const request = snapshot.messages.findLast((m) => m.role === 'user' || m.role === 'added')?.body
+              const request = snapshot.messages.findLast((m) => m.role === 'user' || m.role === 'added')
               if (request) {
                 e.preventDefault()
-                write(request.replace(/\n📎 [^\n]*$/, ''))
+                write(recall(sid, request, true))
               }
             }
             if (e.key === 'Enter' && !e.shiftKey) {
@@ -680,7 +777,7 @@ export function Composer(props: Props) {
                   label: tr('attach'),
                   detail: tr('attachHelp'),
                   icon: <Paperclip />,
-                  disabled: files.length >= attachmentLimit,
+                  disabled: files.length >= mostFiles,
                   run: () => void run('attach', { sid }).then((found) => add(found || []))
                 },
                 canGrab && {
@@ -688,8 +785,16 @@ export function Composer(props: Props) {
                   label: tr('grabPart'),
                   detail: tr('grabPartHelp'),
                   icon: <Scan />,
-                  disabled: files.length >= attachmentLimit,
+                  disabled: files.length >= mostFiles,
                   run: () => void grab()
+                },
+                {
+                  id: 'skillMenu',
+                  label: tr('skillPick'),
+                  detail: tr('skillPickHelp'),
+                  icon: <Sparkles />,
+                  disabled: aiming,
+                  run: () => pickSkill(true)
                 },
                 bots.length > 0 && {
                   id: 'handMenu',
@@ -701,8 +806,8 @@ export function Composer(props: Props) {
                     input.current?.focus()
                   }
                 },
-                pursue && '-',
-                pursue && {
+                plans && '-',
+                plans && {
                   id: 'planFirst',
                   label: tr('planFirst'),
                   detail: tr(snapshot.access === 'read' ? 'needsEdit' : 'planFirstHelp'),
@@ -766,6 +871,7 @@ export function Composer(props: Props) {
           {!target && !room && (
             <ModelBar
               manageAccounts={props.manageAccounts}
+              connect={() => execute('providers')}
               key={sid + 'model'}
               {...{ thread, snapshot, run, busy }}
             />

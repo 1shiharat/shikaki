@@ -13,7 +13,8 @@ import { Resting } from './bots/resting'
 import { RoomForm, RoomHeader } from './bots/room'
 import { usePageNews } from './browser/news'
 import { Sources } from './conversation/sources'
-import { Composer, type FileRef } from './conversation/composer'
+import { Composer } from './conversation/composer'
+import * as waiting from './conversation/waiting'
 import { Conversation } from './conversation/conversation'
 import { Header } from './conversation/header'
 import { ChatTabs } from './conversation/tabs'
@@ -27,13 +28,15 @@ import { langs, language, locale, tr } from './i18n'
 import { useTalk } from './voice/useTalk'
 import { InboxPage } from './inbox/page'
 import { PlacePage } from './knowledge/place'
+import { treesOf } from './knowledge/placeCode'
 import { useLearned } from './knowledge/learned'
 import { hasScheduleDraft } from './sessions/chatSchedule'
-import { useDraftPersistence } from './sessions/persistence'
+import { addToHidden, useDraft, useDraftPersistence } from './sessions/persistence'
 import type { Room } from '../shared/bots'
+import { density } from '../shared/theme'
 import { local } from '../core/browser/address'
 import { ownPane, paneOf, type CommandKind } from '../core/work/commands'
-import { init, useTheme } from './settings/preferences'
+import { init, Spacing, useTheme } from './settings/preferences'
 import { UpdateBadge } from './settings/updates'
 import { LaunchSide, TrustFolder } from './shell/launch'
 import { useNotices } from './shell/notices'
@@ -49,14 +52,17 @@ import { leaveOwn, openOwn, OwnScreen, useCameBack } from './conversation/ownScr
 import { splitActs, tellSplit, type SplitAct } from './files/split'
 import { changeRemarks, readRemarks } from './conversation/remarks'
 import { withRemarks } from '../core/text/remarks'
+import { changeChosen, onlySkills, readChosen } from './skills/chosen'
 import { preferencesStore as storage } from './shell/preferences'
 import { Resizer } from './shell/resizer'
+import { verify } from './shell/controls'
 import { toast, ToastHost } from './shell/toast'
 import { keyLabel, TooltipHost } from './shell/tooltip'
 import { usePresence } from './shell/usePresence'
 import { useShell, isGlobalPage, isPage, sidebarLimits } from './shell/useShell'
 import { useStudio } from './shell/useStudio'
 import { Checklist, Mark, Welcome } from './shell/welcome'
+import { arrive, keep } from './organization/arrived'
 import { Foot } from './sidebar/foot'
 import { everyTalk, treeRows } from './sidebar/rows'
 import { readOrder } from './sidebar/order'
@@ -68,13 +74,20 @@ import { freshPanes, WorkArea } from './workspace/area'
 import { useTerminalNews } from './files/terminalNews'
 import * as tabs from './workspace/model'
 import { readArea, updateArea, useArea } from './workspace/useArea'
+import { copyNotes, takeNotes } from './notes/take'
+import { seesPictures } from '../shared/attachments'
 import { along, before, visit } from './workspace/trail'
+import { focusWriting, takesWords } from './writing/focus'
 
 const { call, listen } = window.shikaki
 document.documentElement.dataset.platform = navigator.platform.startsWith('Mac') ? 'mac' : 'other'
-type Saved = { sid: number; body: string; files: FileRef[]; buffers: unknown }
+type Saved = { sid: number; body: string; files: waiting.WaitingFiles; buffers: unknown }
 const restored = JSON.parse(sessionStorage.getItem('workspace') || 'null') as Saved | null
-if (restored) restoreBuffers(restored.buffers)
+if (restored) {
+  restoreBuffers(restored.buffers)
+  waiting.restoreFiles(restored.files)
+}
+waiting.beginFiles()
 
 function App() {
   const [, setLocale] = useState(locale)
@@ -101,15 +114,19 @@ function App() {
   const [rooming, setRooming] = useState<{ room?: Room }>()
   const [recording, setRecording] = useState(false)
   const [sending, setSending] = useState(false)
-  const [draft, setDraft] = useState('')
   // Text meant for a conversation that is only now being opened.
   const pendingNote = useRef<{ sid: number; value: string }>(undefined)
-  const [files, setFiles] = useState<FileRef[]>([])
   const [jumpTo, setJumpTo] = useState<{ id: number; at: number }>()
   const [line, setLine] = useState<{ file: string; line?: number; at: number }>()
   const thread = snapshot?.t ?? undefined
   const sid = thread?.id ?? 0
+  const files = waiting.useFiles(sid)
   const current = useRef(0)
+  const { draft, setDraft, left } = useDraft(sid, () => {
+    if (restored?.sid === sid && sessionStorage.getItem('workspace')) return restored.body
+    const local = storage.getItem(`draft:${sid}`)
+    return storage.getItem(`unsaved:${sid}`) && local !== null ? local : (snapshot?.draft ?? local ?? '')
+  })
   const { area, update } = useArea(sid)
   const ownSplit = useOwnSplit(sid)
   const folders = useMemo(() => snapshot?.projects.map((p) => p.id).join() || '', [snapshot?.projects])
@@ -119,7 +136,7 @@ function App() {
   const { pull, setPull } = usePull(sid, ready && checkout?.upstream ? checkout.branch : '')
   const annotate = (value: string) => {
     setDraft((old) => (old.trim() ? old.replace(/\s*$/, '\n\n') : '') + value + '\n')
-    document.querySelector<HTMLTextAreaElement>('.composer textarea')?.focus()
+    focusWriting()
   }
 
   useEffect(() => {
@@ -135,16 +152,24 @@ function App() {
     storage.setItem('options', JSON.stringify(value))
   }
   const chosen = useTheme(preferences)
+  const theme: typeof chosen = useMemo(
+    () => (snapshot?.distributionTheme ? JSON.parse(snapshot.distributionTheme) : chosen),
+    [chosen, snapshot?.distributionTheme]
+  )
+  const spacing = useMemo(
+    () => ({ dense: density(theme.space), size: theme.size || 14 }),
+    [theme.space, theme.size]
+  )
   useLayoutEffect(() => {
-    const theme = snapshot?.distributionTheme ? JSON.parse(snapshot.distributionTheme) : chosen
     const root = document.documentElement
-    root.style.fontSize = (theme.size || 14) + 'px'
+    root.style.fontSize = spacing.size + 'px'
+    root.style.setProperty('--dense', String(spacing.dense))
     for (const [key, value] of Object.entries(theme))
       if (key !== 'terminal') root.style.setProperty('--' + key, value + (key === 'space' ? 'px' : ''))
     // Shadows and native controls need to know which side of the scale the theme is on.
     root.dataset.scheme = parseInt(String(theme.bg).slice(1, 3), 16) < 128 ? 'dark' : 'light'
     document.body.classList.toggle('reduce', !!preferences.reduce)
-  }, [chosen, preferences.reduce, snapshot?.distributionTheme])
+  }, [theme, spacing, preferences.reduce])
 
   const visited = useRef<{ items: number[]; index: number }>({ items: [], index: -1 })
   useEffect(() => {
@@ -158,24 +183,55 @@ function App() {
       state.index = state.items.length - 1
     }
     const previous = restored?.sid === sid && sessionStorage.getItem('workspace') ? restored : undefined
-    const local = storage.getItem(`draft:${sid}`)
-    setDraft(
-      previous?.body ??
-        (storage.getItem(`unsaved:${sid}`) && local !== null ? local : (snapshot?.draft ?? local ?? ''))
-    )
     const note = pendingNote.current
     if (note?.sid === sid) addToDraft(note.value)
     pendingNote.current = undefined
-    setFiles(previous?.files ?? [])
     if (previous) sessionStorage.removeItem('workspace')
     if (sid && !performance.getEntriesByName('chat-ready').length)
       requestAnimationFrame(() => performance.mark('chat-ready'))
     return listen((...[kind, data]) => {
       if (kind === 'note' && data.sid === sid) annotate(data.value)
-      if (kind === 'attachImage' && data.sid === sid) setFiles((old) => [...old, data.file].slice(0, 5))
+      if (kind === 'attachImage') waiting.addFiles(data.sid, [data.file])
     })
   }, [sid])
-  useDraftPersistence(sid, draft, (text) => toast(text, { kind: 'error' }))
+  const provider = thread?.provider ?? ''
+  // In a room every bot answers with its own AI.
+  const blind = !!provider && !seesPictures(provider) && !snapshot?.rooms.some((x) => x.id === sid)
+  const length = useRef(0)
+  length.current = draft.length
+  const resting = !!snapshot?.bots.find((x) => x.id === thread?.bot)?.paused
+  useEffect(
+    () =>
+      listen((...[kind, ready]) => {
+        if (kind !== 'notesReady') return
+        // Without an input there is no draft to put them into.
+        const taken =
+          ready.sid !== sid || resting
+            ? copyNotes(ready)
+            : takeNotes(
+                ready,
+                { files: waiting.readFiles(sid), length: length.current, provider, blind },
+                (text, added) => {
+                  waiting.addFiles(sid, added)
+                  if (!text) return
+                  if (current.current === sid) annotate(text)
+                  else void addToHidden(sid, text).catch(() => toast(tr('storageError'), { kind: 'error' }))
+                }
+              )
+        void taken.catch(() => toast(tr('noteNotTaken'), { kind: 'error' }))
+      }),
+    [sid, resting, provider, blind]
+  )
+  useLayoutEffect(() => {
+    // Windows draws the frame itself. It takes the side of the theme, or that of the computer without this mark.
+    const mark =
+      document.querySelector<HTMLMetaElement>('meta[name=theme-color]') ?? document.createElement('meta')
+    if (preferences.system && !snapshot?.distributionTheme) return mark.remove()
+    mark.name = 'theme-color'
+    mark.content = document.documentElement.dataset.scheme === 'dark' ? '#000000' : '#ffffff'
+    document.head.append(mark)
+  }, [chosen, preferences.system, snapshot?.distributionTheme])
+  useDraftPersistence(sid, draft, left, (text) => toast(text, { kind: 'error' }))
   useEffect(() => {
     const reveal = (e: Event) => {
       const { file, line } = (e as CustomEvent<{ file: string; line?: number }>).detail
@@ -317,6 +373,35 @@ function App() {
       }),
     []
   )
+  // Links for joining an organization lead to where they show what they are for. That is the first
+  // screen as long as nothing has been begun here, and the page of the organization after that.
+  const welcome = useRef(() => {})
+  const leading = useRef(false)
+  welcome.current = async () => {
+    if (leading.current || !snapshot) return
+    leading.current = true
+    try {
+      if (!(await run('openedLink', {}))) return
+      const first = !snapshot.projects.length && !snapshot.org
+      if (await (first ? shell.navigate('') : shell.navigate('org', 'join', '', true))) {
+        if (first) await run('guide', { mode: 'join' })
+        // Another one may have been opened while the question about unsent words was up.
+        arrive((await run('openedLink', {})) ?? '')
+      } else {
+        keep((await run('openedLink', {})) ?? '')
+        toast(tr('linkKept'), { action: { label: tr('openIt'), run: () => void welcome.current() } })
+      }
+    } finally {
+      leading.current = false
+    }
+  }
+  useEffect(() => {
+    if (!snapshot) return
+    void welcome.current()
+    return listen((...[kind]) => {
+      if (kind === 'openedLink') void welcome.current()
+    })
+  }, [!snapshot])
   function showPages() {
     toWork()
     const own = tabs.webTabs(area)
@@ -341,9 +426,17 @@ function App() {
       void reload()
       return toast(tr('keepForm'))
     }
-    try {
-      const state: Saved = { sid, body: draft, files, buffers: buffers() }
+    const keep = (bare: boolean) => {
+      const state: Saved = { sid, body: draft, files: waiting.packFiles(sid, bare), buffers: buffers() }
       sessionStorage.setItem('workspace', JSON.stringify(state))
+    }
+    try {
+      try {
+        keep(false)
+      } catch {
+        // Only what the pictures look like is missing then. The files themselves are kept elsewhere.
+        keep(true)
+      }
       void call('reloadView')
     } catch {
       toast(tr('storageError'), { kind: 'error' })
@@ -591,35 +684,53 @@ function App() {
     // An agent that listens while it works hears it at once. Others read it when they are done.
     send: async (body) => {
       const sent = files
+      const skills = readChosen(sid)
       const reaches = !!snapshot?.steers && snapshot.running.includes(sid)
-      if (!(await run('send', { sid, body, interrupt: reaches, files: sent.map((f) => f.id) }))) return false
-      setFiles((now) => now.filter((f) => !sent.some((x) => x.id === f.id)))
+      if (
+        !(await run('send', {
+          sid,
+          body,
+          interrupt: reaches,
+          files: sent.map((f) => f.id),
+          skills: skills.map((x) => x.ref)
+        }))
+      )
+        return false
+      changeChosen(sid, (old) => old.filter((x) => !skills.includes(x)))
+      waiting.dropFiles(sid, sent)
       return true
     },
     keep: (text) => setDraft((old) => old + (old && !/\s$/.test(old) ? ' ' : '') + text)
   })
   async function send(interrupt = false, bot?: number) {
     const notes = readRemarks(sid)
-    if (!(draft.trim() || notes.length) || sending) return false
-    const text = draft,
-      sent = files
+    const skills = readChosen(sid)
+    if (!(draft.trim() || notes.length || skills.length) || sending) return false
+    const text = draft
+    const target = bot ? snapshot?.bots.find((x) => x.id === bot)?.provider : undefined
+    const cannot = target ? !seesPictures(target) : !bot && blind
+    const pictures = files.some((x) => x.picture) && cannot
+    if (pictures && !(await verify(tr('askPictures'), true, tr('sendWords')))) return false
+    const sent = pictures ? files.filter((x) => !x.picture) : files
     setSending(true)
     if (!bot) talk.own.typed()
     try {
       if (
         !(await run('send', {
           sid,
-          body: withRemarks(notes, text),
+          body: draft.trim() || notes.length ? withRemarks(notes, text) : onlySkills(skills),
           interrupt,
           files: sent.map((f) => f.id),
+          skills: skills.map((x) => x.ref),
           bot
         }))
       )
         return false
       changeRemarks(sid, (old) => old.filter((x) => !notes.includes(x)))
+      waiting.dropFiles(sid, sent)
+      changeChosen(sid, (old) => old.filter((x) => !skills.includes(x)))
       if (current.current !== sid) return true
       setDraft((now) => (now === text ? '' : now))
-      setFiles((now) => now.filter((f) => !sent.some((x) => x.id === f.id)))
       return true
     } finally {
       setSending(false)
@@ -632,7 +743,7 @@ function App() {
         if (!shell.page.name) {
           if (
             !(placed || hub || today || (aside && aside.tab !== 'chat')) ||
-            document.activeElement?.matches('textarea, input:not([type="checkbox"])')
+            takesWords(document.activeElement)
           )
             return
           e.preventDefault()
@@ -670,12 +781,22 @@ function App() {
         if (next) act(() => void run('select', { sid: next.id }))
         return
       }
-      if (bound) act(() => execute(bound))
+      // With Shift these belong to writing on a page, wherever the focus is.
+      if (bound && !(e.shiftKey && ['e', 'd'].includes(key))) act(() => execute(bound))
+    }
+    // With Control, the editor takes this one for its key that selects everything.
+    const first = (e: KeyboardEvent) => {
+      if (!e.ctrlKey || !e.shiftKey || e.key.toLowerCase() !== 'a') return
+      if (!(e.target as Element).closest('.cm-editor')) return
+      e.stopPropagation()
+      handler(e)
     }
     const safe = () => execute('reload')
     document.addEventListener('safeReload', safe)
+    window.addEventListener('keydown', first, true)
     window.addEventListener('keydown', handler)
     return () => {
+      window.removeEventListener('keydown', first, true)
       window.removeEventListener('keydown', handler)
       document.removeEventListener('safeReload', safe)
     }
@@ -742,7 +863,7 @@ function App() {
     toast(tr(repeated ? 'draftAlready' : 'draftAdded'), { kind: 'done' })
   }
   return (
-    <>
+    <Spacing value={spacing}>
       <QuitGuard run={run} threads={everyTalk(snapshot)} />
       {palette && <Palette execute={execute} data={snapshot} keys={preferences.keys} />}
       {reaching && thread && (
@@ -757,9 +878,7 @@ function App() {
           use={(command) => {
             setReaching(false)
             setDraft((old) => (old.startsWith('/') ? old : command + old))
-            requestAnimationFrame(() =>
-              document.querySelector<HTMLTextAreaElement>('.composer textarea')?.focus()
-            )
+            requestAnimationFrame(() => focusWriting())
           }}
         />
       )}
@@ -871,7 +990,7 @@ function App() {
                   openTerminal={(id) => void openTerminal(id)}
                   editCommands={setCommanding}
                   openHub={openHub}
-                  openPlace={openPlace}
+                  {...{ openPlace, place }}
                   opened={toWork}
                   openBot={(x, tab) => openBot(x.id, tab)}
                   newBot={() => setHiring(true)}
@@ -955,6 +1074,21 @@ function App() {
               close={() => setPlace(0)}
               select={(id) => void run('select', { sid: id }).then(toWork)}
               begin={(body) => begin(place, body)}
+              code={
+                mode === 'development'
+                  ? {
+                      trees: treesOf(checkouts.list, place),
+                      openTerminal: (id) => void openTerminal(id),
+                      openHub,
+                      newTree: setCreating,
+                      editCommands: setCommanding,
+                      create: (project) =>
+                        void run('create', { project, provider: thread?.provider }).then(
+                          (next) => next && toWork()
+                        )
+                    }
+                  : undefined
+              }
             />
           ) : (
             <>
@@ -1080,7 +1214,7 @@ function App() {
                           checkout,
                           run,
                           files,
-                          setFiles,
+                          setFiles: (change) => waiting.changeFiles(sid, change),
                           execute,
                           manageAccounts,
                           recording,
@@ -1121,7 +1255,7 @@ function App() {
         )}
       </div>
       {hosts}
-    </>
+    </Spacing>
   )
 }
 /** The pull request of the current branch, remembered while the app runs. */
@@ -1151,4 +1285,8 @@ function usePull(sid: number, branch: string) {
     }
   }
 }
+// Windows scrolls with this button wherever something can be scrolled, and then a tab or a bookmark is never told of it.
+document.addEventListener('mousedown', (e) => {
+  if (e.button === 1 && (e.target as Element).closest('button, [role=tab], [role=option]')) e.preventDefault()
+})
 createRoot(document.querySelector('#root')!).render(<App />)

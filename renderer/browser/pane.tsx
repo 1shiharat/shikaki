@@ -21,7 +21,8 @@ import {
   Languages,
   Link,
   MessageSquareQuote,
-  MousePointerSquareDashed,
+  MessageSquarePlus,
+  PencilLine,
   PenTool,
   Paperclip,
   Plus,
@@ -41,6 +42,7 @@ import { destination, local } from '../../core/browser/address'
 import type { PageMenu, PageShot, PageState } from '../../shared/browser'
 import { arrange } from '../../shared/frames'
 import type { Run } from '../../shared/model'
+import type { NoteMode } from '../../shared/notes'
 import { locale, tr } from '../i18n'
 import { leaveLooks, PageLooks } from '../looks/onPage'
 import { beginLooking, useLooking } from '../looks/store'
@@ -132,7 +134,6 @@ export function Browser({
   const asks = usePageAsks(at)
   const engine = useEngine()
   const [ports, setPorts] = useState<number[]>()
-  const [picking, setPicking] = useState(false)
   const [still, setStill] = useState<string[]>()
   const [area, setArea] = useState({ width: 0, height: 0 })
   /** What the frames beside the first one are doing. */
@@ -168,7 +169,6 @@ export function Browser({
       if (kind === 'browserState' && data.frame)
         setOthers((old) => ({ ...old, [data.frame]: { loading: data.loading, error: data.error } }))
       if (kind === 'matches') setMatches(data)
-      if (kind === 'inspectEnded') setPicking(false)
       if (kind === 'capture') setShot(shotOf(data))
       if (kind === 'pageFull' && !data.on) setAgain((n) => n + 1)
       if (kind === 'pageMenu') heard.current?.(data)
@@ -267,12 +267,16 @@ export function Browser({
   /** One picture with every size on it says more about a page than several pictures. */
   async function capture() {
     if (!apart || apart.length < 2) return go('capture')
-    const images = await call('freezeBrowser', at).catch(() => [])
+    const images = await call('freezeBrowser', { ...at, plain: true }).catch(() => [])
     const src = images.some(Boolean) ? await pictureOf(images, apart, spots).catch(() => '') : ''
     if (!src) return void toast(tr('captureFailed'), { kind: 'error' })
     setShot({ src, url: page.url, size: apart.map(frameName).join(' / ') })
   }
   const looking = useLooking(at)
+  /** The same button begins and ends it. */
+  function writeOn(mode: NoteMode) {
+    void run('notePage', { ...at, mode: page.noting === mode ? null : mode })
+  }
   /** Going elsewhere takes along what was changed in the page. */
   const leaving = new Set<Act>(['reload', 'refreshAll', 'back', 'forward'])
   const go = (action: Act) => {
@@ -539,12 +543,14 @@ export function Browser({
   /** The same keys work beside the page as in it. */
   function pressed(e: React.KeyboardEvent) {
     if (!(e.metaKey || e.ctrlKey) || e.altKey) return
+    const note = live && !looking && !e.repeat
     const works: Record<string, (() => void) | undefined> = {
       l: () => field.current?.focus(),
       f: () => live && setFinding(true),
       r: () => page.url && go(e.shiftKey ? 'refreshAll' : 'reload'),
       p: () => live && go('print'),
-      d: () => live && starPage(),
+      d: e.shiftKey ? () => note && writeOn('still') : () => live && starPage(),
+      e: e.shiftKey ? () => note && writeOn('notes') : undefined,
       [pastKey]: () => setShelf(shelf === 'past' ? undefined : 'past'),
       b: e.shiftKey ? () => showMarkBar(!bar) : undefined,
       w: close,
@@ -627,15 +633,24 @@ export function Browser({
         <button
           className="iconButton"
           data-id="pickElement"
-          title={tr('pick')}
-          aria-pressed={picking}
-          disabled={!live || !!looking}
-          onClick={() => {
-            setPicking(!picking)
-            void run('inspectBrowser', { ...at, enabled: !picking })
-          }}
+          title={tr('notePage')}
+          data-keys={keyLabel('e', true)}
+          aria-pressed={page.noting === 'notes'}
+          disabled={!live || !!looking || page.hand === 'works'}
+          onClick={() => writeOn('notes')}
         >
-          <MousePointerSquareDashed />
+          <MessageSquarePlus />
+        </button>
+        <button
+          className="iconButton"
+          data-id="drawPage"
+          title={tr('noteStill')}
+          data-keys={keyLabel('d', true)}
+          aria-pressed={page.noting === 'still'}
+          disabled={!live || !!looking || page.hand === 'works'}
+          onClick={() => writeOn('still')}
+        >
+          <PencilLine />
         </button>
         <button
           className="iconButton"
@@ -645,7 +660,6 @@ export function Browser({
           disabled={!looking && (!live || page.loading || page.hand === 'works')}
           onClick={async () => {
             if (looking) return void leaveLooks(at, looking)
-            setPicking(false)
             if (stage.apart) setStage({ ...stage, apart: false })
             if (stage.apart) await new Promise((ok) => setTimeout(ok, 250))
             if (!(await beginLooking(at))) toast(tr('lookFailed'), { kind: 'error' })
@@ -683,12 +697,6 @@ export function Browser({
           openBeside={(url) => openPage(url, false)}
           manage={() => setShelf('kept')}
         />
-      )}
-      {picking && (
-        <div className="paneNote" role="status">
-          <MousePointerSquareDashed />
-          {tr('pickHint')}
-        </div>
       )}
       {files.held && (
         <div className="paneNote" role="status" data-id="filesHeld">
@@ -803,21 +811,7 @@ export function Browser({
           />
         )}
       </div>
-      {looking && (
-        <PageLooks
-          {...{ at, annotate }}
-          now={looking}
-          url={page.url}
-          size={() => {
-            const box = surface.current?.getBoundingClientRect()
-            const zoom = page.zoom || 1
-            return {
-              width: Math.round((box?.width ?? 0) / zoom),
-              height: Math.round((box?.height ?? 0) / zoom)
-            }
-          }}
-        />
-      )}
+      {looking && <PageLooks {...{ at, surface, annotate }} now={looking} shown={visible} />}
       {shot && (
         <form
           className="shotCard"

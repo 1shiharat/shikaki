@@ -30,6 +30,7 @@ import {
   Pencil,
   Search,
   ShieldCheck,
+  Sparkles,
   SquareTerminal,
   UserRoundPen,
   Workflow,
@@ -61,8 +62,10 @@ import {
 import { GoalLine, Lapsed, spoken } from './duty'
 import { CauseLine, QuietLine } from '../bots/cause'
 import { HandedLine, HandoffCard } from '../bots/handoff'
+import { plainly } from '../bots/ai'
 import { Findings } from './review'
-import { quotesApart } from '../../core/text/remarks'
+import { namesIn } from '../../core/text/attached'
+import { Written } from './written'
 import { reportedFindings, reviewFindings } from '../../core/text/findings'
 
 const icons: Record<StepKind, typeof Wrench> = {
@@ -96,8 +99,8 @@ type Props = {
   provider: string
   busy?: boolean
   showFile?: (path: string) => void
-  /** Put an earlier request back into the input. */
-  edit?: (text: string) => void
+  /** Puts an earlier request back into the input, or a remark on what was found. */
+  edit?: (text: string, request?: ChatMessage) => void
   turns?: Turn[]
   showTurn?: (message: number, file?: string) => void
   /** Opens the accounts of the AI that could not answer. */
@@ -472,10 +475,10 @@ const Message = memo(
                 <p>{tr(reasons[trouble].help)}</p>
                 <small>{m.body}</small>
               </>
-            ) : m.body === 'policyError' ? (
-              tr('policyError')
+            ) : ['policyError', 'skillTooLong'].includes(m.body) ? (
+              tr(m.body)
             ) : (
-              m.body
+              (plainly(m.body) ?? m.body)
             )}
           </div>
           {trouble && trouble !== 'network' && showAccounts && (
@@ -513,7 +516,12 @@ const Message = memo(
         <span className="entryButtons">
           <CopyButton text={m.body} />
           {user && edit && (
-            <button className="iconButton" title={tr('editAgain')} onClick={() => edit(m.body)}>
+            <button
+              className="iconButton"
+              data-id="editAgain"
+              title={tr('editAgain')}
+              onClick={() => edit(m.body, m)}
+            >
               <Pencil />
             </button>
           )}
@@ -601,10 +609,11 @@ function Compacted({ m }: { m: ChatMessage }) {
   )
 }
 function UserText({ text }: { text: string }) {
-  const [body, files] = text.split(/\n📎 (?=[^\n]*$)/)
+  const { body, files, skills } = namesIn(text)
+  const along = files.length + skills.length > 0
   const long = body.length > 1400 || body.split('\n').length > 16
   const [open, setOpen] = useState(false)
-  const order = !files && spoken(body)
+  const order = !along && spoken(body)
   if (order)
     return (
       <>
@@ -612,24 +621,32 @@ function UserText({ text }: { text: string }) {
           <order.Icon />
           {tr(order.mark)}
         </small>
-        {order.text && <div className="userText">{order.text}</div>}
+        {order.text && (
+          <div className="userText">
+            <Written text={order.text} />
+          </div>
+        )}
       </>
     )
   return (
     <>
       <div className={'userText' + (long && !open ? ' folded' : '')}>
-        {quotesApart(body).map((x, i) =>
-          x.quote ? <blockquote key={i}>{x.text}</blockquote> : <Fragment key={i}>{x.text}</Fragment>
-        )}
+        <Written text={body} />
       </div>
       {long && (
         <button className="quietButton" aria-expanded={open} onClick={() => setOpen(!open)}>
           {tr(open ? 'showLess' : 'expand')}
         </button>
       )}
-      {files && (
+      {along && (
         <div className="fileChips">
-          {files.split(' · ').map((name, i) => (
+          {skills.map((name, i) => (
+            <span key={'s' + i} data-skill aria-label={tr('skill') + ': ' + name}>
+              <Sparkles />
+              {name}
+            </span>
+          ))}
+          {files.map((name, i) => (
             <span key={i}>{name}</span>
           ))}
         </div>

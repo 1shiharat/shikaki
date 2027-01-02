@@ -1,5 +1,7 @@
+const writing = require('./writing.ts') as import('./writing').Writing
 const picture = require('./picture.ts')
 const until = require('../test/until.ts')
+const { noteLayer, writeNote } = require('./noteLayer.ts') as import('./noteLayer').NoteLayers
 const { _electron } = require('playwright') as typeof import('playwright'),
   fs = require('node:fs'),
   path = require('node:path'),
@@ -158,6 +160,7 @@ esac`,
       args: ['.', '--user-data-dir=' + home, '--disable-background-networking'],
       env: {
         ...process.env,
+        SHIKAKI_TEST_AI: '1',
         ...(synthetic ? { SHIKAKI_CLI_PATH: bin } : {}),
         PATH: scene === 'pr' ? bin : process.env.PATH,
         HOME: home,
@@ -178,7 +181,7 @@ esac`,
     }
     const call: import('../shared/ipc').Bridge['call'] = require('./fixtures.ts').bridge(w)
     if (synthetic) assert.deepEqual((await call('state')).detected, example)
-    const box = w.locator('.composer textarea')
+    const box = writing(w)
     /** Has the page step aside for a still picture of itself, as it does below a menu. */
     const aside = async (on: boolean) => {
       await w.evaluate((on) => {
@@ -236,9 +239,7 @@ esac`,
         await w.locator('details.steps:not(.diffCard) summary').click()
         await box.fill('@sear')
         await w.locator('.suggestions button').first().click()
-        await w.waitForFunction(() =>
-          document.querySelector<HTMLInputElement>('.composer textarea')!.value.includes('search.ts')
-        )
+        await writing(w).until((x) => x.includes('search.ts'))
         assert.match(await box.inputValue(), /search.ts/)
         await box.fill('/sea')
         await w.locator('.suggestions button').click()
@@ -459,12 +460,12 @@ esac`,
         await w.locator('.menu [data-id=newNote]').click()
         await w.locator('.explorer .inlineForm input[name=name]').fill(dark ? 'Dark' : 'Notes')
         await w.locator('.explorer .inlineForm button.primary').click()
-        await w.locator('.cm-content').waitFor()
+        await w.locator('.editorPane .cm-content').waitFor()
         assert.ok(fs.existsSync(path.join(root, dark ? 'Dark.md' : 'Notes.md')))
         await w.locator('.tabChip').first().click({ button: 'right' })
         await w.locator('.menu [data-id=closeAll]').click()
         await w.keyboard.press(process.platform === 'darwin' ? 'Meta+Shift+T' : 'Control+Shift+T')
-        await w.locator('.cm-content').waitFor()
+        await w.locator('.editorPane .cm-content').waitFor()
         const file = (x: string) => w.locator('.fileRow').filter({ hasText: x }).first()
         await w.locator('.tabChip').first().click({ button: 'right' })
         await w.locator('.menu [data-id=closeAll]').click()
@@ -474,7 +475,7 @@ esac`,
         if (!(await w.locator('.explorer').isVisible())) await click('treeToggle')
         await file('src').click()
         await file('search.ts').click()
-        await w.locator('.cm-content').waitFor()
+        await w.locator('.editorPane .cm-content').waitFor()
         await w.locator('.tabStrip [role=tab]').filter({ hasText: 'README' }).click()
         await w.locator('.tabChip.on').filter({ hasText: 'README' }).waitFor()
         await w.locator('.tabStrip [role=tab]').filter({ hasText: 'search.ts' }).click()
@@ -497,7 +498,7 @@ esac`,
         await w.locator('[data-id=render]').click()
         await w.locator('.rendered h3, .rendered li').first().waitFor()
         await w.locator('.tabStrip [role=tab]').filter({ hasText: 'search.ts' }).click()
-        await w.locator('.cm-content').waitFor()
+        await w.locator('.editorPane .cm-content').waitFor()
       }
       if (scene === 'preview') {
         if (!server) {
@@ -573,32 +574,16 @@ esac`,
         await w.locator('.browserSurface[data-live=true]').waitFor()
         await click('pickElement')
         await w.locator('[data-id=pickElement][aria-pressed=true]').waitFor()
-        await app.evaluate(async ({ BrowserWindow }) => {
-          const win = BrowserWindow.getAllWindows()[0]
-          const view = win.contentView.children[0] as import('electron').WebContentsView
-          const pt = (await view.webContents.executeJavaScript(
-            '(() => { const r = document.querySelector("#search").getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) } })()'
-          )) as { x: number; y: number }
-          view.webContents.sendInputEvent({
-            type: 'mouseDown',
-            x: pt.x,
-            y: pt.y,
-            button: 'left',
-            clickCount: 1
-          })
-          view.webContents.sendInputEvent({
-            type: 'mouseUp',
-            x: pt.x,
-            y: pt.y,
-            button: 'left',
-            clickCount: 1
-          })
+        const spot = await app.evaluate(({ BrowserWindow }) => {
+          const view = BrowserWindow.getAllWindows()[0].contentView
+            .children[0] as import('electron').WebContentsView
+          return view.webContents.executeJavaScript(
+            '(() => { const r = document.querySelector("#search").getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()'
+          ) as Promise<{ x: number; y: number }>
         })
-        await w.locator('.shotCard img').waitFor()
-        await w
-          .locator('.shotCard textarea')
-          .fill(say('ボタンの余白を広げてください。', 'Give the button more room.'))
-        await click('attachShot')
+        const layer = await noteLayer(app)
+        await writeNote(layer, spot, say('ボタンの余白を広げてください。', 'Give the button more room.'))
+        await layer.locator('[data-id=note-hand]').click()
         await w.locator('.attachments img').first().waitFor({ state: 'attached' })
         assert.match(await box.inputValue(), /#search/)
       }
@@ -760,7 +745,7 @@ esac`,
                 ]
               )
               await pool.query(
-                "insert into shikaki.events select gen_random_uuid(),$1::uuid,$2::uuid,now()-(n%5)*interval '1 day',(1+n%8)::text,$5,$3,240,114,0.12,false,1200,null from generate_series(1,$4::int) n",
+                "insert into shikaki.events select gen_random_uuid(),$1::uuid,$2::uuid,now()-(n%5)*interval '1 day',(1+n%8)::text,$5,$3::text,240,114,0.12,$3::text='opus' and 1+n%8=3,1200,null from generate_series(1,$4::int) n",
                 [
                   current,
                   id,
@@ -771,7 +756,7 @@ esac`,
               )
             }
             await pool.query(
-              "update shikaki.events set failed=(model='opus' and project='3'),outcome=case when model='gpt-5' then 'coding' when model='sonnet' then 'testing' end where org=$1",
+              "update shikaki.events set outcome=case when model='gpt-5' then 'coding' when model='sonnet' then 'testing' end where org=$1",
               [current]
             )
           } finally {

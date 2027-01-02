@@ -11,6 +11,7 @@ import {
 } from '../../core/bots/handoff'
 import { quietly } from '../../core/bots/routine'
 import type { Hand } from '../../shared/bots'
+import { ability } from '../../shared/abilities'
 import { least, providerTitle, type Access } from '../../shared/catalog'
 import type { Attachment, Thread } from '../../shared/model'
 import type { Store } from '../context'
@@ -32,6 +33,8 @@ export type HandRow = {
   depth: number
   /** The most it may do, when a bot asked. */
   access: Access | null
+  /** It began where nobody watched. */
+  alone: number
   given: string
   state: HandoffState | ''
   heard: number
@@ -90,6 +93,28 @@ export function handoffs(s: Store, { begin, row, wake, insert, over }: Deps) {
       sid,
       bot
     )
+  /** The most a conversation may do with a request. Its AI may be another one by now than when it was asked. */
+  const most = (x: HandRow, sid: number): Access =>
+    x.alone && ability(s.thread(sid).provider).alone !== 'act' ? 'read' : (x.access ?? 'full')
+  /** The one a request came with, or whose answer it brings back. */
+  const of = (task: number) =>
+    s.get<HandRow | undefined>(
+      'select * from handoffs where task=? or back=? order by back is ? desc',
+      task,
+      task,
+      task
+    )
+  /** What a bot may do for another one. It has to be able to keep to that, or it is not asked. */
+  function granted(sid: number, bot: BotRow, asked: Access, alone: boolean): Access {
+    const work = latest(sid, bot.id)?.work
+    const can = ability(work ? s.thread(work).provider : bot.provider)
+    const access = alone && can.alone !== 'act' ? 'read' : asked
+    if (access === 'read' && !can.reads)
+      throw Error(
+        `“${bot.name}” works with an AI that cannot be held to reading, and you can ask for no more than that here. Tell the person.`
+      )
+    return access
+  }
   type Request = {
     body: string
     files?: Attachment[]
@@ -98,6 +123,7 @@ export function handoffs(s: Store, { begin, row, wake, insert, over }: Deps) {
     asker?: BotRow
     depth?: number
     access?: Access | null
+    alone?: boolean
     /** In a room it waits for its turn, and what was asked stands there already. */
     room?: boolean
   }
@@ -108,7 +134,7 @@ export function handoffs(s: Store, { begin, row, wake, insert, over }: Deps) {
     const task = queue(work, x.body, x.files, x.room ? 'later' : 'queued')
     const now = Date.now()
     const { lastInsertRowid: id } = s.run(
-      'insert into handoffs(sid,message,bot,work,task,asker,depth,access,given,state,heard,created) values(?,0,?,?,?,?,?,?,?,?,0,?)',
+      'insert into handoffs(sid,message,bot,work,task,asker,depth,access,alone,given,state,heard,created) values(?,0,?,?,?,?,?,?,?,?,?,0,?)',
       sid,
       bot.id,
       work,
@@ -116,6 +142,7 @@ export function handoffs(s: Store, { begin, row, wake, insert, over }: Deps) {
       x.asker?.id ?? null,
       x.depth ?? 0,
       x.access ?? null,
+      +!!x.alone,
       x.words ?? '',
       '',
       now
@@ -140,19 +167,36 @@ export function handoffs(s: Store, { begin, row, wake, insert, over }: Deps) {
     )
     return work
   }
+  /** Shows in a conversation that a bot could not be asked there, and why. Nothing begins. */
+  function decline(sid: number, bot: BotRow, x: { body: string; asker: BotRow; why: string }) {
+    const { lastInsertRowid: id } = s.run(
+      "insert into handoffs(sid,message,bot,work,task,asker,depth,given,state,heard,created) values(?,0,?,0,0,?,0,'','failed',0,?)",
+      sid,
+      bot.id,
+      x.asker.id,
+      Date.now()
+    )
+    const { body, why: answer } = x
+    const shown: Handed = { id: Number(id), bot: bot.id, name: bot.name, body, by: x.asker.name, room: true }
+    const card = JSON.stringify({ ...shown, state: 'failed', answer })
+    s.run('update handoffs set message=? where id=?', Number(s.add(sid, 'handoff', card)), id)
+  }
   function give(
     sid: number,
     bot: BotRow,
     body: string,
     files: Attachment[] = [],
-    asked?: { asker: BotRow; access: Access }
+    asked?: { asker: BotRow; access: Access; alone: boolean; task?: number }
   ) {
     const from = s.thread(sid)
     if (bot.paused) throw Error('“' + bot.name + '” is taking a break.')
     if (from.bot === bot.id) throw Error('It is its own conversation.')
-    const link = asked && chain(sid)
+    // What an agent does by itself has a request of its own, which nobody asked for.
+    const link = asked && (chain(sid) ?? (asked.task ? of(asked.task) : undefined))
     const depth = asked ? (link?.depth ?? 0) + 1 : 0
     if (asked) allow(asked.asker, depth)
+    const alone = !!asked && (asked.alone || !!link?.alone)
+    const access = asked && granted(sid, bot, least(asked.access, link ? most(link, sid) : 'full'), alone)
     const work = s.transaction(() => {
       const last = latest(sid, bot.id)
       const said = s
@@ -175,8 +219,7 @@ export function handoffs(s: Store, { begin, row, wake, insert, over }: Deps) {
         asker: asked?.asker.name,
         again: !!last
       })
-      const access = asked ? least(asked.access, link?.access ?? 'full') : null
-      return put(sid, bot, { body, files, words, asker: asked?.asker, depth, access })
+      return put(sid, bot, { body, files, words, asker: asked?.asker, depth, access, alone })
     })
     wake(work)
     return work
@@ -261,6 +304,8 @@ export function handoffs(s: Store, { begin, row, wake, insert, over }: Deps) {
     put,
     latest,
     allow,
+    granted,
+    decline,
     goesOn,
     chain,
     /** Those a conversation shows. The others say themselves how they ended. */
@@ -272,28 +317,27 @@ export function handoffs(s: Store, { begin, row, wake, insert, over }: Deps) {
           sid
         )
         .map((x) => ({ id: x.id, work: x.work, state: stateOf(x) })),
+    /** Whether nobody watched where a request came from, and the most it may do. */
+    bounds({ id, sid }: { id: number; sid: number }) {
+      const x = of(id)
+      return { alone: !!x?.alone, access: x ? most(x, sid) : ('full' as const) }
+    },
     /** What a request in the conversation of a bot is told before, when it came from elsewhere. */
     passed(task: { id: number; body: string }) {
-      const x = s.get<HandRow | undefined>(
-        'select * from handoffs where task=? or back=? order by back is ? desc',
-        task.id,
-        task.id,
-        task.id
-      )
+      const x = of(task.id)
       if (!x) return
-      const access = x.access ?? undefined
       if (x.back === task.id) {
         const shown = card(x)
         const { name = '', body = '' } = shown ?? {}
         const line: Received = { kind: 'back', sid: x.work, bot: x.bot, name, body, text: task.body }
-        return { line, said: true, opening: returned(name, body, shown?.state !== 'answered'), access }
+        return { line, said: true, opening: returned(name, body, shown?.state !== 'answered') }
       }
       const { title } = s.thread(x.sid)
       const name = x.asker
         ? s.get<{ name: string } | undefined>('select name from bots where id=?', x.asker)?.name
         : undefined
       const line: Received = { kind: 'gave', sid: x.sid, title, name, text: x.given }
-      return { line, said: false, opening: before(x.given), access }
+      return { line, said: false, opening: before(x.given) }
     },
     /** Answers of bots the agent of a conversation has not heard of. */
     news(sid: number) {
@@ -324,12 +368,18 @@ export function handoffs(s: Store, { begin, row, wake, insert, over }: Deps) {
       return list.map(line).join('\n') || 'There are no others.'
     },
     /** A bot asks another one, which cannot do more for it than it may itself. */
-    ask(t: Thread, asker: BotRow, name: string, body: string, access: Access) {
+    ask(
+      t: Thread,
+      asker: BotRow,
+      name: string,
+      body: string,
+      { access, alone, task }: { access: Access; alone: boolean; task?: number }
+    ) {
       const all = s.all<BotRow>('select * from bots order by place,id')
       const found = all.find((x) => x.name.toLowerCase() === name.trim().replace(/^@/, '').toLowerCase())
       if (!found) throw Error('There is no such bot. Look with “list_bots”.')
       if (found.id === asker.id) throw Error('That is you.')
-      give(t.id, row(found.id), body, [], { asker, access })
+      give(t.id, row(found.id), body, [], { asker, access, alone, task })
       return found.name
     }
   }

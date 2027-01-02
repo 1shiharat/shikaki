@@ -18,6 +18,7 @@ const names: Record<string, string> = {
   role: 'didRole',
   retire: 'didRetire',
   revoke: 'didRetire',
+  withdraw: 'didWithdraw',
   policy: 'didPolicy',
   scopeRules: 'didPolicy',
   allocate: 'didLimit',

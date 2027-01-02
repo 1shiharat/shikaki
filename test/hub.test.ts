@@ -10,7 +10,6 @@ const { inspectFolder } = require('../dist/main/storage/trust.js')
 const { open } = require('../dist/main/storage/store')
 const { ghDouble } = require('./ghDouble.ts')
 
-const windows = process.platform === 'win32'
 const web = 'https://example.org/acme/orbit/'
 const row = { number: 7, title: 'Round hours', url: web + 'pull/7', updatedAt: '2026-12-01T10:00:00Z' }
 
@@ -58,7 +57,7 @@ function setup(t: import('node:test').TestContext) {
       stdio: ['ignore', 'pipe', 'pipe']
     }).trim()
   const root = path.join(home, 'demo')
-  const far = path.join(home, 'acme', 'orbit.git')
+  const far = home.replaceAll('\\', '/') + '/acme/orbit.git'
   fs.mkdirSync(root)
   fs.mkdirSync(far, { recursive: true })
   at(far, 'init', '-q', '--bare')
@@ -80,7 +79,7 @@ function setup(t: import('node:test').TestContext) {
   at(root, 'branch', '-qD', 'half-hours')
   at(root, 'update-ref', '-d', 'refs/remotes/origin/half-hours')
   // Hooks of a repository often install dependencies, which runs scripts of whatever is checked out.
-  const mark = path.join(home, 'hook-ran')
+  const mark = home.replaceAll('\\', '/') + '/hook-ran'
   const hook = '#!/bin/sh\ntouch ' + mark + '\n'
   fs.writeFileSync(root + '/.git/hooks/post-checkout', hook, { mode: 0o755 })
   const detail = {
@@ -125,7 +124,7 @@ function setup(t: import('node:test').TestContext) {
   return { s, root, at, sha, mark, gh, call, home }
 }
 
-test('lists come from gh, and say why there are none', { skip: windows }, async (t) => {
+test('lists come from gh, and say why there are none', async (t) => {
   const { call, gh, root, at } = setup(t)
   const answer = await call('hub', { list: 'reviews' })
   assert.deepEqual([answer.state, answer.items.length, answer.items[0].number], ['ok', 1, 7])
@@ -144,38 +143,31 @@ test('lists come from gh, and say why there are none', { skip: windows }, async 
   assert.equal(gh.asked().length, count)
 })
 
-test(
-  'a pull request opens unread, untrusted and at the commit that was shown',
-  { skip: windows },
-  async (t) => {
-    const { call, s, at, root, sha, mark } = setup(t)
-    assert.equal(await remoteOf(root, web + 'pull/7'), 'origin')
-    await assert.rejects(remoteOf(root, 'https://example.org/acme/other/pull/1'), /No remote/)
-    await assert.rejects(call('openPull', { number: 7, sha: 'a'.repeat(40) }), /changed/)
-    assert.equal(at(root, 'worktree', 'list').split('\n').length, 1)
+test('a pull request opens unread, untrusted and at the commit that was shown', async (t) => {
+  const { call, s, at, root, sha, mark } = setup(t)
+  assert.equal(await remoteOf(root, web + 'pull/7'), 'origin')
+  await assert.rejects(remoteOf(root, 'https://example.org/acme/other/pull/1'), /No remote/)
+  await assert.rejects(call('openPull', { number: 7, sha: 'a'.repeat(40) }), /changed/)
+  assert.equal(at(root, 'worktree', 'list').split('\n').length, 1)
 
-    const { sid, already } = await call('openPull', { number: 7, sha, draft: 'Look at it' })
-    const { root: folder, provider, title } = s.thread(sid)
-    assert.deepEqual([already, provider, title], [false, 'claude', '#7 Round hours'])
-    assert.equal(at(folder, 'rev-parse', 'HEAD'), sha)
-    assert.equal(at(folder, 'rev-parse', '--abbrev-ref', '@{upstream}'), 'origin/half-hours')
-    assert.equal(inspectFolder(s, folder).accepted, false)
-    assert.equal(fs.existsSync(mark), false)
-    assert.equal(at(root, 'for-each-ref', 'refs/shikaki'), '')
-    assert.deepEqual(
-      [s.read('edits:' + sid + ':claude'), s.read('edits:' + sid + ':codex')],
-      ['read', 'read']
-    )
-    assert.equal(s.read('draft:' + sid, ''), 'Look at it')
-    assert.equal(s.read(originKey(sid)).kind, 'pull')
-    // A second time leads to the same folder.
-    assert.deepEqual(await call('openPull', { number: 7, sha }), { sid, already: true })
+  const { sid, already } = await call('openPull', { number: 7, sha, draft: 'Look at it' })
+  const { root: folder, provider, title } = s.thread(sid)
+  assert.deepEqual([already, provider, title], [false, 'claude', '#7 Round hours'])
+  assert.equal(at(folder, 'rev-parse', 'HEAD'), sha)
+  assert.equal(at(folder, 'rev-parse', '--abbrev-ref', '@{upstream}'), 'origin/half-hours')
+  assert.equal(inspectFolder(s, folder).accepted, false)
+  assert.equal(fs.existsSync(mark), false)
+  assert.equal(at(root, 'for-each-ref', 'refs/shikaki'), '')
+  assert.deepEqual([s.read('edits:' + sid + ':claude'), s.read('edits:' + sid + ':codex')], ['read', 'read'])
+  assert.equal(s.read('draft:' + sid, ''), 'Look at it')
+  assert.equal(s.read(originKey(sid)).kind, 'pull')
+  // A second time leads to the same folder.
+  assert.deepEqual(await call('openPull', { number: 7, sha }), { sid, already: true })
 
-    // The branch of a fork may be named like one of ours, so it gets a name of its own.
-    const fork = await call('openPull', { number: 8, sha })
-    const other = s.thread(fork.sid).root
-    assert.equal(at(other, 'branch', '--show-current'), 'pr-8')
-    assert.equal(at(root, 'config', 'branch.pr-8.merge'), 'refs/pull/8/head')
-    assert.equal(fs.readFileSync(root + '/a.txt', 'utf8'), 'one\n')
-  }
-)
+  // The branch of a fork may be named like one of ours, so it gets a name of its own.
+  const fork = await call('openPull', { number: 8, sha })
+  const other = s.thread(fork.sid).root
+  assert.equal(at(other, 'branch', '--show-current'), 'pr-8')
+  assert.equal(at(root, 'config', 'branch.pr-8.merge'), 'refs/pull/8/head')
+  assert.equal(fs.readFileSync(root + '/a.txt', 'utf8'), 'one\n')
+})

@@ -55,9 +55,8 @@ const run = async (place: ReturnType<typeof setup>, body: string, more: Partial<
     .join('')
   return { out, cards, result, words }
 }
-const skip = process.platform === 'win32'
 
-test('each access starts Claude Code with its own limits', { skip }, async (t) => {
+test('each access starts Claude Code with its own limits', async (t) => {
   const place = setup(t)
   const flags = async (access: Access, more: Partial<Options> = {}) => {
     await run(place, 'hello', { access, ...more })
@@ -81,7 +80,7 @@ test('each access starts Claude Code with its own limits', { skip }, async (t) =
   assert.ok((await flags('full', { isolated: true })).args.includes('--strict-mcp-config'))
 })
 
-test('a command waits for the person, and a refusal does not end the request', { skip }, async (t) => {
+test('a command waits for the person, and a refusal does not end the request', async (t) => {
   const place = setup(t)
   const { cards, words, out, result } = await run(place, 'run')
   assert.equal(cards[0].kind, 'permission')
@@ -112,7 +111,7 @@ test('a command waits for the person, and a refusal does not end the request', {
   assert.equal(update.destination, 'session')
 })
 
-test('questions, plans and withdrawn requests reach the person as cards', { skip }, async (t) => {
+test('questions, plans and withdrawn requests reach the person as cards', async (t) => {
   const place = setup(t)
   const asked = await run(place, 'ask', { ask: async () => '{"0":"Tea","1":["A","B"]}' })
   assert.equal(asked.cards[0].kind, 'question')
@@ -146,7 +145,7 @@ test('questions, plans and withdrawn requests reach the person as cards', { skip
   assert.equal(place.answers().at(-1).subtype, 'error')
 })
 
-test('subagents, plans, skills, images and errors are read correctly', { skip }, async (t) => {
+test('subagents, plans, skills, images and errors are read correctly', async (t) => {
   const place = setup(t)
   const inner = await run(place, 'agents')
   assert.equal(inner.words, 'outer')
@@ -180,23 +179,17 @@ test('subagents, plans, skills, images and errors are read correctly', { skip },
   assert.ok(Date.now() - before < 2500)
 })
 
-test(
-  'picking a conversation up again waits for the real answer and counts only its cost',
-  {
-    skip
-  },
-  async (t) => {
-    const place = setup(t)
-    const thread = { root: place.root, provider: 'claude', remote: 'leftover' } as Options['thread']
-    const again = await run(place, 'run', { thread, spent: 0.25 })
-    assert.equal(again.words, 'after allow')
-    assert.equal(again.result.cost, 0.25)
-    // A total below the known one means the agent started counting anew.
-    assert.equal((await run(place, 'hello', { thread, spent: 3 })).result.cost, 0.5)
-  }
-)
+test('picking a conversation up again waits for the real answer and counts only its cost', async (t) => {
+  const place = setup(t)
+  const thread = { root: place.root, provider: 'claude', remote: 'leftover' } as Options['thread']
+  const again = await run(place, 'run', { thread, spent: 0.25 })
+  assert.equal(again.words, 'after allow')
+  assert.equal(again.result.cost, 0.25)
+  // A total below the known one means the agent started counting anew.
+  assert.equal((await run(place, 'hello', { thread, spent: 3 })).result.cost, 0.5)
+})
 
-test('stopping also ends what the agent started', { skip }, async (t) => {
+test('stopping also ends what the agent started', async (t) => {
   const place = setup(t)
   const stop = new AbortController()
   const alive = (pid: number) => {

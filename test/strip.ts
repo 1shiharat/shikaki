@@ -16,6 +16,8 @@ async function main() {
   const names = ['hours', 'rules', 'plan', 'notes', 'steps', 'rooms', 'members', 'export', 'summary']
   for (const name of names) fs.writeFileSync(path.join(project, name + '.md'), '# ' + name + '\n')
   claudeDouble(bin)
+  for (const day of ['05', '16'])
+    fs.writeFileSync(path.join(project, `a-long-name-of-a-budget-for-the-year-202609${day}.md`), '# Budget\n')
   const store = require('../dist/main/storage/store.js').open(path.join(home, 'studio.db'))
   const sid: number = Number(store.project(project))
   store.run("update threads set provider='claude',title='Hours' where id=?", sid)
@@ -31,6 +33,7 @@ async function main() {
         LANG: 'ja_JP.UTF-8',
         HOME: home,
         SHIKAKI_HOME: home,
+        SHIKAKI_TEST_AI: '1',
         SHIKAKI_CLI_PATH: bin,
         SHIKAKI_DISABLE_LOCAL_MODEL: '1',
         CLAUDE_CONFIG_DIR: home + '/claude',
@@ -77,6 +80,31 @@ async function main() {
     if (!(await now.page.locator('.explorer').count())) await now.id('files').click()
     await now.page.locator('.fileRow[title="hours.md"]').click()
     await chip('hours.md').waitFor()
+    // The list stands to the right of what is open, and its left edge is pulled.
+    const tree = now.page.locator('.treeDrawer')
+    const beside = async () => [(await box(0)).x + (await box(0)).width, (await tree.boundingBox())!.x]
+    const [end, begin] = await beside()
+    assert.ok(Math.abs(end - begin) < 2, end + ' and ' + begin)
+    const old = (await tree.boundingBox())!
+    await now.page.mouse.move(old.x, old.y + 300)
+    await now.page.mouse.down()
+    await now.page.mouse.move(old.x - 50, old.y + 300, { steps: 4 })
+    await now.page.mouse.up()
+    assert.ok(near((await tree.boundingBox())!.width, old.width + 50))
+    // Names that differ only at their end can be told apart.
+    const ends = await now.page
+      .locator('.fileRow[title^="a-long-name"] .wholeName > :last-child')
+      .evaluateAll((list) =>
+        list.map((x) => [
+          x.textContent,
+          x.getBoundingClientRect().right <= x.closest('.fileRow')!.getBoundingClientRect().right
+        ])
+      )
+    assert.deepEqual(ends, [
+      ['-20260905.md', true],
+      ['-20260916.md', true]
+    ])
+    await shot('strip-tree')
     await now.id('treeToggle').click()
     await now.id('addShell').click()
     await now.page.locator('.workArea .xterm.focus').waitFor()

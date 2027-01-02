@@ -368,84 +368,69 @@ function talk(t: import('node:test').TestContext) {
   return { ...it, live, heard, say, begin, finished }
 }
 for (const provider of ['claude', 'codex'])
-  test(
-    provider + ' hears what is kept once, and again when it changed',
-    { skip: process.platform === 'win32' },
-    async (t) => {
-      const it = talk(t)
-      const { id } = it.base.folder(it.root)
-      it.base.instruct(it.base.folder(it.root), 'Always count in hours.')
-      const sid = it.begin(provider)
-      await it.say(sid, 'first')
-      await it.say(sid, 'second')
-      let [first, second] = it.heard(provider)
-      assert.match(
-        first,
-        /^<shikaki_context>[\s\S]*Always count in hours\.[\s\S]*<\/shikaki_context>\s*first$/
-      )
-      assert.equal(second, 'second')
-      const known = it.base.add(id, { kind: 'rule', body: 'Name the unit', source: 'own' })
-      await it.say(sid, 'third')
-      const third = it.heard(provider).at(-1)!
-      assert.match(
-        third,
-        /replaces every earlier block[\s\S]*Always count in hours\.[\s\S]*Name the unit[\s\S]*third$/
-      )
-      // Forgetting has to reach the AI as well.
-      it.base.put(id, known.id, 'gone')
-      it.base.instruct(it.base.folder(it.root), '')
-      await it.say(sid, 'fourth')
-      assert.match(it.heard(provider).at(-1)!, /no longer apply[\s\S]*fourth$/)
-      await it.say(sid, 'fifth')
-      assert.equal(it.heard(provider).at(-1), 'fifth')
-      // None of it belongs to the words of the person.
-      assert.doesNotMatch(JSON.stringify(it.s.history(sid)), /shikaki_context|Always count/)
-      assert.doesNotMatch(
-        JSON.stringify(it.finished.map((x) => [x.task.body, x.reply, x.t.title])),
-        /shikaki_context/
-      )
-      assert.equal(it.s.thread(sid).title, 'first')
-    }
-  )
-test(
-  'a command arrives as it is, and a shorter memory is told again',
-  { skip: process.platform === 'win32' },
-  async (t) => {
+  test(provider + ' hears what is kept once, and again when it changed', async (t) => {
     const it = talk(t)
+    const { id } = it.base.folder(it.root)
     it.base.instruct(it.base.folder(it.root), 'Always count in hours.')
-    const sid = it.begin('claude')
+    const sid = it.begin(provider)
     await it.say(sid, 'first')
-    await it.say(sid, '/compact')
     await it.say(sid, 'second')
-    const [, command, second] = it.heard('claude')
-    assert.equal(command, '/compact')
-    assert.match(second, /Always count in hours\.[\s\S]*second$/)
-    // The first request may be a command as well. The next one brings what was left out.
-    const other = it.begin('claude')
-    await it.say(other, '/review 3')
-    await it.say(other, 'then')
-    const [review, then] = it.heard('claude').slice(-2)
-    assert.equal(review, '/review 3')
-    assert.match(then, /Always count in hours\.[\s\S]*then$/)
-  }
-)
-test(
-  'a conversation that goes on after a restart is not told again',
-  { skip: process.platform === 'win32' },
-  async (t) => {
-    const it = talk(t)
-    it.base.instruct(it.base.folder(it.root), 'Always count in hours.')
-    const sid = it.begin('claude')
-    await it.say(sid, 'first')
-    await it.live.stop()
-    await it.say(sid, 'second')
-    assert.equal(it.heard('claude').at(-1), 'second')
-    // Another AI knows nothing yet.
-    it.s.run("update threads set provider='codex',remote=null where id=?", sid)
+    let [first, second] = it.heard(provider)
+    assert.match(first, /^<shikaki_context>[\s\S]*Always count in hours\.[\s\S]*<\/shikaki_context>\s*first$/)
+    assert.equal(second, 'second')
+    const known = it.base.add(id, { kind: 'rule', body: 'Name the unit', source: 'own' })
     await it.say(sid, 'third')
-    assert.match(it.heard('codex')[0], /^<shikaki_context>[\s\S]*Always count in hours\./)
-  }
-)
+    const third = it.heard(provider).at(-1)!
+    assert.match(
+      third,
+      /replaces every earlier block[\s\S]*Always count in hours\.[\s\S]*Name the unit[\s\S]*third$/
+    )
+    // Forgetting has to reach the AI as well.
+    it.base.put(id, known.id, 'gone')
+    it.base.instruct(it.base.folder(it.root), '')
+    await it.say(sid, 'fourth')
+    assert.match(it.heard(provider).at(-1)!, /no longer apply[\s\S]*fourth$/)
+    await it.say(sid, 'fifth')
+    assert.equal(it.heard(provider).at(-1), 'fifth')
+    // None of it belongs to the words of the person.
+    assert.doesNotMatch(JSON.stringify(it.s.history(sid)), /shikaki_context|Always count/)
+    assert.doesNotMatch(
+      JSON.stringify(it.finished.map((x) => [x.task.body, x.reply, x.t.title])),
+      /shikaki_context/
+    )
+    assert.equal(it.s.thread(sid).title, 'first')
+  })
+test('a command arrives as it is, and a shorter memory is told again', async (t) => {
+  const it = talk(t)
+  it.base.instruct(it.base.folder(it.root), 'Always count in hours.')
+  const sid = it.begin('claude')
+  await it.say(sid, 'first')
+  await it.say(sid, '/compact')
+  await it.say(sid, 'second')
+  const [, command, second] = it.heard('claude')
+  assert.equal(command, '/compact')
+  assert.match(second, /Always count in hours\.[\s\S]*second$/)
+  // The first request may be a command as well. The next one brings what was left out.
+  const other = it.begin('claude')
+  await it.say(other, '/review 3')
+  await it.say(other, 'then')
+  const [review, then] = it.heard('claude').slice(-2)
+  assert.equal(review, '/review 3')
+  assert.match(then, /Always count in hours\.[\s\S]*then$/)
+})
+test('a conversation that goes on after a restart is not told again', async (t) => {
+  const it = talk(t)
+  it.base.instruct(it.base.folder(it.root), 'Always count in hours.')
+  const sid = it.begin('claude')
+  await it.say(sid, 'first')
+  await it.live.stop()
+  await it.say(sid, 'second')
+  assert.equal(it.heard('claude').at(-1), 'second')
+  // Another AI knows nothing yet.
+  it.s.run("update threads set provider='codex',remote=null where id=?", sid)
+  await it.say(sid, 'third')
+  assert.match(it.heard('codex')[0], /^<shikaki_context>[\s\S]*Always count in hours\./)
+})
 test('the built-in model only gets as much as it can read', (t) => {
   const { root, s, base } = place(t)
   base.instruct(base.folder(root), 'i'.repeat(8000))

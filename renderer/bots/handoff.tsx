@@ -14,6 +14,7 @@ import { locale, tr } from '../i18n'
 import { Markdown } from '../sessions/markdown'
 import { useNow } from '../shell/useNow'
 import { ago, clock } from '../sidebar/state'
+import { plainly } from './ai'
 import { BotFace, DrawnFace } from './face'
 
 type Props = {
@@ -119,7 +120,11 @@ export function HandoffCard({ m, snapshot, run, open, showFile }: Props) {
             {state === 'answered' ? (
               <Markdown text={x.answer} showFile={showFile} />
             ) : (
-              <p className="handTrouble">{x.answer === 'policyError' ? tr('policyError') : x.answer}</p>
+              <p className="handTrouble">
+                {plainly(x.answer)
+                  ?.replaceAll('{name}', () => name)
+                  .replaceAll('{by}', () => x.by ?? '') ?? x.answer}
+              </p>
             )}
           </Folding>
         )}

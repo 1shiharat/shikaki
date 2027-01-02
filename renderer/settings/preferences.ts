@@ -1,5 +1,5 @@
-import { useSyncExternalStore } from 'react'
-import { dark, light, renewed, settings, type Preferences } from '../../shared/theme'
+import { createContext, useCallback, useContext, useSyncExternalStore } from 'react'
+import { dark, density, light, renewed, settings, type Preferences } from '../../shared/theme'
 import { preferencesStore as storage } from '../shell/preferences'
 
 export const shortcuts = {
@@ -58,4 +58,21 @@ export function useTheme(preferences: Preferences) {
   if (!preferences.system) return preferences.theme
   const { size, space, font } = preferences.theme
   return { ...(isNight ? dark : light), size, space, font }
+}
+/** The spacing and the text size that are on screen, for lists that place their rows themselves. */
+export const Spacing = createContext({ dense: density(), size: light.size })
+/**
+ * How tall a row of such a list is now. Only the room around its text follows the spacing,
+ * and even the smallest row is easy to hit. Large text can fill a whole row, so more spacing
+ * adds what it adds to text of the usual size.
+ */
+export function useRowHeight() {
+  const { dense, size } = useContext(Spacing)
+  return useCallback(
+    (usual: number, lines = 1) => {
+      const text = Math.min(usual, lines * (dense > 1 ? Math.min(size, light.size) : size) * 1.2)
+      return Math.max(25, Math.round(text + (usual - text) * dense))
+    },
+    [dense, size]
+  )
 }

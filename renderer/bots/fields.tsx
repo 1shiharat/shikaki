@@ -1,16 +1,16 @@
 import { useRef, useState } from 'react'
 import { Dices, ImageUp, Trash2 } from 'lucide-react'
-import { hues, providers, type BotProvider, type Hue } from '../../core/bots/bot'
-import { displayModel, pickerModels } from '../../shared/modelChoices'
+import { hues, type Hue } from '../../core/bots/bot'
+import { ability } from '../../shared/abilities'
 import { accesses, type Access } from '../../shared/catalog'
 import type { Bot } from '../../shared/bots'
-import type { Snapshot } from '../../shared/model'
-import { providerName, tr } from '../i18n'
+import type { Run, Snapshot } from '../../shared/model'
+import { tr } from '../i18n'
 import { accessLook } from '../sessions/access'
 import { preferencesStore as storage } from '../shell/preferences'
-import { ProviderMark } from '../shell/providerMark'
 import { toast } from '../shell/toast'
 import { folderName } from '../sidebar/rows'
+import { AIFields } from './ai'
 import { DrawnFace, toPicture } from './face'
 
 export type Looks = Pick<Bot, 'hue' | 'seed'> & { picture: string }
@@ -114,76 +114,28 @@ export function FaceField({ look, change }: { look: Looks; change: (next: Partia
   )
 }
 
-export type Way = { provider: BotProvider; model: string; effort: string; access: Access; project: number }
-const usual = ['low', 'medium', 'high', 'xhigh']
+export type Way = { provider: string; model: string; effort: string; access: Access; project: number }
 /** How a bot works: with which AI, what it may do and where. */
 export function WayFields({
   way,
   snapshot,
+  run,
+  draft,
   change
 }: {
   way: Way
   snapshot: Snapshot
+  run: Run
+  draft?: boolean
   change: (next: Partial<Way>) => void
 }) {
-  const efforts =
-    snapshot.efforts[way.model ? way.provider + ':' + way.model : way.provider] ??
-    snapshot.efforts[way.provider] ??
-    usual
-  const models = [...new Set([way.model, ...pickerModels(snapshot, way.provider)])].filter(Boolean)
   const folders = snapshot.projects.filter(
     (x) => x.id === way.project || snapshot.threads.some((t) => t.project === x.id)
   )
   return (
     <>
-      <div className="wayRow">
-        <span>{tr('botAI')}</span>
-        <div className="segments" role="radiogroup" aria-label={tr('botAI')}>
-          {providers.map((x) => (
-            <button
-              type="button"
-              key={x}
-              role="radio"
-              data-provider={x}
-              aria-checked={way.provider === x}
-              aria-pressed={way.provider === x}
-              disabled={!snapshot.providers.includes(x)}
-              onClick={() => way.provider !== x && change({ provider: x, model: '', effort: '' })}
-            >
-              <ProviderMark name={x} />
-              {providerName(x)}
-            </button>
-          ))}
-        </div>
-      </div>
-      <label className="wayRow">
-        <span>{tr('model')}</span>
-        <select
-          data-id="botModel"
-          value={way.model}
-          onChange={(e) => change({ model: e.target.value, effort: '' })}
-        >
-          <option value="">{tr('auto')}</option>
-          {models.map((x) => (
-            <option key={x} value={x}>
-              {displayModel(way.provider, x)}
-            </option>
-          ))}
-        </select>
-      </label>
-      {efforts.length > 0 && (
-        <label className="wayRow">
-          <span>{tr('effort')}</span>
-          <select data-id="botEffort" value={way.effort} onChange={(e) => change({ effort: e.target.value })}>
-            {['', ...efforts.filter((x) => /^[a-z]+$/.test(x))].map((x) => (
-              <option key={x} value={x}>
-                {tr(x || 'auto')}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      <label className="wayRow">
+      <AIFields {...{ way, snapshot, run, draft, change }} />
+      <label className="wayRow" hidden={!ability(way.provider).hands}>
         <span>
           {tr('botAccess')}
           <small>{tr(accessLook(way.access, way.provider).help)}</small>

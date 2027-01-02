@@ -1,21 +1,16 @@
-import {
-  hues,
-  notices,
-  placeOfBot,
-  providers,
-  type BotProvider,
-  type Hue,
-  type Origin
-} from '../../core/bots/bot'
+import { hues, notices, placeOfBot, type Hue, type Origin } from '../../core/bots/bot'
 import type { Bot, BotCommand, BotReply } from '../../shared/bots'
+import { ability, serves } from '../../shared/abilities'
 import { fileMost, readBot, writeBot } from '../../shared/botFile'
-import { editKey, savedAccess, type Access } from '../../shared/catalog'
-import { accessOf } from '../policy/access'
+import { accesses, editKey, least, type Access } from '../../shared/catalog'
+import { bridged } from '../agents/bridge'
+import { accessOf, wordsOnly } from '../policy/access'
 import { inputs, type Payload } from '../../shared/ipc'
 import type { AgentTools, Attachment, Thread, ThreadSummary } from '../../shared/model'
 import type { Store } from '../context'
 import type { Knowledge } from '../knowledge/store'
 import { unsent } from '../sessions/approved'
+import type { Bounds } from '../sessions/runner'
 import { items } from './items'
 import { lately } from './rounds'
 import { rounds } from '../../core/bots/item'
@@ -33,7 +28,7 @@ export type BotRow = {
   picture: string
   /** When the picture changed. */
   changed: number
-  provider: BotProvider
+  provider: string
   model: string
   effort: string
   access: Access
@@ -75,6 +70,25 @@ export function bots(s: Store, base: Knowledge, allowed = () => true) {
   }
   const of = (sid: number) =>
     s.get<BotRow | undefined>('select b.* from bots b join threads t on t.bot=b.id where t.id=?', sid)
+  /**
+   * What the person allowed a bot or one of its conversations, also while an AI works there that only reads
+   * because it can do nothing else. It counts again with the next one.
+   */
+  const wishKey = (x: number | { bot: number }) => 'wish:' + (typeof x === 'number' ? x : 'bot:' + x.bot)
+  const kept = (x: Parameters<typeof wishKey>[0]) => accesses.find((y) => y === s.read(wishKey(x)))
+  const wish = (bot: Pick<BotRow, 'id' | 'provider' | 'access'>) =>
+    (wordsOnly(bot.provider) && kept({ bot: bot.id })) || bot.access
+  const wishIn = (sid: number) => {
+    const t = s.thread(sid)
+    return (wordsOnly(t.provider) && kept(sid)) || accessOf(s, t)
+  }
+  /** What is written down for it: never more than the AI can use. */
+  function within(x: Parameters<typeof wishKey>[0], provider: string, access: Access): Access {
+    s.set(wishKey(x), wordsOnly(provider) ? access : null)
+    return wordsOnly(provider) ? 'read' : access
+  }
+  const allow = (sid: number, provider: string, access: Access) =>
+    void s.set(editKey(sid, provider), within(sid, provider, access))
   const talks = (id: number) =>
     s.all<Pick<Thread, 'id' | 'provider' | 'model' | 'effort' | 'archived'> & { origin: Origin }>(
       'select id,provider,model,effort,archived,origin from threads where bot=?',
@@ -94,7 +108,7 @@ export function bots(s: Store, base: Knowledge, allowed = () => true) {
       bot.effort,
       sid
     )
-    s.set(editKey(sid, bot.provider), bot.access)
+    allow(sid, bot.provider, wish(bot))
     return sid
   }
   const skill = skills(s)
@@ -166,8 +180,16 @@ export function bots(s: Store, base: Knowledge, allowed = () => true) {
       }
     })
   }
-  function check(provider: string, project: number, available: string[]) {
-    if (!providers.some((x) => x === provider) || !available.includes(provider)) throw Error('provider')
+  /** A service does not know by itself which of its models is meant. */
+  function named({ provider, model }: { provider: string; model: string }) {
+    if (wordsOnly(provider) && !model) throw Error('Model ID')
+  }
+  function check(
+    { provider, model, project }: { provider: string; model: string; project: number },
+    available: string[]
+  ) {
+    if (!serves(provider, bridged()) || !available.includes(provider)) throw Error('provider')
+    named({ provider, model })
     if (!s.get('select id from projects where id=?', project)) throw Error('Not found')
   }
   const actions = (given: Work) => {
@@ -178,7 +200,7 @@ export function bots(s: Store, base: Knowledge, allowed = () => true) {
         async ({ command: c }: { command: BotCommand }): Promise<BotReply> => {
           switch (c.do) {
             case 'create': {
-              check(c.provider, c.project, work.available())
+              check(c, work.available())
               let made: BotReply = {}
               s.transaction(() => {
                 const last = s.get<{ n: number | null }>('select max(place) n from bots').n ?? 0
@@ -200,6 +222,7 @@ export function bots(s: Store, base: Knowledge, allowed = () => true) {
                     now
                   ).lastInsertRowid
                 )
+                s.run('update bots set access=? where id=?', within({ bot: id }, c.provider, c.access), id)
                 if (c.role.trim()) base.instruct(base.folder(placeOfBot(id)), c.role)
                 const sid = begin(row(id), 'home', c.name)
                 s.run('update bots set home=? where id=?', sid, id)
@@ -225,7 +248,9 @@ export function bots(s: Store, base: Knowledge, allowed = () => true) {
                 ...c,
                 skills: c.skills ? JSON.stringify([...new Set(c.skills)]) : old.skills
               }
-              check(next.provider, next.project, work.available())
+              check(next, work.available())
+              const before = wish(old)
+              const wanted = c.access ?? before
               s.transaction(() => {
                 s.run(
                   'update bots set name=?,hue=?,seed=?,picture=?,changed=?,provider=?,model=?,effort=?,access=?,project=?,notify=?,skills=? where id=?',
@@ -237,7 +262,7 @@ export function bots(s: Store, base: Knowledge, allowed = () => true) {
                   next.provider,
                   next.model,
                   next.effort,
-                  next.access,
+                  within({ bot: c.id }, next.provider, wanted),
                   next.project,
                   JSON.stringify({ ...JSON.parse(old.notify), ...c.notify }),
                   next.skills,
@@ -250,10 +275,8 @@ export function bots(s: Store, base: Knowledge, allowed = () => true) {
                 // A conversation for which the person chose something else keeps it.
                 const follows =
                   t.provider === old.provider && t.model === old.model && t.effort === old.effort
-                const access = savedAccess(s.read(editKey(t.id, t.provider)), t.provider)
-                if (access === old.access)
-                  s.set(editKey(t.id, follows ? next.provider : t.provider), next.access)
-                else if (follows && next.provider !== t.provider) s.set(editKey(t.id, next.provider), access)
+                const access = wishIn(t.id)
+                allow(t.id, follows ? next.provider : t.provider, access === before ? wanted : access)
                 if (
                   follows &&
                   (next.provider !== t.provider || next.model !== t.model || next.effort !== t.effort)
@@ -288,6 +311,7 @@ export function bots(s: Store, base: Knowledge, allowed = () => true) {
                   bot.id
                 )
                 s.run('delete from jobs where bot=?', bot.id)
+                s.run('delete from settings where k=?', wishKey({ bot: bot.id }))
                 s.run('delete from bot_items where bot=?', bot.id)
                 s.run('update threads set archived=1,bot=null,origin=null where bot=?', bot.id)
                 const folder = base.find(placeOfBot(bot.id))
@@ -389,36 +413,51 @@ export function bots(s: Store, base: Knowledge, allowed = () => true) {
       /^\s*\//.test(body) ? '' : (of(sid) ? list.about(sid) : '') + hand.news(sid),
     /** Whether a conversation belongs to a bot that may not work now. */
     rests: (sid: number) => !!of(sid)?.paused || talk.is(sid),
-    tools(
-      t: Thread,
-      own: Call['own'],
-      errand?: { event?: string; look?: boolean; tidy?: boolean; act?: boolean }
-    ): AgentTools | undefined {
+    /** Whether somebody watches, and what may be done: the one answer for the access and for every tool. */
+    bounds(task: { id: number; sid: number; job?: number | null; cause?: string | null }): Bounds {
+      const errand = own.errand(task)
+      if (!errand && task.job) return { alone: true, access: 'read', task: task.id }
+      if (!errand) return { ...hand.bounds(task), task: task.id }
+      const { act, event, look, tidy } = errand
+      return { alone: true, access: act ? 'full' : 'read', sealed: !!event, look, tidy, task: task.id }
+    },
+    tools(t: Thread, own: Call['own'], bounds: Bounds): AgentTools | undefined {
       const bot = of(t.id)
       // Whatever arrives from outside must not get into its memory or its role.
-      if (bot && !errand?.event && providers.some((x) => x === t.provider))
-        return (errand?.tidy ? order : tools)({
+      if (bot && !bounds.sealed && serves(t.provider, bridged()))
+        return (bounds.tidy ? order : tools)({
           bot,
           t,
           sid: t.id,
           own,
-          alone: !!errand,
-          look: !!errand?.look,
-          access: () => (errand && !errand.act ? 'read' : accessOf(s, t))
+          alone: bounds.alone,
+          look: !!bounds.look,
+          task: bounds.task,
+          // Without hands of its own it must not borrow those of another bot.
+          access: () => (ability(t.provider).hands ? least(accessOf(s, t), bounds.access) : 'read')
         })
     },
     /** What the person chose in the conversation a bot always has counts for the bot. */
     chose(sid: number, change: { provider?: string } & Partial<Pick<BotRow, 'model' | 'effort' | 'access'>>) {
       const bot = of(sid)
-      if (bot && change.provider && !providers.some((x) => x === change.provider)) throw Error('provider')
-      if (bot?.home !== sid) return
+      if (!bot) return
       const next = { ...bot, ...change }
+      const home = bot.home === sid
+      if (change.provider) {
+        if (!serves(change.provider, bridged())) throw Error('provider')
+        named(next)
+        // With another AI it may do as much as before, unless the person once said otherwise.
+        const fresh = s.read(editKey(sid, change.provider)) === undefined
+        if (change.provider !== s.thread(sid).provider && (home || fresh))
+          allow(sid, change.provider, wishIn(sid))
+      }
+      if (!home) return
       s.run(
         'update bots set provider=?,model=?,effort=?,access=? where id=?',
         next.provider,
         next.model,
         next.effort,
-        next.access,
+        within({ bot: bot.id }, next.provider, change.access ?? wish(bot)),
         bot.id
       )
       s.transaction(() => own.follow(row(bot.id)))

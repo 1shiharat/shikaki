@@ -27,8 +27,9 @@ if (process.argv[2] === '--source') {
     const target = path.join(root, file)
     if (!fs.lstatSync(target).isFile()) continue
     if (file.endsWith('app.asar')) {
-      for (const name of a.listPackage(target).map((k) => k.slice(1).replaceAll('\\', '/')))
-        if (!a.statFile(target, name).files) check(name, a.extractFile(target, name).toString())
+      for (const name of a.listPackage(target).map((k) => k.slice(1)))
+        if (!a.statFile(target, name).files)
+          check(name.replaceAll('\\', '/'), a.extractFile(target, name).toString())
     } else {
       let carry = ''
       for await (const part of fs.createReadStream(target, { encoding: 'utf8', highWaterMark: 1048576 })) {

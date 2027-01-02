@@ -22,12 +22,22 @@ const device = z.object({
   access: label,
   team: label,
   revoked: z.boolean(),
+  own: z.boolean().optional(),
   lastUse: label.nullish()
+})
+const invite = z.object({
+  id: z.string().uuid(),
+  person: label,
+  team: label,
+  access: label,
+  expires: label
 })
 const audit = z.object({ ts: label, actor: label, action: label, target: label.nullish() })
 export const report = z.object({
   rows: z.array(usage),
   devices: z.array(device).nullish(),
+  /** Those nobody has used yet. Tables from before do not list them. */
+  invites: z.array(invite).nullish(),
   audit: z.array(audit).nullish()
 })
 export type Report = z.output<typeof report>

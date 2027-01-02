@@ -5,6 +5,7 @@ import { tr } from '../i18n'
 import { toast } from '../shell/toast'
 import { PickTools } from './pickTools'
 import { addRemark, mostRemarks, placeOf, useRemarks } from './remarks'
+import { focusWriting } from '../writing/focus'
 
 type Picked = { message: number; text: string; range: Range }
 /** Marks words without touching the page, so that nothing the answer consists of has to be drawn again. */
@@ -132,7 +133,7 @@ export function Pick({
   const done = () => {
     getSelection()?.empty()
     close()
-    document.querySelector<HTMLTextAreaElement>('.composer textarea')?.focus()
+    focusWriting()
   }
   function quote() {
     write((old) => (old.trim() ? old.replace(/\s*$/, '\n\n') : '') + quoted(picked!.text) + '\n\n')

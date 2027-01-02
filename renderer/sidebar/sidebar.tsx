@@ -46,6 +46,7 @@ import type { Run, Snapshot, ThreadSummary } from '../../shared/model'
 import type { Checkout, Checkouts } from '../../shared/worktree'
 import { locale, tr, providerName } from '../i18n'
 import { BotList, type BotTab } from '../bots/list'
+import { useRowHeight } from '../settings/preferences'
 import { chatDrag } from '../shell/drag'
 import { openMenu, type MenuItem } from '../shell/menu'
 import { preferencesStore as storage } from '../shell/preferences'
@@ -83,8 +84,10 @@ type Props = {
   editCommands: (project: number) => void
   /** Opens the pull requests and issues of a repository. */
   openHub: (project: number) => void
-  /** Opens what is kept for a folder. */
+  /** Opens the page of a folder. */
   openPlace: (project: number) => void
+  /** The folder whose page is open. */
+  place: number
   opened: () => void
   openBot: (bot: Bot, tab: BotTab) => void
   newBot: () => void
@@ -160,7 +163,18 @@ export function Sidebar(props: Props) {
   const done = useFinished(running)
   const gits = rows.flatMap((x) => (x.type === 'repo' && x.git ? x.project : [])).join()
   useReviews(gits, development)
-  const tall = !development ? plain : order.line || order.mark ? heights : slim
+  const usual = !development ? plain : order.line || order.mark ? heights : slim
+  const rowHeight = useRowHeight()
+  const tall = useMemo(
+    () => ({
+      section: rowHeight(usual.section),
+      repo: rowHeight(usual.repo),
+      checkout: rowHeight(usual.checkout),
+      thread: rowHeight(usual.thread, usual === heights ? 2 : 1),
+      unopened: rowHeight(usual.unopened)
+    }),
+    [usual, rowHeight]
+  )
   const { shown, peek, hide } = usePeek()
   const windowed = useVirtualizer({
     count: rows.length,
@@ -722,19 +736,25 @@ export function Sidebar(props: Props) {
                   </button>
                 ) : row.type === 'repo' ? (
                   <>
-                    <button className="rowMain" aria-expanded={!row.folded} onClick={() => fold(row.key)}>
+                    <button
+                      className="iconButton foldButton"
+                      tabIndex={-1}
+                      aria-label={tr('fold') + ' · ' + row.name}
+                      aria-expanded={!row.folded}
+                      onClick={() => fold(row.key)}
+                    >
                       <ChevronRight className="chevron" />
+                    </button>
+                    <button
+                      className="rowMain"
+                      data-id="openPlace"
+                      title={tr('place') + ' · ' + row.name}
+                      aria-current={row.project === props.place || undefined}
+                      onClick={() => props.openPlace(row.project)}
+                    >
                       {row.git ? <FolderGit2 /> : <Folder />}
                       <b className="clip">{row.name}</b>
                       {row.count > 1 && <small>{row.count}</small>}
-                    </button>
-                    <button
-                      className="iconButton onHover"
-                      data-id="openPlace"
-                      title={tr('place') + ' · ' + row.name}
-                      onClick={() => props.openPlace(row.project)}
-                    >
-                      <NotebookPen />
                     </button>
                     {row.git && (
                       <button
@@ -768,7 +788,8 @@ export function Sidebar(props: Props) {
                 ) : row.type === 'checkout' ? (
                   <CheckoutRow
                     row={row}
-                    active={row.checkout.project === snapshot.t?.project}
+                    active={!props.place && row.checkout.project === snapshot.t?.project}
+                    page={!!row.top && row.checkout.project === props.place}
                     busy={syncing === row.checkout.project}
                     renaming={renaming === row.key}
                     rename={(value) => {
@@ -781,7 +802,13 @@ export function Sidebar(props: Props) {
                       setRenaming('')
                     }}
                     toggle={() => fold(row.key)}
-                    open={() => (row.sid ? select(row.sid) : create(row.checkout.project))}
+                    open={() =>
+                      row.top && row.checkout.state === 'plain'
+                        ? props.openPlace(row.checkout.project)
+                        : row.sid
+                          ? select(row.sid)
+                          : create(row.checkout.project)
+                    }
                     create={() => create(row.checkout.project)}
                     menu={(e) => folderMenu(e, row)}
                   />
@@ -812,7 +839,7 @@ export function Sidebar(props: Props) {
                     peek={(top) => peek({ thread: row.thread, state: row.state, folder: row.folder, top })}
                     leave={hide}
                     now={now}
-                    active={row.thread.id === sid}
+                    active={!props.place && row.thread.id === sid}
                     finished={done.has(row.thread.id)}
                     renaming={renaming === row.key}
                     rename={(title) => {
@@ -917,6 +944,7 @@ function Rename({ value, done }: { value: string; done: (value?: string) => void
 function CheckoutRow({
   row,
   active,
+  page,
   busy,
   renaming,
   rename,
@@ -927,6 +955,8 @@ function CheckoutRow({
 }: {
   row: Extract<Row, { type: 'checkout' }>
   active: boolean
+  /** Whether the page of this folder is open. */
+  page: boolean
   busy: boolean
   renaming: boolean
   rename: (value?: string) => void
@@ -939,7 +969,14 @@ function CheckoutRow({
   const Icon =
     c.state === 'missing' ? FolderX : c.state === 'untrusted' ? Lock : c.branch ? GitBranch : Folder
   return (
-    <div className="rowBox" data-active={active} data-state={c.state} data-top={row.top} onContextMenu={menu}>
+    <div
+      className="rowBox"
+      data-active={active}
+      data-page={page}
+      data-state={c.state}
+      data-top={row.top}
+      onContextMenu={menu}
+    >
       <button
         className="iconButton foldButton"
         tabIndex={-1}
@@ -956,7 +993,7 @@ function CheckoutRow({
           className="rowMain"
           title={[c.root, c.state !== 'ready' && tr(c.state), markWords(c.mark)].filter(Boolean).join(' · ')}
           onClick={open}
-          aria-current={active || undefined}
+          aria-current={active || page || undefined}
         >
           <Icon />
           <span className="clip grow">{row.name}</span>

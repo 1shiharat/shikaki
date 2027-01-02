@@ -10,6 +10,7 @@ import {
 } from '../../core/bots/routine'
 import type { Memory } from '../../core/knowledge/model'
 import { enough, tidying } from '../../core/bots/tidy'
+import { ability } from '../../shared/abilities'
 import type { Routine, RoutineCommand, Tidy } from '../../shared/bots'
 import type { Job } from '../../shared/model'
 import type { Store } from '../context'
@@ -55,6 +56,12 @@ export function routines(s: Store, deps: Deps) {
     if (!found) throw Error('Not found')
     return found
   }
+  /** What the AI of a routine may do while nobody watches. Its conversation may have another one than the bot. */
+  const may = (sid: number) => ability(s.thread(sid).provider).alone
+  const held = (alone: ReturnType<typeof may>) => {
+    if (alone === 'none')
+      throw Error('The AI of this bot cannot be held to reading, so nothing may begin while nobody watches.')
+  }
   const hours = (x: Row) => ({
     kind: x.kind,
     expr: x.expr,
@@ -80,7 +87,8 @@ export function routines(s: Store, deps: Deps) {
       sid: x.sid,
       when: hours(x),
       on: !x.paused,
-      due: x.paused ? null : x.due || null,
+      loose: may(x.sid) === 'none',
+      due: x.paused || may(x.sid) === 'none' ? null : x.due || null,
       ...(last && {
         last: {
           state: last.state,
@@ -110,7 +118,8 @@ export function routines(s: Store, deps: Deps) {
         when: x.event ? { kind: 'event' as const, event: x.event, words: x.words } : hours(x),
         on: !x.paused,
         offered: !!x.offered,
-        due: x.paused ? null : x.due || null,
+        loose: may(x.sid) === 'none',
+        due: x.paused || may(x.sid) === 'none' ? null : x.due || null,
         last: last && { state: last.state, at: last.slot, said: said?.body ?? '', role: said?.role ?? '' }
       }
     })
@@ -125,6 +134,8 @@ export function routines(s: Store, deps: Deps) {
     const { when } = c
     const own = all(bot.id)
     if (c.tidy) c = { ...c, routine: order(bot.id)?.id }
+    const alone = c.routine ? may(one(c.routine).sid) : ability(bot.provider).alone
+    held(alone)
     if (!c.routine && !c.tidy && own.length >= routineLimits.routines) throw Error('Too many')
     if (c.tidy && when.kind === 'event') throw Error('Tidy')
     if (offered && own.filter((x) => x.offered).length >= routineLimits.offered) throw Error('Too many')
@@ -141,7 +152,7 @@ export function routines(s: Store, deps: Deps) {
       due,
       when.kind === 'event' ? when.event : null,
       when.kind === 'event' ? when.words : '',
-      when.kind === 'event' || c.look || c.tidy ? 0 : +when.act,
+      when.kind === 'event' || c.look || c.tidy || alone !== 'act' ? 0 : +when.act,
       c.tidy ? 2 : +!!(c.look && when.kind !== 'event')
     ]
     let id = c.routine
@@ -210,11 +221,13 @@ export function routines(s: Store, deps: Deps) {
     )
   }
   const listening = (event: Happening) =>
-    s.all<Row & { root: string }>(
-      `select j.*,p.root from jobs j join bots b on b.id=j.bot join projects p on p.id=b.project
+    s
+      .all<Row & { root: string }>(
+        `select j.*,p.root from jobs j join bots b on b.id=j.bot join projects p on p.id=b.project
         where j.event=? and j.paused=0 and j.offered=0 and b.paused=0`,
-      event
-    )
+        event
+      )
+      .filter((x) => may(x.sid) !== 'none')
   function tell(event: Happening, what: Cause, root?: string) {
     if (!deps.allowed()) return
     const it = happened(what)
@@ -288,10 +301,12 @@ export function routines(s: Store, deps: Deps) {
     },
     /** It did not work, so it may try once more. */
     again: (sid: number, list: Memory[]) => void given.set(sid, list),
-    /** Nothing new was said, so there is nothing to put in order. */
+    /** Its AI must not work unwatched, or nothing new was said, so there is nothing to put in order. */
     idle(job: Pick<Job, 'id' | 'sid'>) {
-      const x = s.get<Row | undefined>('select * from jobs where id=? and look=2', job.id)
+      const x = s.get<Row | undefined>('select * from jobs where id=? and bot is not null', job.id)
       if (!x) return false
+      if (may(x.sid) === 'none') return true
+      if (x.look !== 2) return false
       const { n } = s.get<{ n: number | null }>(
         "select max(slot) n from tasks where job=? and state='done'",
         x.id
@@ -319,7 +334,7 @@ export function routines(s: Store, deps: Deps) {
       if (!job) return
       const list = task.cause ? causes.parse(JSON.parse(task.cause)) : []
       return {
-        act: !!job.act && !job.event,
+        act: !!job.act && !job.event && may(job.sid) === 'act',
         event: job.event ?? undefined,
         look: job.look === 1,
         tidy: job.look === 2,
@@ -391,9 +406,11 @@ export function routines(s: Store, deps: Deps) {
       const job = one(c.routine)
       if (c.do === 'routineNow') {
         if (deps.row(job.bot).paused) throw Error('Busy')
+        held(may(job.sid))
         s.transaction(() => start(job))
       }
       if (c.do === 'routineOn') {
+        if (c.on) held(may(job.sid))
         const due = job.event || !c.on ? job.due : next(job, Date.now())
         if (c.on && !job.event && !due) throw Error('ISO 8601 > now')
         s.transaction(() => {

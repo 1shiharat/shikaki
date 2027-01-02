@@ -14,6 +14,8 @@
   --soft: #dfe9e3;
   --space: 12px;
   --font: system-ui;
+  /* What the spacing comes to as a factor. Rows, cards and the gaps between them are multiplied with it. */
+  --dense: 1;
 
   /* Everything below follows the theme, so that it holds for the colors anybody chooses. */
   --faint: color-mix(in oklab, var(--sub) 76%, var(--bg));
@@ -103,7 +105,7 @@ body {
   /* The interface behaves like an app. Text people may want to quote opts back in. */
   user-select: none;
 }
-:is(article, pre, code, .prose, .log, .pageView, .paneScroll, dialog p, input, textarea) {
+:is(article, pre, code, .prose, .log, .pageView, .paneScroll, dialog p, input, textarea, .cm-content) {
   user-select: text;
 }
 :is(article, .log, .pageView, .paneScroll) :is(button, summary, label) {

@@ -12,21 +12,23 @@ import { plugin, theme, type Payload } from '../../shared/ipc'
 import type { LibraryState } from '../../shared/playbooks/actions'
 import { currentWork } from '../work/repository'
 import { inside } from '../files/documents'
+import { skillStore, type SkillRow } from '../skills/store'
 import { evaluate } from '../policy/evaluate'
 import { endpoint } from '../agents/api'
 import { rpc } from '../agents/rpc'
 import { vault } from '../agents/settings'
 type Remote = ReturnType<typeof import('../organization/org').organization>['perform']
-function hash(entry: Artifact) {
+export function hash(entry: Artifact) {
   const { name, version, kind, description, body, permissions, work } = entry
   return createHash('sha256')
     .update(JSON.stringify([name, version, kind, description, body, permissions, work]))
     .digest('hex')
 }
+/** What no organization takes, because it may be a key written down. */
+export const sensitive = /(?:password|secret|api[_-]?key|token)["\s]*[:=]|-----BEGIN|:\/\/[^\s/]+@/i
 export function validateArtifact(data: Artifact): Artifact {
   const entry = artifact.parse(data)
-  if (/(?:password|secret|api[_-]?key|token)["\s]*[:=]|-----BEGIN|:\/\/[^\s/]+@/i.test(entry.body))
-    throw Error('Sensitive data')
+  if (sensitive.test(entry.body)) throw Error('Sensitive data')
   const read = () => JSON.parse(entry.body)
   switch (entry.kind) {
     case 'theme':
@@ -57,6 +59,34 @@ export function validateArtifact(data: Artifact): Artifact {
   }
   return artifact.parse(entry)
 }
+/** What was made on this computer and is not under any rule of an organization. */
+export const unmanaged = {
+  eligible: true,
+  author: 'local',
+  state: 'published',
+  mode: 'optional',
+  audience: 'person',
+  target: 'local',
+  rollout: 100,
+  installs: 0,
+  rating: null
+} as const
+/**
+ * A skill that is a folder stands on the shelf with its text. Whoever uses it also gets the files. It says which
+ * one it is, so that it is never taken for another one with the same words.
+ */
+function asRelease(row: SkillRow): Release {
+  const entry: Artifact = {
+    name: row.name.slice(0, 120).trim(),
+    version: row.version,
+    kind: 'skill',
+    description: row.description,
+    body: row.body.trim().slice(0, 60000) || '-',
+    permissions: ['instructions'],
+    work: row.id
+  }
+  return { ...entry, ...unmanaged, digest: hash(entry) }
+}
 function verify(raw: unknown) {
   const entry = release.parse(raw)
   const checked = validateArtifact(
@@ -65,7 +95,7 @@ function verify(raw: unknown) {
   if (hash(checked) !== entry.digest || hash(entry) !== entry.digest) throw Error('File changed')
   return entry
 }
-function scope(s: Store): string {
+export function scope(s: Store): string {
   return currentMembership(s)?.org || 'personal'
 }
 const tag = (entry: Artifact) => entry.kind + ':' + entry.name
@@ -91,7 +121,7 @@ export function personalPlugin(s: Store, name: string) {
     )
   )
 }
-function shelf(s: Store) {
+export function shelf(s: Store) {
   let damaged = 0
   function read(key: string) {
     const items: unknown = s.read(key, [])
@@ -110,10 +140,24 @@ function shelf(s: Store) {
   }
   const local = read('myLibrary')
   const org = usageBlocked(s) ? [] : read('library:' + scope(s))
-  const active: string[] = s.load('installed:' + scope(s), z.array(z.string()).default([]))
+  const kept: string[] = s.load('installed:' + scope(s), z.array(z.string()).default([]))
+  const folders = skillStore(s)
+  const own = new Map(
+    folders.all().flatMap((row) => {
+      const item = asRelease(row)
+      const parsed = release.safeParse(item)
+      return parsed.success ? [[item.digest, { row, item: parsed.data }] as const] : []
+    })
+  )
+  // A text that became a folder is shown as the folder only.
+  const grown = folders.adopted()
+  const active = [...kept, ...[...own].flatMap(([digest, x]) => (x.row.enabled ? [digest] : []))]
   const blocked = org.filter((v) => v.eligible && v.mode === 'blocked').map(tag)
   const allowed = personalAllowed(s)
-  const personal = local
+  const personal = [
+    ...local.filter((v) => v.kind !== 'skill' || !grown.has(v.name)),
+    ...[...own.values()].map((x) => x.item)
+  ]
     .filter((v) => !org.some((x) => x.digest === v.digest))
     .map((v) => ({
       ...v,
@@ -128,7 +172,12 @@ function shelf(s: Store) {
     entries,
     damaged,
     active,
-    local: personal.map((x) => x.digest)
+    local: personal.map((x) => x.digest),
+    /** What was chosen by its digest. Folders remember by themselves whether they are in use. */
+    kept,
+    /** Skills of this computer that still are a single text. */
+    texts: new Set(personal.filter((x) => x.kind === 'skill' && !own.has(x.digest)).map((x) => x.digest)),
+    own
   }
 }
 export function installed(s: Store) {
@@ -169,19 +218,7 @@ export function library({ s, win, dialog }: Shell, perform: Remote) {
     } else if ('artifact' in command) {
       const checked = validateArtifact(command.artifact)
       const digest = hash(checked)
-      const preview: Release = {
-        ...checked,
-        digest,
-        eligible: true,
-        author: 'local',
-        state: 'published',
-        mode: 'optional',
-        audience: 'person',
-        target: 'local',
-        rollout: 100,
-        installs: 0,
-        rating: null
-      }
+      const preview: Release = { ...checked, ...unmanaged, digest }
       extra.preview = preview
       if (command.action === 'save') {
         if (before.entries.some((v) => tag(v) === tag(checked) && v.version === checked.version))
@@ -199,7 +236,12 @@ export function library({ s, win, dialog }: Shell, perform: Remote) {
       const selected = verify(before.entries.find((v) => v.digest === command.hash))
       const id = selected.digest
       const personal = before.local.includes(id)
-      if (command.action === 'export') {
+      const folder = before.own.get(id)?.row
+      if (folder && ['enable', 'disable', 'forget'].includes(command.action)) {
+        const folders = skillStore(s)
+        if (command.action === 'forget') folders.drop(folder.id)
+        else folders.enable(folder.id, command.action === 'enable')
+      } else if (command.action === 'export') {
         const file = await dialog.showSaveDialog(win, {
           defaultPath: selected.kind + (selected.kind === 'skill' ? '.md' : '.json')
         })
@@ -207,7 +249,7 @@ export function library({ s, win, dialog }: Shell, perform: Remote) {
       } else if (command.action === 'disable') {
         s.set(
           'installed:' + tenant,
-          before.active.filter((x) => x !== id)
+          before.kept.filter((x) => x !== id)
         )
         s.set('toolKey:' + tenant + id, null)
       } else if (command.action === 'forget') {
@@ -221,7 +263,7 @@ export function library({ s, win, dialog }: Shell, perform: Remote) {
         )
         s.set(
           'installed:' + tenant,
-          before.active.filter((x) => x !== id)
+          before.kept.filter((x) => x !== id)
         )
         s.set('toolKey:' + tenant + id, null)
       } else {
@@ -247,7 +289,7 @@ export function library({ s, win, dialog }: Shell, perform: Remote) {
           if (!personal) distribution(s, (await perform('feedback', { hash: id, rating: 0 })).library)
           if (tenant !== scope(s)) throw Error('Disconnected')
           s.set('installed:' + tenant, [
-            ...before.active.filter(
+            ...before.kept.filter(
               (h) => !before.entries.some((v) => v.digest === h && tag(v) === tag(selected))
             ),
             id
@@ -255,7 +297,9 @@ export function library({ s, win, dialog }: Shell, perform: Remote) {
         } else if (command.action === 'use') {
           if (!before.active.includes(id) || usageBlocked(s)) throw Error('Policy')
           if (selected.kind === 'playbook' || selected.kind === 'skill') {
-            s.set(selected.kind + ':' + tenant + ':' + sid, selected.name + '@' + selected.version)
+            // A skill goes with one request, which knows it by itself.
+            if (selected.kind === 'playbook')
+              s.set('playbook:' + tenant + ':' + sid, selected.name + '@' + selected.version)
             extra.output = selected.body
           } else if (selected.kind === 'tool') {
             const spec = tool.parse(JSON.parse(selected.body))
@@ -290,6 +334,7 @@ export function library({ s, win, dialog }: Shell, perform: Remote) {
         }
       }
     }
-    return { ...shelf(s), ...extra }
+    const { entries, damaged, active, local } = shelf(s)
+    return { entries, damaged, active, local, ...extra }
   }
 }

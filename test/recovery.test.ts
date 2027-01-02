@@ -2,6 +2,7 @@ const fs = require('node:fs'),
   path = require('node:path'),
   test = require('node:test') as typeof import('node:test'),
   assert = require('node:assert/strict')
+const { program } = require('./fixtures.ts') as { program: (file: string, text: string) => string }
 const { recover, mirror } = require('../dist/main/storage/recovery')
 const { jobs } = require('../dist/main/sessions/jobs')
 const { runner } = require('../dist/main/sessions/runner')
@@ -65,55 +66,51 @@ test('real SQLITE_FULL keeps prior commits and permits retry', (t) => {
   s.add(1, 'user', 'retry')
   assert.equal(s.history(1).at(-1).body, 'retry')
 })
-test(
-  'resume after sleep schedules exactly once, CLI crash preserves prompt and partial response',
-  { skip: process.platform === 'win32' },
-  async (t) => {
-    const { s, j, dir } = setup(t)
-    const old = process.env.PATH
-    t.after(() => {
-      process.env.PATH = old
-    })
-    fs.writeFileSync(
-      dir + '/codex',
-      '#!/bin/sh\ncat >/dev/null\necho \'{"type":"item.completed","item":{"type":"agent_message","text":"partial"}}\'\nexit 13\n',
-      { mode: 0o700 }
-    )
-    process.env.PATH = dir + path.delimiter + old
-    s.run("update threads set provider='pi' where id=1")
-    assert.throws(
-      () => j.actions.schedule[1]({ sid: 1, kind: 'interval', expr: '30', zone: 'UTC' }),
-      /scheduled/
-    )
-    s.run("update threads set provider='codex' where id=1")
-    j.actions.schedule[1]({
-      sid: 1,
-      kind: 'interval',
-      expr: '30',
-      zone: 'UTC',
-      body: '  exact  ',
-      catchup: true
-    })
-    const wake = Date.now() + 28800000
-    j.tick(wake)
-    j.tick(wake)
-    assert.equal(s.get('select count(*) n from tasks').n, 1)
-    const r = runner(s, () => {})
-    r.resume()
-    for (let i = 0; i < 100 && r.active.size; i++) await new Promise((ok) => setTimeout(ok, 15))
-    assert.deepEqual(
-      s.history(1).map((m: { body: string; role: string }) => m.role),
-      ['user', 'assistant', 'failed']
-    )
-    assert.deepEqual(
-      s
-        .history(1)
-        .slice(0, 2)
-        .map((m: { body: string; role: string }) => m.body),
-      ['  exact  ', 'partial']
-    )
-  }
-)
+test('resume after sleep schedules exactly once, CLI crash preserves prompt and partial response', async (t) => {
+  const { s, j, dir } = setup(t)
+  const old = process.env.PATH
+  t.after(() => {
+    process.env.PATH = old
+  })
+  const item = { type: 'item.completed', item: { type: 'agent_message', text: 'partial' } }
+  program(
+    dir + '/codex',
+    `#!/usr/bin/env node\nrequire('node:fs').readFileSync(0)\nconsole.log('${JSON.stringify(item)}')\nprocess.exitCode = 13\n`
+  )
+  process.env.PATH = dir + path.delimiter + old
+  s.run("update threads set provider='pi' where id=1")
+  assert.throws(
+    () => j.actions.schedule[1]({ sid: 1, kind: 'interval', expr: '30', zone: 'UTC' }),
+    /scheduled/
+  )
+  s.run("update threads set provider='codex' where id=1")
+  j.actions.schedule[1]({
+    sid: 1,
+    kind: 'interval',
+    expr: '30',
+    zone: 'UTC',
+    body: '  exact  ',
+    catchup: true
+  })
+  const wake = Date.now() + 28800000
+  j.tick(wake)
+  j.tick(wake)
+  assert.equal(s.get('select count(*) n from tasks').n, 1)
+  const r = runner(s, () => {})
+  r.resume()
+  for (let i = 0; i < 100 && r.active.size; i++) await new Promise((ok) => setTimeout(ok, 15))
+  assert.deepEqual(
+    s.history(1).map((m: { body: string; role: string }) => m.role),
+    ['user', 'assistant', 'failed']
+  )
+  assert.deepEqual(
+    s
+      .history(1)
+      .slice(0, 2)
+      .map((m: { body: string; role: string }) => m.body),
+    ['  exact  ', 'partial']
+  )
+})
 
 test('storage pressure before and after CLI startup never replays the process or spins', async (t) => {
   const { s } = setup(t)

@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { createPortal, flushSync } from 'react-dom'
 import { Bookmark, BookmarkCheck, Folder, FolderPlus, Star } from 'lucide-react'
 import { siteName } from '../../core/browser/address'
 import type { Mark } from '../../shared/browser'
@@ -34,9 +34,12 @@ export function MarkStar({ url, title }: { url: string; title: string }) {
   const [fresh, setFresh] = useState('')
   async function star() {
     if (!mark && (await changeMark({ do: 'add', title: title || siteName(url), url })) === undefined) return
-    setName(mark?.title ?? (title || siteName(url)))
-    setFolder(String(mark?.parent ?? 0))
-    setFresh('')
+    // The card selects the name as it opens, so the name has to stand there by then.
+    flushSync(() => {
+      setName(mark?.title ?? (title || siteName(url)))
+      setFolder(String(mark?.parent ?? 0))
+      setFresh('')
+    })
     card.current?.showPopover()
   }
   const latest = useRef(star)

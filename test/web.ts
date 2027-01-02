@@ -1,3 +1,4 @@
+const writing = require('./writing.ts') as import('./writing').Writing
 const picture = require('./picture.ts')
 const { _electron } = require('playwright') as typeof import('playwright')
 const fs = require('node:fs') as typeof import('node:fs')
@@ -106,6 +107,8 @@ async function main() {
       ],
       env: {
         ...process.env,
+        SHIKAKI_CLI_PATH: '',
+        SHIKAKI_TEST_AI: '1',
         LANG: 'ja_JP.UTF-8',
         HOME: home,
         SHIKAKI_HOME: home,
@@ -258,7 +261,7 @@ async function main() {
     await inside(`getSelection().selectAllChildren(words)`)
     await click('#words', 'right')
     await w.locator('.menu [data-id=quoteInChat]').click()
-    assert.match(await w.locator('.composer textarea').inputValue(), /> Fresh bread at seven/)
+    assert.match(await writing(w).inputValue(), /> Fresh bread at seven/)
 
     // Saving a file
     await click('#file')

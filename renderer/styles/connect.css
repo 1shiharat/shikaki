@@ -2,7 +2,7 @@
 .serviceGrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
-  gap: 10px;
+  gap: calc(10px * var(--dense, 1));
 }
 .serviceGrid button {
   display: grid;
@@ -10,8 +10,9 @@
   justify-content: stretch;
   align-items: center;
   gap: 1px 12px;
-  min-height: 64px;
-  padding: 11px 14px;
+  /* Only the padding grows, so that the two lines stay together. */
+  min-height: calc(42px + 22px * var(--dense, 1));
+  padding: calc(11px * var(--dense, 1)) calc(14px * var(--dense, 1));
   border-radius: 13px;
   text-align: left;
   background: var(--raised);
@@ -121,4 +122,374 @@
 }
 .connections .settingIcon {
   color: var(--fg);
+}
+/* Registering the app at Google: numbered steps, and the place for the file they lead to. */
+.signSteps ol {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.signSteps li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 12px;
+  counter-increment: step;
+}
+.signSteps li::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  align-self: start;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font: 650 0.82rem/1 var(--font);
+  color: var(--accent);
+  background: var(--soft);
+}
+.signSteps :is(li, .dropFile) > span > small,
+.shelfHead p > small {
+  display: block;
+  margin-top: 2px;
+}
+.signSteps > code {
+  overflow-wrap: anywhere;
+}
+.signSteps li[data-stack] > :last-child {
+  grid-column: 2 / 4;
+  justify-self: start;
+  flex-wrap: wrap;
+  margin-left: -10px;
+}
+.signSteps li button svg {
+  width: 13px;
+  height: 13px;
+}
+.dropFile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border: 1.5px dashed var(--rule);
+  border-radius: 12px;
+  transition:
+    border-color var(--quick),
+    background-color var(--quick);
+}
+.dropFile[data-over='true'] {
+  border-color: var(--accent);
+  background: var(--soft);
+}
+.dropFile > svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--sub);
+}
+.dropFile > span {
+  flex: 1;
+  min-width: 0;
+}
+.nextStep.trouble {
+  flex-wrap: wrap;
+  color: var(--bad);
+  background: var(--badSoft);
+}
+.nextStep.trouble > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.nextStep.trouble > span {
+  flex: 1 1 240px;
+}
+.nextStep.trouble > span > small {
+  display: block;
+  margin-top: 2px;
+}
+.nextStep.addressStep {
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+.nextStep.addressStep > .field {
+  flex: 1 1 280px;
+}
+.nextStep.addressStep > small {
+  flex: 1 1 100%;
+}
+.invitedLine b:focus {
+  outline: none;
+}
+.nextStep.trouble > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+.nextStep.trouble > div:empty {
+  display: none;
+}
+.nextStep.trouble button {
+  color: var(--fg);
+  background: var(--raised);
+}
+.nextStep > .spinner {
+  flex: none;
+}
+.nextStep button,
+.signSteps li button {
+  flex: none;
+  white-space: nowrap;
+}
+/* Keeps the space below the last one inside the frame. */
+.groupBody:has(> .nextStep) {
+  display: flow-root;
+}
+.groupBody > .nextStep {
+  margin: 0 16px 12px;
+  border-top: 0;
+}
+.signSteps .fold .dialogForm {
+  padding-top: 10px;
+}
+.waitHint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0;
+}
+.waitHint > small {
+  flex: 1 1 260px;
+}
+.waitHint ul {
+  margin: 4px 0 0;
+  padding-left: 1.3em;
+}
+.nameLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.nameLine > .field {
+  flex: 1 1 240px;
+}
+.linkedLine {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.linkedLine > span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: var(--accent);
+  background: var(--soft);
+}
+.linkedLine > span svg {
+  width: 18px;
+  height: 18px;
+}
+.linkedLine > div {
+  display: grid;
+  min-width: 0;
+}
+@media (max-width: 520px) {
+  .signSteps li {
+    grid-template-columns: 24px minmax(0, 1fr);
+  }
+  .signSteps li > :last-child {
+    grid-column: 2;
+    justify-self: start;
+    margin-left: -10px;
+  }
+  .dropFile {
+    flex-wrap: wrap;
+  }
+  .dropFile > span {
+    flex-basis: 180px;
+  }
+}
+/* Joining with a link, and making the database of an organization at Supabase. */
+.wayChoice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.otherWays > .fold {
+  width: 100%;
+}
+.joinCard .segments {
+  justify-self: start;
+}
+/* Leaves room for the outline of the card, which the fold would cut. */
+.otherWays > .fold > div > * {
+  display: grid;
+  gap: 14px;
+  margin: 2px 2px 16px;
+}
+.invitedLine {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.invitedLine .face {
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+.invitedLine > div {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.invitedFacts {
+  display: grid;
+  grid-template-columns: fit-content(40%) minmax(0, 1fr);
+  gap: 8px 18px;
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 12px;
+  font-size: 0.89rem;
+  background: var(--well);
+}
+.invitedFacts dt {
+  color: var(--sub);
+}
+.invitedFacts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.joinCard > .footnote {
+  margin: 0;
+}
+.joinCard > footer > .calmLine {
+  justify-content: flex-start;
+}
+.joinCard > footer > .calmLine svg {
+  flex: none;
+}
+.groupBody > .codeLine:has(+ .groupNote) {
+  margin: 14px 16px 8px;
+  border-top: 0;
+}
+.groupBody > .groupNote {
+  margin: 0;
+  padding: 0 16px 14px;
+  border-top: 0;
+  font-size: 0.86rem;
+  line-height: 1.6;
+  color: var(--sub);
+}
+.signSteps li[data-stack] > .rightList {
+  display: grid;
+  grid-template-columns: fit-content(60%) minmax(0, 1fr);
+  justify-self: stretch;
+  gap: 5px 18px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 0.89rem;
+  background: var(--well);
+}
+.rightList dd {
+  margin: 0;
+  color: var(--sub);
+}
+.rightList dd[data-level='write'] {
+  font-weight: 600;
+  color: var(--fg);
+}
+.setupFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.setupFoot > :last-child {
+  margin-left: auto;
+}
+.setupSteps {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.setupSteps li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 32px;
+  color: var(--sub);
+}
+.setupSteps li > span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: var(--accent);
+  background: var(--soft);
+}
+.setupSteps li > span svg {
+  width: 13px;
+  height: 13px;
+}
+.setupSteps b {
+  font-weight: 400;
+}
+.setupSteps li[data-state='later'] > span {
+  background: var(--hover);
+}
+.setupSteps li:is([data-state='now'], [data-state='failed']) {
+  color: var(--fg);
+}
+.setupSteps li:is([data-state='now'], [data-state='failed']) b {
+  font-weight: 620;
+}
+.setupSteps li[data-state='failed'] > span {
+  color: var(--bad);
+  background: var(--badSoft);
+}
+.differences {
+  width: 100%;
+  margin-top: 8px;
+  border-collapse: collapse;
+  font-size: 0.89rem;
+}
+.differences :is(th, td) {
+  padding: 8px 6px;
+  border-top: 1px solid var(--rule);
+  text-align: center;
+}
+.differences thead th {
+  white-space: nowrap;
+  border-top: 0;
+  font-weight: 600;
+  color: var(--sub);
+}
+.differences :is(tbody th, thead th:first-child) {
+  text-align: left;
+}
+.differences tbody th {
+  font-weight: 400;
+}
+.differences td svg {
+  width: 15px;
+  height: 15px;
+  color: var(--faint);
+}
+.differences td[data-on='true'] svg {
+  color: var(--good);
 }

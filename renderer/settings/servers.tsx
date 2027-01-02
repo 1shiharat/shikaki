@@ -227,7 +227,8 @@ function Paste({
     </Modal>
   )
 }
-const froms = { claude: 'Claude Code', codex: 'Codex', folder: '.mcp.json' }
+/** Where a server was found, the way people know it. */
+export const froms = { claude: 'Claude Code', codex: 'Codex', folder: '.mcp.json' }
 /** Copies servers that Claude Code, Codex or the folder know. Their files are only read. */
 function Take({
   run,

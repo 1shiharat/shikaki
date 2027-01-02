@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Check, Download, RotateCcw, Upload } from 'lucide-react'
 import type { Run } from '../../shared/model'
 import {
+  light,
   settings,
   themes,
   usualDim,
@@ -44,6 +45,34 @@ const cursors = [
   ['underline', 'cursorUnderline']
 ] as const
 const terminalKeys = ['background', 'foreground', 'cursor', 'green'] as const
+/**
+ * Puts one setting back to how it came. Its place is kept, so that nothing beside it moves.
+ * It follows its control in the document, because the text of the row belongs to the first one.
+ */
+function Reset({ name, shown, run }: { name: string; shown: boolean; run: () => void }) {
+  const label = tr('reset') + ' · ' + name
+  return (
+    <span className="resetPlace">
+      {shown && (
+        <button
+          type="button"
+          className="iconButton"
+          data-id="resetOne"
+          title={label}
+          aria-label={label}
+          onClick={(e) => {
+            focusControl(e.currentTarget.closest('.setting'))
+            run()
+          }}
+        >
+          <RotateCcw />
+        </button>
+      )}
+    </span>
+  )
+}
+/** The button goes away with the press, so the keyboard moves on to what it has changed. */
+const focusControl = (row?: Element | null) => row?.querySelector<HTMLElement>('input, select')?.focus()
 export function Appearance({
   opt,
   save,
@@ -73,6 +102,9 @@ export function Appearance({
   // Choosing colors must not undo the type and spacing the person already set.
   const recolor = (name: keyof typeof themes) =>
     use({ ...themes[name], size: theme.size ?? 14, space: theme.space, font: theme.font })
+  const set = (part: Partial<Theme>) => save({ ...opt, theme: { ...theme, ...part } })
+  const { size, space, font } = light
+  const changed = (theme.size ?? size) !== size || theme.space !== space || theme.font !== font
   return (
     <>
       <Group plain>
@@ -116,14 +148,32 @@ export function Appearance({
           ))}
         </div>
       </Group>
-      <Group title={tr('readability')}>
+      <Group
+        title={tr('readability')}
+        id="readability"
+        action={
+          changed && (
+            <button
+              className="quietButton"
+              data-id="resetReadability"
+              onClick={(e) => {
+                focusControl(e.currentTarget.closest('.group')?.querySelector('.setting:has([data-id=size])'))
+                set({ size, space, font })
+              }}
+            >
+              <RotateCcw />
+              {tr('reset')}
+            </button>
+          )
+        }
+      >
         <Row label={tr('language')} control>
           {language}
         </Row>
         {(
           [
-            ['size', 'sizeHelp', 12, 22, 14],
-            ['space', 'spaceHelp', 4, 28, 12]
+            ['size', 'sizeHelp', 12, 22, size],
+            ['space', 'spaceHelp', 4, 28, space]
           ] as const
         ).map(([key, help, min, max, usual]) => (
           <Row key={key} label={tr(key)} help={tr(help)} control>
@@ -134,22 +184,23 @@ export function Appearance({
               max={max}
               value={theme[key] ?? usual}
               style={{ '--at': (((theme[key] ?? usual) - min) / (max - min)) * 100 + '%' }}
-              onChange={(e) => save({ ...opt, theme: { ...theme, [key]: Number(e.target.value) } })}
+              aria-label={tr(key)}
+              aria-description={tr(help)}
+              onChange={(e) => set({ [key]: Number(e.target.value) })}
             />
             <output className="tabular">{theme[key] ?? usual}</output>
+            <Reset name={tr(key)} shown={(theme[key] ?? usual) !== usual} run={() => set({ [key]: usual })} />
           </Row>
         ))}
         <Row label={tr('font')} control>
-          <select
-            value={theme.font}
-            onChange={(e) => save({ ...opt, theme: { ...theme, font: e.target.value } })}
-          >
+          <select value={theme.font} aria-label={tr('font')} onChange={(e) => set({ font: e.target.value })}>
             {[...new Set([theme.font, 'system-ui', 'sans-serif', 'serif', 'monospace'])].map((name) => (
               <option key={name} value={name}>
                 {name === 'system-ui' ? tr('systemFont') : name}
               </option>
             ))}
           </select>
+          <Reset name={tr('font')} shown={theme.font !== font} run={() => set({ font })} />
         </Row>
       </Group>
       <Group title={tr('behavior')}>
@@ -195,9 +246,16 @@ export function Appearance({
             step={0.5}
             value={terminal.size ?? usualSize}
             style={{ '--at': (((terminal.size ?? usualSize) - 9) / 15) * 100 + '%' }}
+            aria-label={tr('termSize')}
+            aria-description={tr('termSizeHelp')}
             onChange={(e) => look({ size: Number(e.target.value) })}
           />
           <output className="tabular">{terminal.size ?? usualSize}</output>
+          <Reset
+            name={tr('termSize')}
+            shown={(terminal.size ?? usualSize) !== usualSize}
+            run={() => look({ size: usualSize })}
+          />
         </Row>
         <Row label={tr('termDim')} help={tr('termDimHelp')} control>
           <input
@@ -208,9 +266,16 @@ export function Appearance({
             step={5}
             value={dim}
             style={{ '--at': (dim / 80) * 100 + '%' }}
+            aria-label={tr('termDim')}
+            aria-description={tr('termDimHelp')}
             onChange={(e) => look({ dim: Number(e.target.value) / 100 })}
           />
           <output className="tabular">{dim}%</output>
+          <Reset
+            name={tr('termDim')}
+            shown={dim !== Math.round(usualDim * 100)}
+            run={() => look({ dim: usualDim })}
+          />
         </Row>
         <Row label={tr('cursor')} words={cursors.map((x) => tr(x[1])).join(' ')}>
           <span className="segments" role="radiogroup" aria-label={tr('cursor')}>

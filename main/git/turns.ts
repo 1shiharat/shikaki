@@ -28,7 +28,10 @@ const SAFE_GIT_ARGS = [
   '-c',
   'commit.gpgsign=false',
   '-c',
-  'gc.auto=0'
+  'gc.auto=0',
+  // Only Windows knows it. Without it, one deep file keeps the whole folder from being captured.
+  '-c',
+  'core.longpaths=true'
 ]
 
 const IDENTITY_ENV = {
@@ -48,8 +51,15 @@ type RepoInfo = {
   head: string
 }
 
+/**
+ * How long files were on the disk. Git keeps one form of the ends of lines and writes another, so that alone
+ * does not tell which one a file had.
+ */
+type Sizes = Map<string, number>
+
 type DetailedCapture = {
   commit: string
+  sizes: Sizes
   tree: string
   head: string
   skipped: number
@@ -68,6 +78,7 @@ type TurnRow = {
   files: string
   more: number
   created: number
+  sizes: string | null
 }
 
 type PlanEntry = {
@@ -78,6 +89,7 @@ type PlanEntry = {
   currentTree: string
   currentCommit: string
   targetCommit: string
+  sizes: Sizes
   files: RewindAction[]
   expiresAt: number
 }
@@ -88,6 +100,7 @@ type UndoEntry = {
   repo: string
   expectedTree: string
   restoreCommit: string
+  sizes: Sizes
   actions: RewindAction[]
   ref: string
 }
@@ -125,18 +138,19 @@ function gitEnv(extra?: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   }
 }
 
-function execGit(
-  cwd: string,
-  args: string[],
-  opts: {
-    input?: string
-    env?: NodeJS.ProcessEnv
-    timeout?: number
-    signal?: AbortSignal
-    maxBuffer?: number
-  } = {}
-) {
-  return new Promise<string>((resolve, reject) => {
+type GitOptions = {
+  input?: string
+  env?: NodeJS.ProcessEnv
+  timeout?: number
+  signal?: AbortSignal
+  maxBuffer?: number
+}
+
+const execGit = async (cwd: string, args: string[], opts: GitOptions = {}) =>
+  (await readGit(cwd, args, opts)).toString('utf8')
+
+function readGit(cwd: string, args: string[], opts: GitOptions = {}) {
+  return new Promise<Buffer>((resolve, reject) => {
     const child = execFile(
       gitProgram('git'),
       [...SAFE_GIT_ARGS, ...args],
@@ -147,13 +161,13 @@ function execGit(
         killSignal: 'SIGKILL',
         signal: opts.signal,
         maxBuffer: opts.maxBuffer ?? 20e6,
-        encoding: 'utf8',
+        encoding: 'buffer',
         env: gitEnv(opts.env)
       },
       (err, out, stderr) => {
         if (!err) resolve(out)
         else if (err.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') reject(Error('Output is too large'))
-        else reject(Error(stderr.slice(0, 800) || err.message))
+        else reject(Error(stderr.toString('utf8').slice(0, 800) || err.message))
       }
     )
     child.stdin?.on('error', () => undefined)
@@ -166,29 +180,31 @@ async function inspectRepo(
   opts: { timeout?: number; signal?: AbortSignal } = {}
 ): Promise<RepoInfo> {
   const realRoot = fs.realpathSync.native(root)
-  const raw = await execGit(
-    realRoot,
-    [
-      'rev-parse',
-      '--is-inside-work-tree',
-      '--path-format=absolute',
-      '--show-toplevel',
-      '--git-dir',
-      '--git-common-dir',
-      '--git-path',
-      'index'
-    ],
-    opts
-  )
+  // Starting a program takes long on Windows, so what does not depend on each other runs side by side.
+  const [raw, shown, head] = await Promise.all([
+    execGit(
+      realRoot,
+      [
+        'rev-parse',
+        '--is-inside-work-tree',
+        '--path-format=absolute',
+        '--show-toplevel',
+        '--git-dir',
+        '--git-common-dir',
+        '--git-path',
+        'index'
+      ],
+      opts
+    ),
+    execGit(realRoot, ['rev-parse', '--show-prefix'], opts),
+    execGit(realRoot, ['rev-parse', '--verify', '--quiet', 'HEAD'], opts).then(
+      (out) => out.trim(),
+      () => ''
+    )
+  ])
   const lines = raw.replace(/\r?\n$/, '').split(/\r?\n/)
   if (lines.length < 5 || lines[0] !== 'true') throw Error('Not a git worktree')
-  const prefix = (await execGit(realRoot, ['rev-parse', '--show-prefix'], opts)).replace(/\r?\n$/, '')
-  let head = ''
-  try {
-    head = (await execGit(realRoot, ['rev-parse', '--verify', '--quiet', 'HEAD'], opts)).trim()
-  } catch {
-    head = ''
-  }
+  const prefix = shown.replace(/\r?\n$/, '')
   return {
     realRoot,
     toplevel: realPath(lines[1]),
@@ -200,10 +216,24 @@ async function inspectRepo(
   }
 }
 
+/** Reads the sizes that the index remembers, for a folder below its top without the part above. */
+export function parseSizes(listing: string, prefix = ''): Sizes {
+  const sizes: Sizes = new Map()
+  const parts = listing.split('\0')
+  // What is known about a file stands in front of the name of the next one.
+  for (let i = 1, file = parts[0]; i < parts.length; i++) {
+    const [, size, next] = /\n {2}size: (\d+)\t[^\n]*\n([\s\S]*)$/.exec(parts[i]) ?? []
+    if (size === undefined) break
+    if (file.startsWith(prefix)) sizes.set(file.slice(prefix.length), Number(size))
+    file = next
+  }
+  return sizes
+}
+
 async function captureDetailed(
   root: string,
   ref?: string,
-  opts: { timeoutMs?: number; signal?: AbortSignal } = {}
+  opts: { timeoutMs?: number; signal?: AbortSignal; info?: RepoInfo } = {}
 ): Promise<DetailedCapture | null> {
   const timeoutMs = opts.timeoutMs ?? CAPTURE_TIMEOUT_MS
   const controller = new AbortController()
@@ -219,7 +249,7 @@ async function captureDetailed(
   }
   let tmpDir: string | undefined
   try {
-    const info = await inspectRepo(root, { timeout: remaining(), signal: controller.signal })
+    const info = opts.info ?? (await inspectRepo(root, { timeout: remaining(), signal: controller.signal }))
     tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'shikaki-turn-'))
     const tempIndex = path.join(tmpDir, 'index')
     const idxStat = fs.statSync(info.indexFile, { throwIfNoEntry: false })
@@ -234,11 +264,13 @@ async function captureDetailed(
     const toAdd = new Set<string>()
     const gitlinkResolutions: { oid: string; file: string }[] = []
 
-    const unmergedOut = await execGit(info.toplevel, ['ls-files', '-u', '-z'], {
-      env: idxEnv,
-      timeout: remaining(),
-      signal: controller.signal
-    })
+    const readIndex = (args: string[]) =>
+      execGit(info.toplevel, args, { env: idxEnv, timeout: remaining(), signal: controller.signal })
+    const [unmergedOut, diffOut, othersOut] = await Promise.all([
+      readIndex(['ls-files', '-u', '-z']),
+      readIndex(['diff-files', '-z', ...scopeArgs]),
+      readIndex(['ls-files', '--others', '--exclude-standard', '-z', ...scopeArgs])
+    ])
     if (unmergedOut) {
       const stagesByFile = new Map<string, { mode: string; oid: string; stage: number }[]>()
       for (const entry of unmergedOut.split('\0')) {
@@ -268,11 +300,6 @@ async function captureDetailed(
       }
     }
 
-    const diffOut = await execGit(info.toplevel, ['diff-files', '-z', ...scopeArgs], {
-      env: idxEnv,
-      timeout: remaining(),
-      signal: controller.signal
-    })
     if (diffOut) {
       const parts = diffOut.split('\0')
       for (let i = 0; i + 1 < parts.length; i += 2) {
@@ -295,15 +322,6 @@ async function captureDetailed(
       }
     }
 
-    const othersOut = await execGit(
-      info.toplevel,
-      ['ls-files', '--others', '--exclude-standard', '-z', ...scopeArgs],
-      {
-        env: idxEnv,
-        timeout: remaining(),
-        signal: controller.signal
-      }
-    )
     let skipped = 0
     if (othersOut) {
       for (const file of othersOut.split('\0')) {
@@ -349,6 +367,12 @@ async function captureDetailed(
       })
     }
 
+    // Runs beside the rest. Without it everything works, only the ends of lines may come back changed.
+    const sizes = readIndex(['ls-files', '--debug', '-z', ...scopeArgs]).then(
+      (out) => parseSizes(out, info.prefix),
+      (): Sizes => new Map()
+    )
+
     let tree: string
     if (info.prefix) {
       const listed = await execGit(info.toplevel, ['ls-files', '-z', '--', info.prefix.slice(0, -1)], {
@@ -357,9 +381,11 @@ async function captureDetailed(
         signal: controller.signal
       })
       if (!listed) {
+        // Git for Windows cannot open the empty device by the name that Node has for it.
         tree = (
-          await execGit(info.toplevel, ['hash-object', '-t', 'tree', os.devNull], {
+          await execGit(info.toplevel, ['hash-object', '-t', 'tree', '--stdin'], {
             env: idxEnv,
+            input: '',
             timeout: remaining(),
             signal: controller.signal
           })
@@ -398,12 +424,14 @@ async function captureDetailed(
       })
     }
 
-    return { commit, tree, head: info.head, skipped, info }
+    return { commit, tree, head: info.head, skipped, info, sizes: await sizes }
   } catch {
     return null
   } finally {
     clearTimeout(timer)
     opts.signal?.removeEventListener('abort', onParentAbort)
+    // After a failure, what ran beside it would still read from the folder that goes now.
+    controller.abort()
     if (tmpDir) await fs.promises.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined)
   }
 }
@@ -588,13 +616,53 @@ export function safeDelete(realRoot: string, rel: string) {
       fs.rmdirSync(dir)
     } catch (e) {
       const code = (e as NodeJS.ErrnoException).code
-      if (code === 'ENOTEMPTY' || code === 'EEXIST' || code === 'ENOENT') break
+      // Windows keeps a folder that a terminal or another program still stands in.
+      if (['ENOTEMPTY', 'EEXIST', 'ENOENT', 'EBUSY', 'EPERM'].includes(code!)) break
       throw e
     }
   }
 }
 
-async function checkoutFiles(info: RepoInfo, commit: string, files: string[], signal?: AbortSignal) {
+const withCarriage = (data: Buffer) =>
+  Buffer.from(data.toString('latin1').replace(/\r?\n/g, '\r\n'), 'latin1')
+const withoutCarriage = (data: Buffer) =>
+  Buffer.from(data.toString('latin1').replaceAll('\r\n', '\n'), 'latin1')
+
+/**
+ * Git writes the ends of lines the way the repository is set up, which need not be how the file had them: with
+ * the usual setting of Git for Windows, a file that an agent wrote would come back with other ones.
+ */
+async function restoreLineEnds(
+  info: RepoInfo,
+  commit: string,
+  files: string[],
+  sizes: Sizes,
+  signal?: AbortSignal
+) {
+  for (const file of files) {
+    const size = sizes.get(file)
+    const full = path.join(info.realRoot, file)
+    const now = fs.lstatSync(full, { throwIfNoEntry: false })
+    if (!size || !now?.isFile() || now.size === size) continue
+    const written = await fs.promises.readFile(full)
+    const kept = await readGit(info.toplevel, ['cat-file', 'blob', commit + ':' + file], {
+      signal,
+      maxBuffer: 1 << 28
+    })
+    // Another filter may have changed more than that, and then Git knows best.
+    if (!withoutCarriage(written).equals(withoutCarriage(kept))) continue
+    const right = [kept, withCarriage(kept), withoutCarriage(kept)].find((x) => x.length === size)
+    if (right) await fs.promises.writeFile(full, right)
+  }
+}
+
+async function checkoutFiles(
+  info: RepoInfo,
+  commit: string,
+  files: string[],
+  sizes: Sizes,
+  signal?: AbortSignal
+) {
   if (!files.length) return
   const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'shikaki-restore-'))
   try {
@@ -608,6 +676,7 @@ async function checkoutFiles(info: RepoInfo, commit: string, files: string[], si
       input: paths.join('\0') + '\0',
       signal
     })
+    await restoreLineEnds(info, commit, files, sizes, signal)
   } finally {
     await fs.promises.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined)
   }
@@ -632,8 +701,8 @@ function inTheWay(realRoot: string, actions: RewindAction[]) {
 
 async function applyRestore(
   info: RepoInfo,
-  fromCommit: string,
-  targetCommit: string,
+  from: { commit: string; sizes: Sizes },
+  target: { commit: string; sizes: Sizes },
   actions: RewindAction[],
   signal?: AbortSignal
 ) {
@@ -652,7 +721,7 @@ async function applyRestore(
       if (fs.lstatSync(path.join(info.realRoot, file), { throwIfNoEntry: false })?.isDirectory())
         throw Error('A folder is in the way')
     }
-    await checkoutFiles(info, targetCommit, toCheckout, signal)
+    await checkoutFiles(info, target.commit, toCheckout, target.sizes, signal)
   } catch (error) {
     try {
       for (const file of toCreate) {
@@ -662,9 +731,9 @@ async function applyRestore(
           continue
         }
       }
-      await checkoutFiles(info, fromCommit, [...toDelete, ...toRestore], signal)
+      await checkoutFiles(info, from.commit, [...toDelete, ...toRestore], from.sizes, signal)
     } catch {
-      throw Error('Restore failed half way. Saved state: ' + fromCommit)
+      throw Error('Restore failed half way. Saved state: ' + from.commit)
     }
     throw error
   }
@@ -827,7 +896,7 @@ export function turns({ s, active }: { s: Store; active: () => Map<number, Abort
     const beforeRef = turnRef(t.id, message, 'before')
     const afterRef = turnRef(t.id, message, 'after')
     const started = Date.now()
-    const before = await captureDetailed(trust.path, beforeRef, { signal: closing.signal })
+    const before = await captureDetailed(trust.path, beforeRef, { signal: closing.signal, info })
     if (!before && Date.now() - started >= CAPTURE_TIMEOUT_MS) slow.add(info.toplevel)
     if (!before || closing.signal.aborted) {
       running.delete(entry)
@@ -869,11 +938,16 @@ export function turns({ s, active }: { s: Store; active: () => Map<number, Abort
           await deleteRefs(before.info.commonDir, [beforeRef, afterRef])
           return
         }
+        const sizes: Record<string, number> = {}
+        for (const { file, original = file } of allFiles) {
+          const size = before.sizes.get(original)
+          if (size) sizes[original] = size
+        }
         const storedFiles = allFiles.slice(0, MAX_FILES_STORED)
         const more = Math.max(0, allFiles.length - MAX_FILES_STORED)
         if (closing.signal.aborted) return
         s.run(
-          'insert or replace into turns(message,sid,root,repo,before,after,head,shared,files,more,created) values(?,?,?,?,?,?,?,?,?,?,?)',
+          'insert or replace into turns(message,sid,root,repo,before,after,head,shared,files,more,created,sizes) values(?,?,?,?,?,?,?,?,?,?,?,?)',
           message,
           t.id,
           before.info.realRoot,
@@ -884,7 +958,8 @@ export function turns({ s, active }: { s: Store; active: () => Map<number, Abort
           entry.shared ? 1 : 0,
           JSON.stringify(storedFiles),
           more,
-          Date.now()
+          Date.now(),
+          JSON.stringify(sizes)
         )
         await prune(t.id)
       } catch (e) {
@@ -898,6 +973,21 @@ export function turns({ s, active }: { s: Store; active: () => Map<number, Abort
   function cleanExpiredPlans() {
     const now = Date.now()
     for (const [token, entry] of plans) if (entry.expiresAt <= now) plans.delete(token)
+  }
+
+  /** How long the files were before a turn: what it changed itself, and what later ones changed first. */
+  function sizesAt(row: TurnRow) {
+    const sizes: Sizes = new Map()
+    const later = s.all<{ sizes: string | null }>(
+      'select sizes from turns where sid=? and repo=? and message>=? order by message',
+      row.sid,
+      row.repo,
+      row.message
+    )
+    for (const turn of later)
+      for (const [file, size] of Object.entries(JSON.parse(turn.sizes || '{}') as Record<string, number>))
+        if (!sizes.has(file)) sizes.set(file, size)
+    return sizes
   }
 
   function requireTurn(sid: number, message: number) {
@@ -1009,6 +1099,7 @@ export function turns({ s, active }: { s: Store; active: () => Map<number, Abort
           currentTree: current.tree,
           currentCommit: current.commit,
           targetCommit: row.before,
+          sizes: sizesAt(row),
           files,
           expiresAt: Date.now() + PLAN_TTL_MS
         })
@@ -1046,7 +1137,8 @@ export function turns({ s, active }: { s: Store; active: () => Map<number, Abort
             ['--git-dir', now.info.commonDir, 'update-ref', undoRef, now.commit],
             { signal: closing.signal }
           )
-          await applyRestore(now.info, now.commit, plan.targetCommit, plan.files, closing.signal)
+          const target = { commit: plan.targetCommit, sizes: plan.sizes }
+          await applyRestore(now.info, now, target, plan.files, closing.signal)
 
           const afterRewind = await captureDetailed(root, undefined, { signal: closing.signal })
           if (!afterRewind) throw Error('Unable to verify folder state after rewind')
@@ -1061,6 +1153,7 @@ export function turns({ s, active }: { s: Store; active: () => Map<number, Abort
             repo: now.info.commonDir,
             expectedTree: afterRewind.tree,
             restoreCommit: now.commit,
+            sizes: now.sizes,
             actions: inverse,
             ref: undoRef
           })
@@ -1088,7 +1181,8 @@ export function turns({ s, active }: { s: Store; active: () => Map<number, Abort
           if (!now) throw Error('Unable to capture current folder state')
           if (now.tree !== entry.expectedTree) throw Error('Working tree changed since rewind')
 
-          await applyRestore(now.info, now.commit, entry.restoreCommit, entry.actions, closing.signal)
+          const target = { commit: entry.restoreCommit, sizes: entry.sizes }
+          await applyRestore(now.info, now, target, entry.actions, closing.signal)
           undos.delete(p.token)
           await deleteRefs(entry.repo, [entry.ref], closing.signal)
           return true as const

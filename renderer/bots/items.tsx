@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUp, ChevronRight, Footprints } from 'lucide-react'
 import { itemLimits, sideOf } from '../../core/bots/item'
+import { ability } from '../../shared/abilities'
 import type { Bot } from '../../shared/bots'
 import type { Run, Snapshot } from '../../shared/model'
 import { tr } from '../i18n'
@@ -38,6 +39,7 @@ export function BotItems({
   const offers = of('offers')
   const off = of('off').sort((a, b) => a.until! - b.until!)
   const rounds = bot.routines.find((x) => x.look)
+  const unheld = ability(bot.provider).alone === 'none'
   const shared = { bot, snapshot, run, show, now }
   async function hand() {
     if (!draft.trim() || busy) return
@@ -123,10 +125,11 @@ export function BotItems({
             </i>
             <span>
               <b>{tr('rounds')}</b>
-              <small>{tr('roundsHelp')}</small>
+              <small>{tr(unheld ? 'aiNotAlone' : 'roundsHelp')}</small>
             </span>
             <button
               data-id="roundsStart"
+              disabled={unheld}
               onClick={() =>
                 open({
                   name: tr('rounds'),

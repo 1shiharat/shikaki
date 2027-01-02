@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { executable, launchAgent, stopAgent } from '../system/launch'
+import { unwrapped, executable, launchAgent, stopAgent } from '../system/launch'
 
 const VERSION_TIMEOUT_MS = 15000
 const FETCH_TIMEOUT_MS = 10000
@@ -97,7 +97,9 @@ type InstallWay =
 function detectWay(provider: 'claude' | 'codex', program: string): InstallWay {
   let resolved = program
   try {
-    resolved = fs.realpathSync(program)
+    // On Windows npm puts a wrapper beside the packages instead of a link into them.
+    const inner = process.platform === 'win32' ? unwrapped(program) : undefined
+    resolved = fs.realpathSync(inner ? (inner.args.at(-1) ?? inner.file) : program)
   } catch {
     resolved = program
   }
@@ -116,15 +118,20 @@ function detectWay(provider: 'claude' | 'codex', program: string): InstallWay {
   const nmIndex = normalized.indexOf('/node_modules/')
   if (nmIndex >= 0) {
     const beforeNm = normalized.slice(0, nmIndex)
-    const prefix = beforeNm.endsWith('/lib') ? beforeNm.slice(0, -4) : beforeNm
-    const npmBin = findInDir(path.join(prefix, 'bin'), 'npm') ?? findInDir(prefix, 'npm')
+    const prefix = path.normalize(beforeNm.endsWith('/lib') ? beforeNm.slice(0, -4) : beforeNm)
+    const windows = process.platform === 'win32'
+    const npmBin =
+      findInDir(path.join(prefix, 'bin'), 'npm') ??
+      findInDir(prefix, 'npm') ??
+      (windows ? executable('npm') : undefined)
     if (!npmBin) return { way: undefined, words: undefined }
     const pkg = PACKAGES[provider]
     return {
       way: 'npm',
       words: `npm install -g ${pkg}@latest`,
       bin: npmBin,
-      args: ['install', '-g', `${pkg}@latest`]
+      // The npm found there may keep its own programs somewhere else.
+      args: ['install', '-g', ...(windows ? ['--prefix', prefix] : []), `${pkg}@latest`]
     }
   }
 

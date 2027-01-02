@@ -492,7 +492,15 @@ export function worktrees({
           'git',
           ['worktree', 'remove', ...(p.discard || result.ignored ? ['--force'] : []), '--', result.path],
           { timeout: 180000 }
-        )
+        ).catch(async (error) => {
+          // Windows keeps a folder that a program has open, be it for a moment. By then Git has forgotten the
+          // worktree and deleted what it could, so only the rest is left to do.
+          if (process.platform !== 'win32') throw error
+          const known = await git(result.main, 'worktree', 'list', '--porcelain')
+          if (known.split('\n').some((x) => path.relative(x.replace(/^worktree /, ''), result.path) === ''))
+            throw error
+          await fs.promises.rm(result.path, { recursive: true, force: true, maxRetries: 12 })
+        })
         await dropSessionTurns(s, result.sessions)
         s.transaction(() => {
           for (const sid of result.sessions) {

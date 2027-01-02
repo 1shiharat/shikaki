@@ -29,25 +29,28 @@ export function describeRequest(value: unknown) {
   // Tools of connected servers are named after the server they come from.
   const [, server, tool] = /^mcp__(.+?)__(.+)$/.exec(name) ?? []
   const link = text(input.url) ?? (/^web/i.test(name) ? text(input.query) : undefined)
+  const pictures = Array.isArray(request.pictures) ? request.pictures.map(String) : undefined
   const kind = page
     ? 'page'
-    : command
-      ? 'command'
-      : name === 'Workflow'
-        ? 'flow'
-        : name === 'ExitPlanMode'
-          ? 'plan'
-          : server
-            ? 'tool'
-            : changes.length || /^(edit|write|multiedit|notebookedit)$/i.test(name)
-              ? 'edit'
-              : link
-                ? 'web'
-                : /^(read|glob|grep)$/i.test(name)
-                  ? 'read'
-                  : text(request.title)
-                    ? 'other'
-                    : 'tool'
+    : pictures
+      ? 'pictures'
+      : command
+        ? 'command'
+        : name === 'Workflow'
+          ? 'flow'
+          : name === 'ExitPlanMode'
+            ? 'plan'
+            : server
+              ? 'tool'
+              : changes.length || /^(edit|write|multiedit|notebookedit)$/i.test(name)
+                ? 'edit'
+                : link
+                  ? 'web'
+                  : /^(read|glob|grep)$/i.test(name)
+                    ? 'read'
+                    : text(request.title)
+                      ? 'other'
+                      : 'tool'
   const script = text(input.script)
   const plan = kind === 'flow' && script ? flowPlan(script) : undefined
   const rules = Array.isArray(request.rules) ? request.rules.filter((x) => typeof x === 'string') : []
@@ -72,7 +75,7 @@ export function describeRequest(value: unknown) {
     script: kind === 'flow' ? script : undefined,
     /** The subagent that wants it. */
     from: text(request.from),
-    paths: page?.files ?? [...new Set(paths)],
+    paths: page?.files ?? pictures ?? [...new Set(paths)],
     diffs: changes
       .map((x) => [...part(x.oldText, '-'), ...part(x.newText, '+')].slice(0, lines))
       .filter((x) => x.length),
@@ -83,7 +86,10 @@ export function describeRequest(value: unknown) {
       kind === 'tool' && Object.keys(input).length
         ? JSON.stringify(input, null, 2).slice(0, 20000)
         : undefined,
-    raw: page || kind === 'plan' || (kind === 'flow' && script) ? undefined : JSON.stringify(value, null, 2)
+    raw:
+      page || pictures || kind === 'plan' || (kind === 'flow' && script)
+        ? undefined
+        : JSON.stringify(value, null, 2)
   }
 }
 const pageKinds = ['look', 'act', 'send', 'secret', 'file', 'held'] as const
@@ -111,4 +117,5 @@ function pageRequest(value: unknown): PageRequest | undefined {
     files
   }
 }
-export type RequestKind = 'page' | 'flow' | 'command' | 'plan' | 'tool' | 'edit' | 'web' | 'read' | 'other'
+export type RequestKind =
+  'page' | 'pictures' | 'flow' | 'command' | 'plan' | 'tool' | 'edit' | 'web' | 'read' | 'other'

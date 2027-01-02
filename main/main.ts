@@ -1,3 +1,4 @@
+import { standIn } from './agents/standIn'
 import { copyright } from '../shared/identity'
 import { Updates } from './updates/controller'
 import { keyFor } from './updates/feed'
@@ -11,7 +12,9 @@ type WorkerReply =
       encrypt: boolean
     }
   | { token: number; native: 'authorize'; value: string }
+  | { token: number; native: 'front'; value: null }
   | { token: number; native: 'trash'; value: string }
+  | { token: number; native: 'reveal'; value: string }
   | { token: number; native: 'open'; value: Electron.OpenDialogOptions }
   | { token: number; native: 'save'; value: Electron.SaveDialogOptions }
   | { token: number; native: 'page'; value: import('../shared/browser').PageWork }
@@ -27,16 +30,18 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { Worker, SHARE_ENV } from 'node:worker_threads'
-import { powerMonitor, shell, safeStorage } from 'electron'
+import { nativeTheme, powerMonitor, shell, safeStorage } from 'electron'
 import { library } from './browser/library'
 import { loginBook } from './browser/logins'
 import { vault } from './browser/vault'
+import { opened } from './system/opened'
 import { presence } from './system/presence'
 import { dragOut } from './files/dragOut'
 import { outward } from './files/outward'
 import { lookers } from './browser/looks'
 import { pages } from './browser/pages'
-import { papers, paperScheme } from './files/papers'
+import { paperScheme } from '../core/looks/between'
+import { papers } from './files/papers'
 import { shelf } from './browser/shelf'
 app.commandLine.appendSwitch('disable-background-networking')
 protocol.registerSchemesAsPrivileged([{ scheme: paperScheme, privileges: { standard: true, secure: true } }])
@@ -47,6 +52,8 @@ if (data && path.isAbsolute(data)) {
   app.setPath('logs', path.join(data, 'logs'))
   app.setPath('crashDumps', path.join(data, 'crashes'))
 }
+// Before the app is ready, because the system hands over the link that started it right then.
+const links = opened(app)
 // Leaving while the app still starts makes the unfinished steps fail. That is not a storage problem.
 let leaving = false
 app.on('before-quit', () => {
@@ -95,6 +102,16 @@ async function start() {
       preload: path.join(__dirname, '../preload/preload.js')
     }
   })
+  if (process.platform === 'win32') {
+    // The frame counts as part of the window there, and the page needs the smallest size for itself.
+    const [outer, inner] = [win.getSize(), win.getContentSize()]
+    win.setMinimumSize(900 + outer[0] - inner[0], 620 + outer[1] - inner[1])
+  }
+  // A white title bar above a dark page is what happens otherwise. Pages in the browser pane follow as well.
+  if (process.platform === 'win32')
+    win.webContents.on('did-change-theme-color', (_, color) => {
+      nativeTheme.themeSource = !color ? 'system' : color === '#000000' ? 'dark' : 'light'
+    })
   const events = (kind: string, value?: unknown) => {
     if (!win.isDestroyed()) win.webContents.send('event', kind, value)
   }
@@ -151,7 +168,12 @@ async function start() {
     lock: (text) => safeStorage.encryptString(text),
     unlock: (data) => safeStorage.decryptString(data)
   })
-  const looks = lookers(events)
+  const looks = lookers(win, {
+    events,
+    files: (sid, q) =>
+      ask('lookup', validate('lookup', { sid, q, ends: ['.png', '.jpg', '.jpeg', '.webp', '.gif'] })),
+    image: (sid, file) => ask('image', validate('image', { sid, file }))
+  })
   const browser = pages({
     looks,
     books,
@@ -169,11 +191,19 @@ async function start() {
     events,
     ask: (action, body, pictures) => reach({ quick: { action, body, pictures } })
   })
+  links.listen(() => {
+    events('openedLink')
+    if (win.isDestroyed()) return
+    if (win.isMinimized()) win.restore()
+    win.show()
+    win.focus()
+  })
   const inFolder = async (sid: number, file: string) =>
     String(await ask('fullPath', validate('fullPath', { sid, file })))
   const paper = papers({ win, looks, inFolder, events })
   const desktop = {
     ...outside.actions,
+    ...links.actions,
     ...browser.actions,
     ...paper.actions,
     ...outward(win, inFolder),
@@ -182,6 +212,25 @@ async function start() {
       async ({ sid, page, paper: id, command }: Payload<'look'>) => {
         const wc = id === undefined ? browser.wcOf({ sid, page: page ?? 0 }) : paper.look(id)
         if (wc) await looks.act(wc, command)
+      }
+    ] as const,
+    placeLooks: [
+      inputs.placeLooks,
+      ({ shown, ...at }: Payload<'placeLooks'>) => looks.place(at, shown)
+    ] as const,
+    freezeLooks: [inputs.freezeLooks, (at: Payload<'freezeLooks'>) => looks.pictures(at)] as const,
+    settleLooks: [
+      inputs.settleLooks,
+      ({ paper: id }: Payload<'settleLooks'>) => {
+        const wc = id === undefined ? undefined : paper.look(id)
+        return wc && looks.settle(wc)
+      }
+    ] as const,
+    checkLooks: [
+      inputs.checkLooks,
+      ({ paper: id, copy, base }: Payload<'checkLooks'>) => {
+        const wc = id === undefined ? undefined : paper.look(id)
+        return wc && looks.check(wc, copy, base)
       }
     ] as const,
     ...shelf(win, books, events, { vault: locked, read: passwords.read, changed: browser.recount }),
@@ -297,6 +346,13 @@ async function start() {
       }
       return
     }
+    if ('native' in m && m.native === 'front') {
+      // The browser lies above now, and a window alone does not bring its app forward on macOS.
+      outside.front()
+      app.focus({ steal: true })
+      worker.postMessage({ response: m.token })
+      return
+    }
     if ('native' in m) {
       try {
         if (m.native === 'authorize' && new URL(m.value).protocol !== 'https:') throw Error('HTTPS')
@@ -305,9 +361,11 @@ async function start() {
             ? await shell.openExternal(m.value)
             : m.native === 'trash'
               ? await shell.trashItem(m.value)
-              : m.native === 'open'
-                ? await dialog.showOpenDialog(win, m.value)
-                : await dialog.showSaveDialog(win, m.value)
+              : m.native === 'reveal'
+                ? shell.showItemInFolder(m.value)
+                : m.native === 'open'
+                  ? await dialog.showOpenDialog(win, m.value)
+                  : await dialog.showSaveDialog(win, m.value)
         worker.postMessage({ response: m.token, value })
       } catch (e) {
         worker.postMessage({ response: m.token, error: String(e) })
@@ -370,6 +428,8 @@ async function start() {
   })
   await win.loadFile(html)
   if (win.isDestroyed()) return
-  win.show()
+  // The windows of tests must not take the keyboard from whoever works beside them.
+  if (standIn && !app.isPackaged) win.showInactive()
+  else win.show()
   updates.start()
 }

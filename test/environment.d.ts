@@ -1,4 +1,8 @@
-declare var text: string, link: string, mockCopy: string, exerciseCalls: { key: string; p: unknown }[]
+declare var text: string,
+  link: string,
+  fronted: boolean,
+  mockCopy: string,
+  exerciseCalls: { key: string; p: unknown }[]
 declare module '*.mjs' {
   export function inspectSource(file: string, data: Buffer): void
   export function unsafe(file: string, text: string): boolean

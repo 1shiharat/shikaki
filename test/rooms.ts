@@ -1,3 +1,4 @@
+const writing = require('./writing.ts') as import('./writing').Writing
 const picture = require('./picture.ts')
 const { _electron } = require('playwright') as typeof import('playwright')
 const fs = require('node:fs') as typeof import('node:fs')
@@ -37,6 +38,7 @@ async function main() {
       LANG: 'ja_JP.UTF-8',
       HOME: home,
       SHIKAKI_HOME: home,
+      SHIKAKI_TEST_AI: '1',
       SHIKAKI_CLI_PATH: bin,
       SHIKAKI_DISABLE_LOCAL_MODEL: '1',
       SHELL: '/bin/sh'
@@ -54,7 +56,7 @@ async function main() {
       if (process.env.SCENE_DIR) await picture(page, path.join(process.env.SCENE_DIR, name + '.png'))
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     }
-    const input = page.locator('.composer textarea')
+    const input = writing(page)
     const send = async (text: string) => {
       await input.fill(text)
       await input.press('Enter')

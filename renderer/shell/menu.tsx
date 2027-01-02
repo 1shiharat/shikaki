@@ -32,6 +32,8 @@ export function openMenu(
 ) {
   const list = items.filter((x): x is MenuItem => !!x)
   const shown = list.filter((x, i) => x !== '-' || (i > 0 && i < list.length - 1 && list[i - 1] !== '-'))
+  // An empty box would only look broken.
+  if (!shown.length) return
   // Pages are drawn outside this document, so a menu for one of them only knows where it belongs.
   if (!(source instanceof Element) && 'x' in source)
     return show?.({ items: shown, from: null, x: source.x, y: source.y })

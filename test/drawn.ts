@@ -1,3 +1,4 @@
+const writing = require('./writing.ts') as import('./writing').Writing
 const picture = require('./picture.ts')
 const { _electron } = require('playwright') as typeof import('playwright')
 const fs = require('node:fs') as typeof import('node:fs')
@@ -44,6 +45,8 @@ async function main() {
     ],
     env: {
       ...process.env,
+      SHIKAKI_CLI_PATH: '',
+      SHIKAKI_TEST_AI: '1',
       LANG: 'ja_JP.UTF-8',
       HOME: home,
       SHIKAKI_HOME: home,
@@ -328,7 +331,7 @@ async function main() {
     await card('Risks').click({ position: { x: 12, y: 12 } })
     await id('canvasAsk').click()
     const draft = await until(
-      () => w.locator('.composer textarea').first().inputValue(),
+      () => writing(w).inputValue(),
       (x) => x.includes('canvas.canvas'),
       'draft'
     )
@@ -371,7 +374,7 @@ async function main() {
     await id('canvasSource').waitFor()
     await shot('canvas-broken')
     await id('canvasSource').click()
-    await w.locator('.cm-content').waitFor()
+    await w.locator('.editorPane .cm-content').waitFor()
     assert.equal(fs.readFileSync(path.join(project, 'broken.canvas'), 'utf8'), '{"nodes":[{"id":"a"')
 
     step('written by an agent, without places')

@@ -1,29 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import {
-  Check,
-  ChevronDown,
-  Copy,
-  LogIn,
-  MoreHorizontal,
-  Plus,
-  RefreshCw,
-  Undo2,
-  UserRound
-} from 'lucide-react'
-import {
-  colors,
-  installCommands,
-  isolated,
-  type AccountView,
-  type Availability,
-  type Limit
-} from '../../shared/aiAccounts'
+import { Check, ChevronDown, Copy, Gauge, LogIn, MoreHorizontal, Plus, RefreshCw, Undo2 } from 'lucide-react'
+import { colors, installCommands, isolated, usable, type AccountView } from '../../shared/aiAccounts'
+import { commands } from '../../shared/catalog'
 import type { Run, Snapshot } from '../../shared/model'
-import { fmt, locale, providerName, tr } from '../i18n'
+import { providerName, tr } from '../i18n'
 import { acknowledgeForm, verify } from '../shell/controls'
-import { openMenu } from '../shell/menu'
+import { openMenu, type MenuItem } from '../shell/menu'
 import { ProviderMark } from '../shell/providerMark'
+import { askLeft, checkedAt, limitLine, Limits, limitText, money, useLeft, warnings } from './limits'
 import { Fold, Group, PageHead, Row, Switch } from './parts'
+import { SignInSteps, Step, useSignIn } from './signIn'
 
 type Props = { data: Snapshot; run: Run }
 type Accounts = NonNullable<Snapshot['ai']>
@@ -31,48 +17,7 @@ type Scope = 'thread' | 'folder' | 'global'
 export const kindName = (kind: string) => tr(kind === 'default' ? 'aiDefault' : kind)
 const scopes = { global: 'aiGlobal', folder: 'aiFolder', thread: 'aiThread' } as const
 const nameOf = (a: AccountView) => a.name || tr('aiDefault')
-const short = (n: number) =>
-  n.toLocaleString(locale, { notation: 'compact', maximumFractionDigits: n < 1000 ? 0 : 1 })
-
-const units = {
-  requests: 'callCount',
-  tokens: 'tokens',
-  primary: 'limitShort',
-  secondary: 'limitLong',
-  claude: 'limitPlan'
-} as const
 type LeftStyle = React.CSSProperties & Record<'--left', string>
-function limitText(v: Limit) {
-  const percent = v.unit === 'claude' || v.unit === 'primary' || v.unit === 'secondary'
-  const rest = v.blocked ? 0 : v.remaining
-  return {
-    name: v.unit === 'http' ? 'HTTP 429' : tr(units[v.unit]),
-    left: v.blocked
-      ? tr('aiBlocked')
-      : tr('aiLeft') + ' ' + (rest == null ? '—' : percent ? Math.round(rest) + '%' : short(rest)),
-    share: percent && rest != null ? Math.min(100, rest) : undefined
-  }
-}
-/** What is left of one allowance. Only plans report a share, API keys report a plain number. */
-export function LimitLabel({ value: v }: { value: Limit }) {
-  const { name, left, share } = limitText(v)
-  return (
-    <div className="limit" data-low={v.low || v.blocked}>
-      <span>{name}</span>
-      <b className="tabular">{left}</b>
-      {share !== undefined && (
-        <i>
-          <i style={{ width: share + '%' }} />
-        </i>
-      )}
-      {!!v.reset && (
-        <small>
-          {tr('aiReset')} {fmt(v.reset)}
-        </small>
-      )}
-    </div>
-  )
-}
 export function AccountAlerts({ data }: Pick<Props, 'data'>) {
   const t = data.t,
     ai = data.ai
@@ -81,7 +26,7 @@ export function AccountAlerts({ data }: Pick<Props, 'data'>) {
   const choices = ai.list.filter((a) => a.provider === t.provider && !a.removed)
   const current = choices.find((a) => a.id === id)
   const running = choices.find((a) => a.id === ai.running)
-  const notices = current?.limits.filter((v) => v.blocked || (ai.notify && v.low)) || []
+  const notices = warnings(current?.limits ?? [], t.model, ai.notify)
   return (
     <>
       {running && running.id !== id && (
@@ -97,15 +42,11 @@ export function AccountAlerts({ data }: Pick<Props, 'data'>) {
       {notices.length > 0 && (
         <div role="alert" className="ai-alert">
           {notices.map((v) => {
-            const { name, left, share } = limitText(v)
+            const { left, share, note } = limitText(v)
             return (
-              <span
-                key={v.unit}
-                data-blocked={v.blocked}
-                title={name + (v.reset ? ' · ' + tr('aiReset') + ' ' + fmt(v.reset) : '')}
-              >
+              <span key={v.id ?? v.unit} data-blocked={v.blocked} title={limitLine(v)}>
                 {share !== undefined && <i style={{ '--left': share + '%' } as LeftStyle} />}
-                {left}
+                {v.blocked ? note : left}
               </span>
             )
           })}
@@ -130,62 +71,102 @@ function Card({
   /** Just added, so the next thing to do is signing in. */
   fresh: boolean
 }) {
-  const [pending, wait] = useState(false)
-  const [state, setState] = useState<Availability>()
-  const card = useRef<HTMLElement>(null)
   const { provider, id } = a
-  const cli = provider === 'claude' || provider === 'codex' ? provider : undefined
+  const cli = Object.hasOwn(commands, provider) ? provider : undefined
+  const install = Object.hasOwn(installCommands, provider) ? installCommands[provider] : undefined
+  const entry = useSignIn(a, cli, run)
+  const { state, pending, login, home, check, signIn } = entry
   const manage = (mode: 'remove' | 'erase' | 'restore') =>
     run('aiAccount', { change: { action: 'manage', id, mode } })
-  async function check(signIn = false) {
-    if (!cli) return
-    wait(true)
-    try {
-      if (signIn) await run('aiAccount', { change: { action: 'login', provider, id } })
-      setState((await run('checkAI', { provider: cli, id })) ?? 'unknownAI')
-    } finally {
-      wait(false)
-    }
-  }
   useEffect(() => {
-    if (fresh) card.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
-    if (fresh || current) void check()
+    if (fresh) home.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    if ((fresh || current) && !login) void check()
   }, [])
+  // A new login says anew what is left.
+  useLeft([a], run, state !== 'loginAI' && !pending)
   const leave = async (mode: 'remove' | 'erase') => {
     const label = tr(mode === 'erase' ? 'aiErase' : 'aiDetach')
     const text = nameOf(a) + ' · ' + tr(mode === 'erase' ? 'aiWipe' : 'aiKeep')
     if (await verify(text, true, label, tr('cancelChoice'), mode === 'erase')) await manage(mode)
   }
-  const total = (n: number | null, money = false) =>
-    n == null
-      ? '—'
-      : money
-        ? n.toLocaleString(locale, { style: 'currency', currency: 'USD', maximumFractionDigits: 2 })
-        : short(n)
+  const items: (MenuItem | false | undefined)[] = [
+    !!cli && {
+      label: tr('check'),
+      icon: <RefreshCw />,
+      disabled: pending || !!login,
+      run: () => void check()
+    },
+    a.tells === 'ask' && {
+      label: tr('updateLimits'),
+      icon: <Gauge />,
+      disabled: a.asking || !!login,
+      run: () => void askLeft(a, run)
+    },
+    !!a.command &&
+      a.permitted && {
+        label: tr(!isolated.includes(provider) ? 'signInTab' : state === 'readyAI' ? 'aiRelogin' : 'aiLogin'),
+        icon: <LogIn />,
+        // A menu keeps what was true when it opened. Signing in looks for itself first, so it need not wait.
+        disabled: !!login,
+        run: () => void signIn()
+      },
+    ...(id === 'default'
+      ? []
+      : [
+          '-' as const,
+          { label: tr('aiDetach'), run: () => void leave('remove') },
+          { label: tr('aiErase'), danger: true, run: () => void leave('erase') }
+        ])
+  ]
+  const installs = !!install && (state === 'missingAI' || state === 'oldAI')
+  // What to do next already says it there.
+  const step =
+    !!login ||
+    pending ||
+    (a.permitted && (installs || (!!a.command && (state === 'loginAI' || state === 'unknownAI'))))
+  const counts = a.totals.map((v) => v.calls)
+  const cost = a.totals[2]?.cost
+  const told = [
+    ...counts.flatMap((n, i) =>
+      n ? [tr(['aiToday', 'aiWeek', 'aiMonth'][i]) + ' ' + tr('callTimes').replace('{n}', String(n))] : []
+    ),
+    ...(cost ? [money(cost)] : [])
+  ].join(' · ')
   return (
     <article
-      ref={card}
+      ref={home}
+      tabIndex={-1}
+      onKeyDown={entry.onKeyDown}
       className="accountCard"
       data-current={current}
       data-fresh={fresh}
       style={{ '--tint': a.color }}
     >
       <header>
-        <span className="tintAvatar" aria-hidden="true">
-          {id === 'default' ? <UserRound /> : [...nameOf(a)][0].toUpperCase()}
+        <span className="tintAvatar" aria-hidden="true" data-usual={id === 'default'}>
+          {id === 'default' ? <ProviderMark name={provider} /> : [...nameOf(a)][0].toUpperCase()}
         </span>
         <div>
           <b>{nameOf(a)}</b>
           <small>
-            {id !== 'default' && tr(a.kind)}
-            {id !== 'default' && (cli || !a.allowed) && ' · '}
-            {!a.allowed
-              ? tr('policyError')
-              : cli && (
-                  <span role="status" className="readiness" data-state={pending ? 'busy' : state}>
-                    {pending ? tr('loading') : tr(state ?? 'notChecked')}
-                  </span>
+            {id !== 'default' && tr(a.kind) + ' · '}
+            {!a.allowed ? (
+              tr('policyError')
+            ) : cli ? (
+              <span role="status" className="readiness" data-state={login || pending ? 'busy' : state}>
+                {tr(
+                  login?.step === 'open'
+                    ? 'loginWaiting'
+                    : login || pending
+                      ? 'trying'
+                      : (state ?? 'notChecked')
                 )}
+              </span>
+            ) : (
+              tr('apiKey')
+            )}
+            {a.allowed && a.plan && state !== 'loginAI' && ' · ' + a.plan}
+            {a.version && !isolated.includes(provider) && ' · ' + a.version}
           </small>
         </div>
         {current ? (
@@ -200,75 +181,57 @@ function Card({
             </button>
           )
         )}
-        <button
-          className="iconButton"
-          title={tr('more')}
-          aria-haspopup="menu"
-          onClick={(e) =>
-            openMenu(e, [
-              cli && { label: tr('check'), icon: <RefreshCw />, disabled: pending, run: () => void check() },
-              provider === 'codex' && {
-                label: tr('aiLeft') + ' · ' + tr('refresh'),
-                icon: <RefreshCw />,
-                run: () => void run('aiAccount', { change: { action: 'quota', provider, id } })
-              },
-              cli && {
-                label: tr('aiLogin'),
-                icon: <LogIn />,
-                disabled: pending,
-                run: () => void check(true)
-              },
-              '-',
-              id !== 'default' && { label: tr('aiDetach'), run: () => void leave('remove') },
-              id !== 'default' && { label: tr('aiErase'), danger: true, run: () => void leave('erase') }
-            ])
-          }
-        >
-          <MoreHorizontal />
-        </button>
+        {items.some(Boolean) && (
+          <button
+            ref={entry.back}
+            className="iconButton"
+            title={tr('more')}
+            aria-haspopup="menu"
+            onClick={(e) => openMenu(e, items)}
+          >
+            <MoreHorizontal />
+          </button>
+        )}
       </header>
-      {cli && !pending && state === 'loginAI' && (
-        <p className="nextStep">
+      <SignInSteps {...{ entry, run }} />
+      {isolated.includes(provider) && !login && !pending && a.permitted && state === 'loginAI' && (
+        <Step entry={entry}>
           <span>{tr('loginHelp')}</span>
-          <button className="primary" data-id="loginAccount" onClick={() => check(true)}>
+          <button className="primary" data-id="loginAccount" data-next onClick={signIn}>
             <LogIn />
             {tr('aiLogin')}
           </button>
-        </p>
+        </Step>
       )}
-      {cli && !pending && (state === 'missingAI' || state === 'oldAI') && (
-        <p className="nextStep">
-          <code>{installCommands[cli]}</code>
-          <button onClick={() => run('copy', { code: installCommands[cli] })}>
+      {installs && !login && !pending && a.permitted && (
+        <Step entry={entry}>
+          <code>{install}</code>
+          <button data-next onClick={() => run('copy', { code: install })}>
             <Copy />
             {tr('copy')}
           </button>
-        </p>
+        </Step>
       )}
-      <dl className="usage">
-        {a.totals.map((v, i) => (
-          <div key={i} data-empty={!v.calls}>
-            <dt>{tr(['aiToday', 'aiWeek', 'aiMonth'][i])}</dt>
-            <dd>
-              <b className="tabular">{short(v.calls)}</b> {tr('callCount')}
-            </dd>
-            <small className="tabular">
-              {total(v.tokens)} {tr('tokens')} · {total(v.cost, true)}
-            </small>
-          </div>
-        ))}
-      </dl>
-      {a.limits.length > 0 && (
-        <div className="limits">
-          {a.limits.map((v) => (
-            <LimitLabel value={v} key={v.unit} />
-          ))}
-          {!!a.seen && (
-            <small>
-              {tr('lastChecked')} {fmt(a.seen)}
-            </small>
+      {a.allowed && (!a.state || usable(a.state) || a.limits.length > 0 || !step) && (
+        <Limits {...{ a, run }} fix={step ? undefined : { label: tr('checkAgain'), run: check }} />
+      )}
+      {(told || !!a.seen) && (
+        <footer>
+          <small className="tabular">{told}</small>
+          {!!a.seen && <small className="tabular">{checkedAt(a.seen)}</small>}
+          {a.tells === 'ask' && (
+            <button
+              className="iconButton"
+              data-id="updateLimits"
+              title={tr('updateLimits')}
+              aria-disabled={a.asking}
+              data-busy={a.asking}
+              onClick={() => !a.asking && askLeft(a, run)}
+            >
+              <RefreshCw />
+            </button>
           )}
-        </div>
+        </footer>
       )}
     </article>
   )
@@ -308,7 +271,7 @@ function AddAccount({
       }
     })
     setSaving(false)
-    if (!id) return
+    if (typeof id !== 'string') return
     saved()
     form.reset()
     toggle(false)

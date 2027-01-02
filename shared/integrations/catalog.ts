@@ -167,11 +167,21 @@ export const accountsSchema = z
       scope: z.string(),
       next: z.number(),
       revision: z.string().uuid().optional(),
+      /** Whether the name is to be taken, or was taken, from what the service calls the account. */
+      naming: z.enum(['wanted', 'found']).optional(),
       organization: z.string()
     })
   )
   .default([])
 export type Account = z.output<typeof accountsSchema>[number]
+/** What the browser shows at the end, in the language of the window. */
+const landing = z.strictObject({
+  lang: z.string().regex(/^[A-Za-z-]{2,10}$/),
+  agreed: z.string().max(300),
+  refused: z.string().max(300),
+  back: z.string().max(300)
+})
+export type Landing = z.output<typeof landing>
 export const connector = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('ticket'), ticket: z.string().regex(/^\d{24}$/) }),
   z.strictObject({ action: z.literal('list') }),
@@ -181,8 +191,14 @@ export const connector = z.discriminatedUnion('action', [
     config: connection,
     credentials,
     organization: z.boolean(),
+    /** Sign in with the registration kept on this computer instead of one that is sent along. */
+    registered: z.boolean().optional(),
+    /** Nobody chose the name, so the one of the account may take its place. */
+    autoName: z.boolean().optional(),
+    landing: landing.optional(),
     id: z.string().uuid().optional()
   }),
+  z.strictObject({ action: z.literal('rename'), id: z.string().uuid(), name: connection.shape.name }),
   z.strictObject({ action: z.literal('remove'), id: z.string().uuid() })
 ])
 

@@ -1,9 +1,6 @@
 import { clip, type Memory } from '../knowledge/model'
 import { skillsOf, type Skill } from './skill'
 
-/** Only these can use the tools of Shikaki, and a bot without them could not even remember. */
-export const providers = ['claude', 'codex'] as const
-export type BotProvider = (typeof providers)[number]
 export const hues = ['moss', 'teal', 'sky', 'iris', 'plum', 'rose', 'clay', 'amber'] as const
 export type Hue = (typeof hues)[number]
 export const botLimits = {

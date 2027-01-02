@@ -261,7 +261,7 @@ const audiences = {
   person: 'choosePerson'
 }
 /** Approving, handing out and stopping are the same decision with different answers. */
-function Publish({
+export function Publish({
   item,
   own,
   rights,

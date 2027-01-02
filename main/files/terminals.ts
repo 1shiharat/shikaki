@@ -3,10 +3,18 @@ import { stripVTControlCharacters } from 'node:util'
 import type { Workspace } from '../context'
 import { inputs, type Payload } from '../../shared/ipc'
 import { worksBy } from '../../core/agents/ownScreen'
-import { caller, shownText, titles } from '../../core/text/terminal'
+import { apart, caller, shownText, titles } from '../../core/text/terminal'
 import { ownPane, paneOf, taskOf, type CommandKind } from '../../core/work/commands'
 import { trustedRoot } from '../storage/trust'
-import { commandShell, stopTerminal, terminalShells } from '../system/launch'
+import {
+  commandShell,
+  endSpareConsoles,
+  releaseTerminal,
+  stopTerminal,
+  survive,
+  terminalArgs,
+  terminalShells
+} from '../system/launch'
 import { screens } from './screens'
 import { developmentPorts } from './servers'
 
@@ -43,6 +51,9 @@ export type Ended = {
   tail: string
 }
 
+/** Every terminal of this process, whoever opened it: their consoles can only be told apart all together. */
+const running = new Set<import('node-pty').IPty>()
+
 /** The shells beside a conversation, and the registered commands that run in them. */
 export function terminals(
   { s, win, events, guard, identities }: Pick<Workspace, 's' | 'win' | 'events' | 'guard' | 'identities'>,
@@ -73,10 +84,18 @@ export function terminals(
     }
   }
   const keeping = setInterval(() => [...terms.values()].forEach(keep), 15000)
+  let tidying: NodeJS.Timeout | undefined
+  function tidy(pty: Terminal['pty']) {
+    releaseTerminal(pty)
+    clearTimeout(tidying)
+    tidying = setTimeout(() => endSpareConsoles(() => [...running].map((x) => x.pid)), 3000)
+    tidying.unref()
+  }
   const root = (p: { sid: number }) => trustedRoot(s, s.thread(p.sid).root)
   const key = (p: { sid: number; pane?: number | string }) => p.sid + ':' + p.pane
   win.on('closed', () => {
     clearInterval(keeping)
+    clearTimeout(tidying)
     for (const t of terms.values()) {
       keep(t)
       try {
@@ -143,7 +162,7 @@ export function terminals(
       : identities?.terminal({ ...thread, provider: p.agent || thread.provider })
     let pty: import('node-pty').IPty
     try {
-      pty = require('node-pty').spawn(launch[0], launch.slice(1), {
+      pty = require('node-pty').spawn(launch[0], terminalArgs(launch), {
         cwd,
         useConpty: true,
         useConptyDll: false,
@@ -158,6 +177,8 @@ export function terminals(
       lease?.release()
       throw error
     }
+    running.add(pty)
+    survive(pty)
     past.delete(k)
     const t: Terminal = {
       id: randomUUID(),
@@ -190,11 +211,13 @@ export function terminals(
     })
     pty.onExit(({ exitCode, signal }) => {
       lease?.release()
+      running.delete(pty)
       terms.delete(k)
+      tidy(pty)
       keep(t)
       // A program that was ended from outside reports 0 here, which would look like success.
       const code = signal ? 128 + signal : exitCode
-      const tail = () => stripVTControlCharacters(t.buffer).replaceAll('\r', '').trim().slice(-4000)
+      const tail = () => stripVTControlCharacters(apart(t.buffer)).replaceAll('\r', '').trim().slice(-4000)
       if (own) own.over({ tail: tail(), code, stopped: !!t.stopped })
       else if (!t.task && !t.stopped)
         events('called', { sid: p.sid, pane: p.pane, agent: p.agent, over: code })
@@ -222,18 +245,26 @@ export function terminals(
     t.resized = false
     const { cols, rows } = t.pty
     if (rows < 2) return
-    t.pty.resize(cols, rows - 1)
+    fit(t, cols, rows - 1)
     setTimeout(() => {
       // Somebody may have changed it meanwhile, or ended it.
-      if (terms.get(key(t)) === t && t.pty.rows === rows - 1 && t.pty.cols === cols) t.pty.resize(cols, rows)
+      if (terms.get(key(t)) === t && t.pty.rows === rows - 1 && t.pty.cols === cols) fit(t, cols, rows)
     }, 50)
+  }
+  function fit(t: Terminal, cols: number, rows: number) {
+    try {
+      t.pty.resize(cols, rows)
+    } catch (e) {
+      // On Windows the program is over a moment before its end is reported.
+      if (process.platform !== 'win32') throw e
+    }
   }
   function resize(p: Payload<'resize'>) {
     const t = terms.get(key(p))
     if (!t || (t.pty.cols === p.cols && t.pty.rows === p.rows)) return
     size = { cols: p.cols, rows: p.rows }
     t.resized ??= !!t.agent
-    t.pty.resize(p.cols, p.rows)
+    fit(t, p.cols, p.rows)
   }
   /** Runs a registered command. A second time only once the first one is over. */
   function begin(sid: number, task: CommandKind) {
@@ -272,7 +303,14 @@ export function terminals(
       while (terms.size && Date.now() < end) await new Promise((next) => setTimeout(next, 20))
     }
     await until(Date.now() + 1000)
-    for (const t of terms.values()) t.pty.kill(process.platform === 'win32' ? undefined : 'SIGKILL')
+    for (const t of terms.values())
+      if (process.platform === 'win32') {
+        try {
+          stopTerminal(t.pty)
+        } catch {
+          continue
+        }
+      } else t.pty.kill('SIGKILL')
     await until(Date.now() + 1000)
   }
   return {

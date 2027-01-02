@@ -1,3 +1,4 @@
+const writing = require('./writing.ts') as import('./writing').Writing
 const picture = require('./picture.ts')
 const { _electron } = require('playwright') as typeof import('playwright')
 const fs = require('node:fs') as typeof import('node:fs')
@@ -56,6 +57,7 @@ async function main() {
       LANG: 'ja_JP.UTF-8',
       HOME: home,
       SHIKAKI_HOME: home,
+      SHIKAKI_TEST_AI: '1',
       SHIKAKI_CLI_PATH: bin,
       SHIKAKI_DISABLE_LOCAL_MODEL: '1',
       SHELL: '/bin/sh'
@@ -75,14 +77,14 @@ async function main() {
       if (process.env.SCENE_DIR) await picture(page, path.join(process.env.SCENE_DIR, name + '.png'))
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     }
-    const box = page.locator('main .composer textarea')
+    const box = writing(page)
     const send = async (text: string) => {
       await box.fill(text)
       await box.press('Enter')
     }
     const at = async () => (await call('state')).t!.id
     const palette = async (name: string) => {
-      await page.keyboard.press('ControlOrMeta+k')
+      await page.keyboard.press('ControlOrMeta+Shift+k')
       await page.locator('.palette input').fill(name)
       await page.locator('.palette [data-command]').first().waitFor()
       await page.keyboard.press('Enter')
@@ -121,6 +123,19 @@ async function main() {
     await row('First').locator('.rowMain').click()
     await until(async () => (await at()) === first)
 
+    // What is typed at the very moment of the change stays with one of the two conversations.
+    await box.fill('Typed on the way')
+    const open = (title: string) => page.locator('.rowBox.session[data-active=true]', { hasText: title })
+    await open('First').waitFor()
+    await page.waitForTimeout(300)
+    if ((await box.inputValue()) !== 'Typed on the way') {
+      await palette('次の作業ツリーへ')
+      await until(async () => (await at()) === night)
+      await until(async () => (await box.inputValue()) === 'Typed on the way')
+      await box.fill('')
+      await row('First').locator('.rowMain').click()
+      await open('First').waitFor()
+    }
     // A file chosen with @ goes along with what it says.
     await box.fill('Look at @hours')
     await page.locator('.suggestions button', { hasText: 'hours.js' }).click()
@@ -197,7 +212,7 @@ async function main() {
     await shot('regained-change')
 
     // In the list of commands the arrows choose, and Enter does it.
-    await page.keyboard.press('ControlOrMeta+k')
+    await page.keyboard.press('ControlOrMeta+Shift+k')
     await page.locator('.palette input').fill('作業ツリー')
     const chosen = () => page.locator('.palette [aria-selected=true]').getAttribute('data-command')
     await page.locator('.palette [data-command]').nth(2).waitFor()
@@ -218,7 +233,7 @@ async function main() {
     await palette('hours.js')
     await page.locator('.cm-lineNumbers .cm-gutterElement', { hasText: /^2$/ }).waitFor()
     const colors = await page
-      .locator('.cm-line')
+      .locator('.editorPane .cm-line')
       .first()
       .locator('span')
       .evaluateAll((all) => new Set(all.map((x) => getComputedStyle(x).color)).size)

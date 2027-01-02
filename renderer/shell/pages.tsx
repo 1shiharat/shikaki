@@ -22,6 +22,7 @@ import { langs, language, locale, tr } from '../i18n'
 import { Accounts } from '../integrations/accounts'
 import { Organization } from '../organization/org'
 import { Library } from '../playbooks/library'
+import { choose } from '../skills/chosen'
 import { AiAccounts } from '../settings/aiAccounts'
 import { SettingsSearch } from '../settings/parts'
 import type { init } from '../settings/preferences'
@@ -160,11 +161,18 @@ export function Pages(props: Props) {
               props.annotate(text)
               go('')
             }}
+            use={(skill) => {
+              if (choose(sid, skill)) go('')
+            }}
           />
         ) : name === 'connectors' ? (
           <Accounts
             key={scope}
-            run={run}
+            {...{ run, snapshot }}
+            providers={() => void shell.navigate('providers')}
+            openInbox={() => {
+              void shell.navigate('').then((left) => left && shell.changeMode('inbox'))
+            }}
             org={snapshot.org?.blocked ? undefined : snapshot.org?.name}
             rights={snapshot.org?.schema ? snapshot.org.rights : undefined}
           />

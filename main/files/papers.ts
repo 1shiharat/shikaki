@@ -2,12 +2,11 @@ import { session, WebContentsView } from 'electron'
 import { readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { inside } from '../../core/browser/address'
+import { paperPage, paperScheme } from '../../core/looks/between'
 import { inputs, type Payload } from '../../shared/ipc'
 import { clampBounds } from '../browser/bounds'
 import type { Lookers } from '../browser/looks'
 
-/** The address files are shown under. It exists only in the place that belongs to them. */
-export const paperScheme = 'shikaki-paper'
 const kinds: { [extension: string]: string } = {
   css: 'text/css; charset=utf-8',
   js: 'text/javascript; charset=utf-8',
@@ -167,10 +166,7 @@ export function papers(options: {
     })
     return profile
   }
-  const address = ({ id, file }: Paper) =>
-    new URL(
-      `${paperScheme}://paper-${id}/${(file || 'paper.html').split(/[\\/]/).map(encodeURIComponent).join('/')}`
-    )
+  const address = ({ id, file }: Paper) => new URL(paperPage(id, file))
   function drop(paper: Paper) {
     if (open.get(paper.id) !== paper) return
     open.delete(paper.id)
@@ -181,7 +177,7 @@ export function papers(options: {
     if (!wc.isDestroyed()) wc.close({ waitForBeforeUnload: false })
   }
   function create(
-    { paper: id, sid, file, body = '' }: Omit<Payload<'openPaper'>, 'body'> & { body?: string },
+    { paper: id, sid, file, body = '' }: Omit<Payload<'openPaper'>, 'body' | 'round'> & { body?: string },
     pages = false
   ): Paper {
     const view = new WebContentsView({
@@ -264,12 +260,14 @@ export function papers(options: {
           paper.body = p.body
           const { webContents: wc } = paper.view
           const spot = known && (await wc.executeJavaScript('[scrollX, scrollY]').catch(() => undefined))
+          // Whatever was still being done there belongs to what it showed until now.
+          if (known) await looks.settle(wc)
           looks.end(wc, false)
           await wc.loadURL(address(paper).href)
           if (open.get(p.paper) !== paper) return false
           if (Array.isArray(spot) && spot.every(Number.isFinite))
             await wc.executeJavaScript(`scrollTo(${spot.join()})`).catch(() => undefined)
-          return looks.begin(wc, { sid: p.sid, paper: p.paper })
+          return looks.begin(wc, { sid: p.sid, paper: p.paper, round: p.round }, undefined, p.file)
         }
       ] as const,
       openPages: [

@@ -46,7 +46,10 @@ export function Organization({
   annotate: (text: string) => void
 }) {
   const { org, memberships } = catalog
-  const [another, addAnother] = useState(false)
+  const [another, addAnother] = useState(section === 'join')
+  useEffect(() => {
+    addAnother(section === 'join')
+  }, [section])
   const [trying, setTrying] = useState(false)
   const [report, setReport] = useState<Report>()
   const direct = !!org && !org.schema
@@ -56,17 +59,27 @@ export function Organization({
   }
   useEffect(() => {
     if (direct) void load()
-  }, [direct, org?.org])
+  }, [direct, org?.org, section])
   if (!org || another)
     return (
       <div className={guided ? 'guidedJoin' : 'sheet'}>
         {org && (
-          <button className="quietButton backLine" onClick={() => addAnother(false)}>
+          <button
+            className="quietButton backLine"
+            onClick={() => {
+              addAnother(false)
+              if (section === 'join') open('overview')
+            }}
+          >
             <ArrowLeftRight />
             {org.name}
           </button>
         )}
-        <Join {...{ run, guided }} memberships={memberships.filter((x) => x.id !== org?.org)} />
+        <Join
+          {...{ run, guided }}
+          memberships={memberships.filter((x) => x.id !== org?.org)}
+          done={() => section === 'join' && open('overview')}
+        />
       </div>
     )
   const { can, gateway } = abilities(org)

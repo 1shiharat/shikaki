@@ -36,13 +36,14 @@ import { keyLabel } from '../shell/tooltip'
 import { folderName, threadState } from '../sidebar/rows'
 import { StateMark, ago } from '../sidebar/state'
 import { Changes } from './changes'
+import { PlaceCode, treeName, type Code } from './placeCode'
 import { AddMemory, MemoryRow, OfferRow } from './memories'
 import { Switch } from './switch'
 import { useBegun } from './kept'
 import { forget, usePlace, type Place } from './usePlace'
 
 const few = 8
-/** A folder as a place to work in: what every conversation there starts with, and the conversations. */
+/** A folder as a place to work in: its conversations and worktrees, and what each of them starts with. */
 export function PlacePage({
   snapshot,
   run,
@@ -52,7 +53,8 @@ export function PlacePage({
   showSidebar,
   close,
   select,
-  begin
+  begin,
+  code
 }: {
   snapshot: Snapshot
   run: Run
@@ -64,6 +66,8 @@ export function PlacePage({
   select: (sid: number) => void
   /** Starts a conversation in this folder with its first request. */
   begin: (body: string) => Promise<boolean>
+  /** What belongs to the work on code. */
+  code?: Code
 }) {
   const place = usePlace(run, project, snapshot.kept)
   const { view } = place
@@ -76,6 +80,11 @@ export function PlacePage({
   const threads = snapshot.threads.filter(
     (t) => !t.archived && (view?.projects ?? [project]).includes(t.project)
   )
+  /** Only named where there is more than one. */
+  const branch = (at: number) => {
+    const tree = code && code.trees.length > 1 && code.trees.find((x) => x.project === at)
+    return tree ? treeName(tree) : ''
+  }
   const now = Date.now()
   useEffect(() => page.current?.focus(), [project])
   async function start() {
@@ -144,6 +153,7 @@ export function PlacePage({
                 </button>
               </div>
             </form>
+            {code && <PlaceCode {...{ code, project, threads, snapshot, select }} />}
             <h2 className="sideLabel">{tr('conversation')}</h2>
             {threads.length ? (
               <ul className="placeTalks">
@@ -153,7 +163,11 @@ export function PlacePage({
                       <ProviderMark name={t.provider} />
                       <span className="grow">
                         <b className="clip">{t.title || tr('new')}</b>
-                        {t.line && <small className="clip">{plainLine(t.line)}</small>}
+                        {(branch(t.project) || t.line) && (
+                          <small className="clip">
+                            {[branch(t.project), plainLine(t.line || '')].filter(Boolean).join(' · ')}
+                          </small>
+                        )}
                       </span>
                       <StateMark state={threadState(t, snapshot)} />
                       <time className="tabular" title={fmt(t.updated)}>

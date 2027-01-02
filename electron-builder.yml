@@ -2,6 +2,12 @@ appId: org.shikaki.studio
 icon: assets/icon.png
 productName: Shikaki
 copyright: "Copyright (c) 2026 Takashi Ishihara and Shikaki Contributors"
+# Opens an invitation to an organization. What it leads to is shown before anything is joined.
+protocols:
+  name: Shikaki invitation
+  role: Viewer
+  schemes:
+    - shikaki
 asar: true
 electronFuses:
   runAsNode: false
@@ -65,6 +71,8 @@ win:
   artifactName: Shikaki-${version}-windows-${arch}.${ext}
 nsis:
   license: docs/INSTALL.txt
+  # Registers the links above on Windows, where `protocols` does nothing, and leaves no copy of itself.
+  include: scripts/installer.nsh
   oneClick: true
   packElevateHelper: false
   perMachine: false

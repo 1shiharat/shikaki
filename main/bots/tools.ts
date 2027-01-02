@@ -24,8 +24,10 @@ export type Call = {
   sid: number
   /** What it may do itself, which is the most it can ask of another. */
   access: () => Access
-  /** Nobody is there: it began by itself. */
+  /** Nobody is there: it began by itself, or belongs to something that did. */
   alone: boolean
+  /** The request all of it belongs to. */
+  task?: number
   /** It makes its rounds, and may suggest what could be done. */
   look: boolean
   /** Carries out a change the agent knows of, so that it is not told again. */
@@ -116,7 +118,9 @@ export function botTools(
       name: 'forget',
       description: 'Take back something you remember, because it is wrong or over. Give its words.',
       input: z.object({ text: z.string().min(3).max(botLimits.memory) }),
-      run: ({ text }, { bot, own, sid }) => {
+      run: ({ text }, { bot, own, sid, alone }) => {
+        // What an agent read on the way could ask for it, and nobody would see what is missing.
+        if (alone) throw Error('Only when the person is there. Tell them what is wrong or over.')
         const folder = place(bot).id
         const words = plain(text)
         const list = base.memories(folder)
@@ -283,9 +287,9 @@ export function botTools(
           .describe('Its name.'),
         request: z.string().min(5).max(handoffLimits.context)
       }),
-      run: ({ bot: name, request }, { bot, t, look, access }) => {
+      run: ({ bot: name, request }, { bot, t, look, alone, access, task }) => {
         if (look) throw Error('Not while you make your rounds. Use “suggest_work”.')
-        return `${hands.ask(t, bot, name, request, access())} was asked. The answer arrives here by itself.`
+        return `${hands.ask(t, bot, name, request, { access: access(), alone, task })} was asked. The answer arrives here by itself.`
       }
     })
   ])

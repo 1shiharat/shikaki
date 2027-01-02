@@ -1,0 +1,893 @@
+/* Skills: choosing them for a message, and the page where one of them is made. */
+.skillChip {
+  height: 32px;
+  padding-left: 9px;
+  color: var(--accent);
+  background: var(--soft);
+}
+.skillChip > svg {
+  width: 14px;
+  margin-left: 0;
+  color: inherit;
+}
+.skillChip[data-gone='true'] {
+  color: var(--bad);
+  background: var(--badSoft);
+}
+.skillChip small {
+  color: inherit;
+}
+.attachments .skillChip {
+  animation: rise 0.18s var(--out);
+}
+.fileChips > [data-skill] {
+  color: var(--accent);
+  background: var(--soft);
+}
+
+/* Finding one */
+.skillPicker {
+  display: grid;
+  gap: 12px;
+}
+.skillPicker .findBox input {
+  height: 34px;
+  padding-left: 32px;
+}
+.skillPicker .findBox > svg {
+  left: 11px;
+}
+.skillChoice {
+  display: grid;
+  grid-template-columns: minmax(200px, 5fr) minmax(0, 6fr);
+  gap: 12px;
+  height: min(400px, 52vh);
+}
+.skillRows {
+  overflow: auto;
+}
+.skillRows h3 {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 6px 10px 4px;
+  font-size: 0.79rem;
+  font-weight: 600;
+  color: var(--faint);
+  background: var(--raised);
+}
+.skillRows button {
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-height: max(36px, calc(46px * var(--dense, 1)));
+  padding: 4px 10px;
+  text-align: left;
+}
+.skillRows button:active:not(:disabled) {
+  transform: none;
+}
+.skillRows button:hover {
+  background: none;
+}
+.skillRows button[aria-selected='true'] {
+  background: var(--hover);
+}
+.skillRows button[data-chosen='true'] {
+  background: var(--soft);
+}
+.skillRows button[data-chosen='true'][aria-selected='true'] {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 34%, transparent);
+}
+.skillRows button > svg {
+  width: 15px;
+  color: var(--sub);
+}
+.skillRows button[data-chosen='true'] > svg {
+  color: var(--accent);
+}
+.skillRows .grow {
+  display: grid;
+}
+.skillRows b {
+  font-weight: 560;
+}
+.skillGlance {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 14px 16px;
+  overflow: auto;
+  border-radius: 12px;
+  background: var(--well);
+}
+.skillGlance > header {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.skillGlance > header small {
+  flex: none;
+}
+.skillGlance ul {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.86rem;
+  color: var(--sub);
+}
+.skillGlance li svg {
+  width: 12px;
+  height: 12px;
+  margin-right: 6px;
+  vertical-align: -1px;
+}
+.skillGlance .prose {
+  font-size: 0.9rem;
+}
+
+/* The shelf */
+.shelfTags {
+  width: 100%;
+}
+.shelfTags button {
+  min-height: 26px;
+  padding: 0 10px;
+}
+.placedMark {
+  display: grid;
+  place-items: center;
+  color: var(--faint);
+}
+.placedMark svg {
+  width: 14px;
+  height: 14px;
+}
+.libraryPage[data-over='true'] .shelf {
+  opacity: 0.35;
+}
+/* It lies over the page, so that nothing moves away below the files that are held over it. */
+.libraryPage {
+  position: relative;
+}
+.shelfDrop {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 18px;
+  border: 1.5px dashed var(--accent);
+  border-radius: 14px;
+  color: var(--accent);
+  background: var(--soft);
+  pointer-events: none;
+}
+.shelfDrop svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* One skill */
+.pageView > .skillPage {
+  max-width: 1120px;
+}
+.skillPage {
+  gap: 16px;
+}
+.skillTop {
+  display: grid;
+  gap: 8px;
+}
+.skillTop > .quietButton {
+  justify-self: start;
+  margin-left: -11px;
+}
+.skillTitle {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+.skillTitle h1 {
+  font-size: 1.5rem;
+  font-weight: 660;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+}
+.skillTitle h1:focus {
+  outline: none;
+}
+.skillTitle p {
+  display: -webkit-box;
+  max-width: 76ch;
+  margin-top: 4px;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.skillMeta {
+  gap: 6px 10px;
+  min-height: 28px;
+  margin-top: 6px;
+}
+.skillMeta .quietButton {
+  min-height: 24px;
+  padding-inline: 8px;
+}
+.skillMeta .quietButton svg {
+  width: 12px;
+  height: 12px;
+}
+.skillOrigin {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 340px;
+  font-size: 0.82rem;
+  color: var(--sub);
+}
+.skillOrigin svg {
+  width: 12px;
+  height: 12px;
+}
+.skillPage > .notice {
+  align-items: center;
+}
+.skillPage > .notice svg {
+  margin-top: 0;
+}
+.skillPage > .notice p {
+  color: inherit;
+}
+.skillPage > .notice button:not(.primary) {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 26%, transparent);
+}
+.skillTabs {
+  justify-self: start;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.skillTabs button {
+  min-height: 28px;
+  padding: 2px 13px;
+  font-size: 0.89rem;
+}
+.skillHint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.86rem;
+}
+.skillHint svg {
+  width: 14px;
+  height: 14px;
+  color: var(--good);
+}
+
+/* Its folder */
+.skillFiles {
+  display: grid;
+  gap: 12px;
+}
+.skillWork {
+  display: grid;
+  grid-template-columns: minmax(170px, 250px) minmax(0, 1fr);
+  height: clamp(380px, calc(100vh - 330px), 900px);
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--bg);
+  box-shadow: 0 0 0 1px var(--rule);
+}
+.skillSide {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-right: 1px solid var(--rule);
+  background: var(--well);
+}
+.skillWork .paneBar {
+  height: 42px;
+  padding: 0 8px 0 13px;
+}
+.skillTree {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 7px;
+}
+.skillTree[data-over='true'] {
+  background: var(--soft);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.skillTree .findBox {
+  flex: none;
+  margin-bottom: 6px;
+}
+.skillRowsBox {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.skillRow {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 7px;
+  width: 100%;
+  min-height: max(24px, calc(28px * var(--dense, 1)));
+  padding: 0 7px 0 8px;
+  border-radius: 7px;
+  font-size: 0.89rem;
+  text-align: left;
+}
+.skillRow:active:not(:disabled) {
+  transform: none;
+}
+.skillRow > svg {
+  width: 14px;
+  height: 14px;
+  color: var(--faint);
+}
+.skillRow > span {
+  flex: 0 1 auto;
+}
+.skillRow small {
+  flex: 1;
+}
+.skillRow.on {
+  color: inherit;
+  background: var(--pick);
+}
+.skillRow.on > svg {
+  color: var(--accent);
+}
+.skillRow[data-over='true'] {
+  background: var(--soft);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+div.skillRow {
+  color: var(--faint);
+}
+.changeMark {
+  flex: none;
+  width: 16px;
+  margin-left: auto;
+  font-style: normal;
+  font-weight: 700;
+  text-align: center;
+  color: var(--warn);
+}
+[data-mark='added'] > .changeMark {
+  color: var(--good);
+}
+[data-mark='removed'] > .changeMark {
+  color: var(--bad);
+}
+.skillName {
+  width: calc(100% - 16px);
+  height: 28px;
+  font-size: 0.89rem;
+}
+.skillDropHint {
+  flex: none;
+  padding: 7px 13px 9px;
+  font-size: 0.79rem;
+  color: var(--faint);
+}
+.skillPane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.skillPane > .notice {
+  margin: 10px 12px 0;
+}
+.skillBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.skillBody > :is(.cm-theme, .cm-theme-light, .cm-theme-dark) {
+  flex: 1;
+  min-height: 0;
+}
+.skillBody .cm-editor {
+  height: 100%;
+  outline: none;
+  color: var(--fg);
+  background: var(--bg);
+}
+.skillBody .cm-scroller {
+  font-family: var(--mono);
+  font-size: 0.89rem;
+  line-height: 1.65;
+}
+.skillBody .cm-gutters {
+  border: 0;
+  color: var(--faint);
+  background: var(--bg);
+}
+.skillBody :is(.cm-activeLine, .cm-activeLineGutter) {
+  background: var(--hover);
+}
+.skillBody > .emptyCard {
+  margin: 20px;
+}
+.skillBody > .skeletonLines {
+  margin: 20px;
+}
+.skillRead {
+  flex: 1;
+  min-height: 0;
+  padding: 18px 24px 30px;
+  overflow: auto;
+}
+.skillHead {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 5px 16px;
+  margin: 0 0 18px;
+  padding: 12px 15px;
+  border-radius: 11px;
+  font-size: 0.89rem;
+  background: var(--well);
+}
+.skillHead dt {
+  color: var(--sub);
+}
+.skillHead dd {
+  margin: 0;
+}
+.skillPicture {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: 20px;
+  background: repeating-conic-gradient(var(--well) 0 25%, var(--bg) 0 50%) 0 0 / 20px 20px;
+}
+.skillPicture img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.skillFacts {
+  display: grid;
+  flex: none;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px 12px;
+  padding: 12px 15px 14px;
+  border-bottom: 1px solid var(--rule);
+}
+.skillFacts .field:last-child {
+  grid-column: 1 / -1;
+}
+.skillSave {
+  position: sticky;
+  bottom: 14px;
+  z-index: 3;
+  display: grid;
+  gap: 8px;
+  padding: 9px;
+  border-radius: 14px;
+  background: var(--raised);
+  box-shadow: var(--shadow);
+  animation: rise 0.2s var(--out);
+}
+.skillSave [aria-expanded='true'] .chevron {
+  rotate: 90deg;
+}
+.skillSave .row > button {
+  flex: none;
+}
+.skillSave ul,
+.offerChanges {
+  display: grid;
+  gap: 1px;
+  max-height: 210px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.skillSave li,
+.offerChanges li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 30px;
+  padding-inline: 6px;
+  font-size: 0.89rem;
+}
+.skillSave li .changeMark,
+.offerChanges .changeMark {
+  margin-left: 0;
+}
+.skillSave li > .clip {
+  justify-content: flex-start;
+  min-height: 26px;
+}
+.skillSave li > small {
+  flex: none;
+  margin-left: auto;
+}
+.offerChanges small {
+  flex: none;
+  margin-left: auto;
+}
+.skillLeft {
+  display: grid;
+  gap: 3px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.skillLeft small {
+  color: inherit;
+  opacity: 0.85;
+}
+
+/* What was before */
+.skillHistory {
+  display: grid;
+  grid-template-columns: minmax(170px, 250px) minmax(0, 1fr);
+  height: clamp(380px, calc(100vh - 300px), 900px);
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--bg);
+  box-shadow: 0 0 0 1px var(--rule);
+}
+.versionList {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  margin: 0;
+  padding: 7px;
+  overflow: auto;
+  border-right: 1px solid var(--rule);
+  background: var(--well);
+  list-style: none;
+}
+.versionList button {
+  display: grid;
+  justify-content: stretch;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 10px;
+  text-align: left;
+  white-space: normal;
+}
+.versionList .row {
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.versionList .row b {
+  white-space: nowrap;
+}
+.versionList button:active:not(:disabled) {
+  transform: none;
+}
+.versionList button[aria-current='true'] {
+  background: var(--pick);
+}
+.versionNote {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 0.89rem;
+  line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.versionView {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.versionView > .paneBar {
+  height: 46px;
+  padding: 0 8px 0 13px;
+}
+.versionView > .paneBar > button {
+  flex: none;
+}
+.versionView > .skillHint {
+  padding: 0 13px 8px;
+}
+.versionView > .emptyCard {
+  margin: 20px;
+}
+.versionFiles {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  margin: 0;
+  padding: 7px 10px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--rule);
+  list-style: none;
+}
+.versionFiles button {
+  gap: 4px;
+  max-width: 260px;
+  min-height: 26px;
+  padding: 0 10px 0 6px;
+  font-size: 0.86rem;
+}
+.versionFiles button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--soft);
+}
+.versionPatch {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.versionPatch > :is(.blank, .skeletonLines) {
+  margin: 20px;
+}
+
+/* Where else it is */
+.skillPlaces {
+  display: grid;
+  gap: 14px;
+}
+.skillPlaces > p {
+  max-width: 76ch;
+}
+.skillPlaces ul,
+.field > .groupBody {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.skillPlaces code {
+  font-size: 0.82rem;
+}
+/* Beside three buttons there is no room left for a path, so they go below it. */
+.skillPlaces .setting {
+  flex-wrap: wrap;
+}
+.skillPlaces .settingText {
+  flex: 1 1 230px;
+}
+.skillPlaces .settingControl {
+  flex-wrap: wrap;
+  max-width: 100%;
+  margin-left: auto;
+}
+.skillPlaces .settingControl > button:not(.primary),
+.skillDrop button {
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+
+.skillPlaces section {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.skillPlaces section > :is(h3, p) {
+  margin: 0;
+}
+.skillPlaces section > p {
+  color: var(--sub);
+}
+.occupiedPaths {
+  display: grid;
+  gap: 4px;
+  max-height: 240px;
+  margin: 0;
+  padding: 10px 14px;
+  overflow: auto;
+  border-radius: 10px;
+  list-style: none;
+  overflow-wrap: anywhere;
+  background: var(--well);
+}
+
+/* What it could do */
+.skillRunList {
+  display: grid;
+  gap: 10px;
+}
+/* It stays in sight, however far somebody reads. */
+.skillRunList > .notice {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  align-items: center;
+  margin: 0;
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1px var(--warn);
+}
+.skillRunList > .notice svg {
+  margin-top: 0;
+}
+.skillRunList .textButton {
+  justify-self: start;
+  min-height: 28px;
+  padding: 0 10px 0 6px;
+  color: var(--sub);
+}
+.skillRuns .runItems {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.skillRuns .runItems pre {
+  margin: 0;
+  padding: 5px 10px;
+}
+.skillRuns {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.skillRuns > li {
+  display: flex;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--well);
+}
+.skillRuns > li:not([data-kind='program']) {
+  background: var(--warnSoft);
+}
+.skillRuns > li > svg {
+  width: 17px;
+  height: 17px;
+  margin-top: 2px;
+  color: var(--warn);
+}
+.skillRuns > li > div {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+}
+.skillRuns ul {
+  display: grid;
+  gap: 5px;
+  margin: 5px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.skillRuns code {
+  overflow-wrap: anywhere;
+}
+.skillRuns pre {
+  margin: 4px 0 0;
+  padding: 8px 10px;
+  overflow: auto;
+  border-radius: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--raised);
+}
+
+/* Bringing some in */
+.skillDrop {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 24px 18px;
+  border: 1.5px dashed color-mix(in oklab, var(--fg) 20%, transparent);
+  border-radius: 14px;
+  text-align: center;
+  transition:
+    border-color var(--quick),
+    background-color var(--quick);
+}
+.skillDrop > svg {
+  width: 24px;
+  height: 24px;
+  color: var(--faint);
+}
+.skillDrop .row {
+  justify-content: center;
+}
+.skillDrop[data-over='true'] {
+  border-color: var(--accent);
+  background: var(--soft);
+}
+.skillDrop[data-over='true'] > svg {
+  color: var(--accent);
+}
+.skillWait {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding: 50px 20px;
+}
+.skillFrom code {
+  overflow-wrap: anywhere;
+}
+.foundList {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.foundList > li {
+  display: grid;
+  gap: 9px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px var(--rule);
+}
+.foundList > li:not([data-fate='none']) {
+  box-shadow: 0 0 0 1.5px var(--accent);
+}
+.foundList label {
+  gap: 12px;
+  cursor: pointer;
+}
+.foundList label .grow {
+  display: grid;
+}
+.foundList label .grow small {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.foundList label > small {
+  flex: none;
+}
+
+/* Two sides of one file */
+.skillConflicts {
+  max-height: min(460px, 52vh);
+  overflow: auto;
+}
+.skillSides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.skillSides > button {
+  display: grid;
+  justify-content: stretch;
+  align-content: start;
+  gap: 5px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  text-align: left;
+  box-shadow: 0 0 0 1px var(--rule);
+}
+.skillSides > button[aria-checked='true'] {
+  background: var(--soft);
+  box-shadow: 0 0 0 1.5px var(--accent);
+}
+.skillSides code {
+  max-height: 220px;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1000px) {
+  .skillWork,
+  .skillHistory {
+    grid-template-columns: 172px minmax(0, 1fr);
+  }
+  .skillTitle {
+    flex-wrap: wrap;
+  }
+}

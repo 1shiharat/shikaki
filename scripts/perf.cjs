@@ -5,7 +5,7 @@ const { open } = require('../dist/main/storage/store.js'),
 const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'shikaki-perf-')),
   s = open(path.join(dir, 'studio.db'))
 const sid = s.project(dir)
-require('../test/fixtureTrust.ts')(s,dir)
+require('../test/fixtureTrust.ts')(s, dir)
 s.transaction(() => {
   for (let i = 0; i < 2000; i++) s.create(1, 'local', 'Session ' + i)
   s.set('active', sid)
@@ -24,7 +24,7 @@ async function measure() {
   const start = performance.now()
   const app = await require('playwright')._electron.launch({
     args: ['.', '--user-data-dir=' + dir],
-    env: { ...process.env, SHIKAKI_HOME: dir, HOME: dir }
+    env: { ...process.env, SHIKAKI_CLI_PATH: '', SHIKAKI_TEST_AI: '1', SHIKAKI_HOME: dir, HOME: dir }
   })
   try {
     const w = await app.firstWindow()

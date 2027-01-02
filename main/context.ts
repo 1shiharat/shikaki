@@ -13,6 +13,11 @@ export type Workspace = Shell & {
     p: { sid: number; bot?: number; body: string },
     files: import('../shared/model').Attachment[]
   ) => boolean
+  /** What stands for the skills of a request until it runs. */
+  chosen: (
+    refs: string[],
+    request?: { sid: number; body: string; files: import('../shared/model').Attachment[] }
+  ) => Promise<import('../shared/model').Attachment[]>
   /** Hands over the terminals to the conversations that go on in one. */
   own: (
     terminals: Pick<
@@ -21,4 +26,6 @@ export type Workspace = Shell & {
     >
   ) => void
   guard: (thread: Thread, task: import('./sessions/runner').RunPolicy) => void
+  /** The files that stand in drafts. */
+  waiting: ReturnType<typeof import('./files/waiting').waitingFiles>
 }

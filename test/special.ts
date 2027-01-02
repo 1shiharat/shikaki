@@ -1,3 +1,4 @@
+const writing = require('./writing.ts') as import('./writing').Writing
 const picture = require('./picture.ts')
 const { _electron } = require('playwright') as typeof import('playwright')
 const fs = require('node:fs') as typeof import('node:fs')
@@ -52,6 +53,7 @@ async function main() {
       LANG: 'ja_JP.UTF-8',
       HOME: home,
       SHIKAKI_HOME: home,
+      SHIKAKI_TEST_AI: '1',
       SHIKAKI_CLI_PATH: bin,
       SHIKAKI_DISABLE_LOCAL_MODEL: '1',
       SHELL: '/bin/sh',
@@ -73,7 +75,7 @@ async function main() {
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     }
     const send = async (text: string) => {
-      const box = page.locator('.composer textarea')
+      const box = writing(page)
       await box.fill(text)
       await box.press('Enter')
     }
@@ -166,7 +168,7 @@ async function main() {
       await id('add').click()
       await page.locator('.menu [data-id="' + what + '"]').click()
     }
-    const box = page.locator('.composer textarea')
+    const box = writing(page)
     await id('add').click()
     await shot('add')
     await page.locator('.menu [data-id="aim"]').click()
@@ -265,10 +267,12 @@ async function main() {
     await until(async () => (await call('state')).t?.id === third)
     await page.locator('.userText').first().waitFor({ state: 'detached' })
     await send('go')
-    await id('mode').waitFor()
+    await page.locator('.entry.assistant', { hasText: '"model"' }).waitFor()
     await idle()
-    await id('mode').click()
-    await page.locator('.menu [data-id="mode-plan"]').click()
+    // Planning is the same switch for every agent, and a list of one way of working is none.
+    assert.equal(await id('mode').count(), 0)
+    await pick('planFirst')
+    await id('planOff').waitFor()
     await send('go')
     await page.locator('.entry.assistant', { hasText: '"work":"plan"' }).waitFor()
     await idle()

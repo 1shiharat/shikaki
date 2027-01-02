@@ -1,6 +1,7 @@
 import { ArrowRight, Building2, CalendarClock, Settings, UserRound } from 'lucide-react'
 import type { Snapshot } from '../../shared/model'
-import { fmt, tr, providerName } from '../i18n'
+import { tr, providerName } from '../i18n'
+import { limitLine, limitText, tightest } from '../settings/limits'
 import { openMenu } from '../shell/menu'
 import { ProviderMark } from '../shell/providerMark'
 import { keyLabel } from '../shell/tooltip'
@@ -31,9 +32,8 @@ export function Foot({
   const total = Object.values(mine).reduce((sum, n) => sum + n, 0)
   const account =
     t && ai?.list.find((a) => a.provider === t.provider && a.id === ai.scoped[t.provider]?.current)
-  const budget = account?.limits
-    .filter((x) => x.remaining != null && ['claude', 'primary', 'secondary'].includes(x.unit))
-    .sort((a, b) => a.remaining! - b.remaining!)[0]
+  const budget = account && tightest(account.limits, t.model)
+  const left = budget && limitText(budget)
   const ready = !!t && !!snapshot.folderTrust?.accepted
   const jobs = snapshot.jobs.filter((x) => !x.paused && x.due).length
   function next(e: React.MouseEvent) {
@@ -126,17 +126,17 @@ export function Foot({
             {jobs > 0 && <b className="dotCount">{jobs}</b>}
           </button>
         )}
-        {account && budget ? (
+        {account && budget && left ? (
           <button
             className="iconButton budget"
             data-id="aiAccounts"
-            data-low={budget.low || budget.blocked}
-            title={`${tr('aiAccounts')} · ${providerName(account.provider)} · ${tr('aiLeft')} ${Math.round(budget.remaining!)}%${budget.reset ? ` · ${tr('aiReset')} ${fmt(budget.reset)}` : ''}`}
+            data-level={left.level}
+            title={[tr('aiAccounts'), providerName(account.provider), limitLine(budget)].join(' · ')}
             onClick={() => execute('aiAccounts')}
           >
             <svg viewBox="0 0 36 36" className="ring" aria-hidden="true">
               <circle cx="18" cy="18" r="15.5" />
-              <circle cx="18" cy="18" r="15.5" pathLength="100" strokeDasharray={`${budget.remaining} 100`} />
+              <circle cx="18" cy="18" r="15.5" pathLength="100" strokeDasharray={`${left.share} 100`} />
             </svg>
             <ProviderMark name={account.provider} />
           </button>

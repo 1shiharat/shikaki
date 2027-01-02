@@ -24,7 +24,8 @@ export function run(
   return new Promise<string>((resolve, reject) => {
     const child = execFile(
       gitProgram(command),
-      args,
+      // Git for Windows refuses deep files unless it is told that they are fine.
+      process.platform === 'win32' && command === 'git' ? ['-c', 'core.longpaths=true', ...args] : args,
       {
         cwd,
         windowsHide: true,

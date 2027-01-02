@@ -25,6 +25,7 @@ import {
   text,
   type Loose
 } from './claude'
+import { claudeUsage } from './limits'
 
 const words = {
   unanswered: 'The person closed the question without an answer. Go on without it, or say what you need.',
@@ -49,6 +50,12 @@ function changes(name: string, input: Loose) {
   }))
 }
 
+/** Everything below a folder outside of the project. Two slashes begin a whole path in such a rule. */
+export const readingRule = (folder: string) =>
+  `Read(//${folder
+    .replaceAll('\\', '/')
+    .replace(/^([a-z]):/i, (_, x: string) => x.toLowerCase())
+    .replace(/^\/+/, '')}/**)`
 /** What a request must share with the last one to be answered by the same process. */
 export const keyOf = (options: AgentOptions) => {
   const { thread: t, access, isolated, env } = options
@@ -160,7 +167,8 @@ export class Dialogue implements Resident {
     // The approved ones are also given to one that may do everything, because the person can narrow it later.
     const allowed = [
       ...(access === 'read' ? [] : (options.approved ?? [])),
-      ...(tools?.list ?? []).map((x) => `mcp__${server}__${x.name}`)
+      ...(tools?.list ?? []).map((x) => `mcp__${server}__${x.name}`),
+      ...(options.given ? [readingRule(options.given)] : [])
     ]
     this.tools = tools
     this.key = keyOf(options)
@@ -184,11 +192,18 @@ export class Dialogue implements Resident {
         'stdio',
         '--permission-mode',
         this.modeOf(access),
-        ...(access === 'read'
-          ? ['--restricted', '--strict-mcp-config', '--disable-slash-commands', '--tools', readTools]
+        ...(access === 'read' || options.only
+          ? [
+              '--restricted',
+              '--strict-mcp-config',
+              '--disable-slash-commands',
+              '--tools',
+              options.only ? '' : readTools
+            ]
           : options.isolated
             ? ['--strict-mcp-config']
             : []),
+        ...(options.only ? ['--no-session-persistence', '--system-prompt', options.only] : []),
         ...(allowed.length ? ['--allowedTools', ...allowed] : []),
         ...(tools
           ? ['--mcp-config', JSON.stringify({ mcpServers: { [server]: { type: 'sdk', name: server } } })]
@@ -352,6 +367,10 @@ export class Dialogue implements Resident {
       this.listener?.unlinked(reply.subtype === 'success' ? names.filter((x) => errors[x]) : names)
     })
     setTimeout(free, 10000).unref()
+  }
+  async usage() {
+    const reply = await this.control({ subtype: 'get_usage', skip_behaviors: true })
+    return claudeUsage(reply.response)
   }
   async sources(): Promise<ToolSource[]> {
     const reply = await this.control({ subtype: 'mcp_status' })
@@ -832,7 +851,7 @@ export class Dialogue implements Resident {
       })
   }
   private async verdict(
-    { ask, env, approve, planned }: AgentOptions,
+    { ask, env, approve, planned, only }: AgentOptions,
     request: Loose,
     withdrawn: AbortSignal
   ) {
@@ -856,6 +875,11 @@ export class Dialogue implements Resident {
       toolCallId: text(request.tool_use_id),
       name,
       from: this.names.get(text(request.agent_id)) || undefined
+    }
+    if (only) {
+      // Its tools need no question, so this is something it was never given.
+      await ask('permission', card, [], withdrawn)
+      return refuse(words.denied)
     }
     if (name === 'ExitPlanMode') {
       if ((await ask('permission', card, ['approvePlan'], withdrawn)) !== 0) return refuse(words.plan)

@@ -34,6 +34,8 @@ type ActiveDownload = {
   item: Electron.DownloadItem
   dir: string
   owned: boolean
+  /** It came whole before it could be stopped, and still waits for the person. */
+  whole?: boolean
   onUpdated: (event: Electron.Event, state: 'progressing' | 'interrupted') => void
   onDone: (event: Electron.Event, state: 'completed' | 'cancelled' | 'interrupted') => void
 }
@@ -332,6 +334,14 @@ export function downloads(options: {
     }
 
     const onDone = (_event: Electron.Event, state: 'completed' | 'cancelled' | 'interrupted'): void => {
+      const held = active.get(id)
+      if (held && state === 'completed' && entry.state === 'held') {
+        // A small file may be there before the pause counts, as seen on Windows. Nobody has agreed to it yet.
+        held.whole = true
+        entry.got = entry.size = Math.max(0, item.getReceivedBytes() || 0)
+        fromOutside(entry.file)
+        return notifyNow()
+      }
       const record = detach(id)
       if (!record || isFinished(entry.state)) return
       entry.got = Math.max(0, item.getReceivedBytes() || 0)
@@ -365,6 +375,14 @@ export function downloads(options: {
     switch (action) {
       case 'keep':
         if (entry.state !== 'held' || !record) return
+        if (record.whole) {
+          detach(id)
+          entry.state = 'done'
+          entry.ended = Date.now()
+          saveStore()
+          notifyNow()
+          return
+        }
         entry.state = 'running'
         record.item.resume()
         notifyNow()

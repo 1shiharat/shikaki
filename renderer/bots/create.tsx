@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ChevronRight, FileDown, Footprints, X } from 'lucide-react'
-import { botLimits, providers, type Hue } from '../../core/bots/bot'
+import { botLimits, type Hue } from '../../core/bots/bot'
+import { ability } from '../../shared/abilities'
 import type { When } from '../../shared/bots'
 import type { BotFile } from '../../shared/botFile'
 import type { Run, Snapshot } from '../../shared/model'
@@ -9,6 +10,7 @@ import { accessLook } from '../sessions/access'
 import { Modal } from '../shell/modal'
 import { toast } from '../shell/toast'
 import { beginningOf, whenLabel } from './cause'
+import { answerable, firstModel, unnamed, usableAI } from './ai'
 import { anyHue, anySeed, FaceField, WayFields, type Looks, type Way } from './fields'
 
 /** Starting points. Their words belong to the person as soon as one is chosen. */
@@ -39,7 +41,7 @@ export function CreateBot({
   close: () => void
   created: () => void
 }) {
-  const usable = providers.filter((x) => snapshot.providers.includes(x))
+  const usable = usableAI(snapshot)
   const [name, setName] = useState('')
   const [role, setRole] = useState('')
   const [sample, choose] = useState<(typeof samples)[number]>()
@@ -48,19 +50,28 @@ export function CreateBot({
     seed: anySeed(),
     picture: ''
   }))
-  const [way, setWay] = useState<Way>(() => ({
-    provider: usable.find((x) => x === snapshot.t?.provider) ?? usable[0] ?? 'claude',
-    model: '',
-    effort: '',
-    access: 'edit',
-    project: snapshot.t?.project ?? 0
-  }))
+  const [way, setWay] = useState<Way>(() => {
+    const provider = usable.find((x) => x === snapshot.t?.provider) ?? usable[0] ?? ''
+    return {
+      provider,
+      model: firstModel(snapshot, provider),
+      effort: '',
+      access: 'edit',
+      project: snapshot.t?.project ?? 0
+    }
+  })
   const [busy, setBusy] = useState(false)
   /** What came in a file and is not shown in the fields above. */
   const [given, give] = useState<BotFile>()
   const [skills, setSkills] = useState<string[]>([])
   const [routines, setRoutines] = useState<BotFile['routines']>([])
-  const ready = !!name.trim() && usable.length > 0 && !busy
+  const nameless = unnamed(snapshot, way)
+  // What is missing stands in there. It stays open after that, or the fields would vanish under the hand.
+  const [unfolded, unfold] = useState(nameless)
+  useEffect(() => {
+    if (nameless || given) unfold(true)
+  }, [nameless, given])
+  const ready = !!name.trim() && answerable(snapshot, way) && !busy
   function start(next: (typeof samples)[number]) {
     // Choosing it again takes its words back, as long as nobody changed them.
     const again = sample === next
@@ -212,20 +223,34 @@ export function CreateBot({
             </button>
           ))}
         </div>
-        <details className="wayFold" open={!!given || undefined}>
+        <details
+          className="wayFold"
+          open={unfolded}
+          onToggle={(e) => unfold((e.target as HTMLDetailsElement).open)}
+        >
           <summary>
             <ChevronRight className="chevron" />
             <b>{tr('botWay')}</b>
             <small className="clip">
-              {[providerName(way.provider), tr(accessLook(way.access, way.provider).label)].join(' · ')}
+              {[
+                providerName(way.provider),
+                ability(way.provider).hands && tr(accessLook(way.access, way.provider).label)
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             </small>
           </summary>
           <div className="wayRows">
-            <WayFields {...{ way, snapshot }} change={(x) => setWay({ ...way, ...x })} />
+            <WayFields {...{ way, snapshot, run }} change={(x) => setWay({ ...way, ...x })} />
           </div>
         </details>
         {!usable.length && <p className="notice">{tr('botNeedsAI')}</p>}
         <div className="modalFoot">
+          {nameless && (
+            <p role="status" data-id="createWhy">
+              {tr('aiModelFirst')}
+            </p>
+          )}
           <button
             type="button"
             className="quietButton"

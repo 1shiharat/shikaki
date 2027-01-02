@@ -8,6 +8,7 @@ import { tr } from '../i18n'
 import { PickTools } from '../conversation/pickTools'
 import { addFileRemark, mostRemarks, readRemarks, useRemarks } from '../conversation/remarks'
 import { toast } from '../shell/toast'
+import { focusWriting } from '../writing/focus'
 
 const remarked = StateEffect.define<Remark[]>()
 const line = Decoration.mark({ class: 'cm-remarked' })
@@ -170,7 +171,7 @@ export function ChosenBar({
           if (readRemarks(sid).length >= mostRemarks) return void toast(tr('remarksFull'))
           addFileRemark(sid, { file: name, from: chosen.from, to: chosen.to }, chosen.text, note)
           done()
-          document.querySelector<HTMLTextAreaElement>('.composer textarea')?.focus()
+          focusWriting()
         }}
       />
     </div>

@@ -127,7 +127,7 @@ function mapPos(pos: number, patches: Patch[]): number {
   return out
 }
 
-function parseLine(line: string): ParsedLine {
+export function parseLine(line: string): ParsedLine {
   const len = line.length
   let i = 0
   while (i < len && (line[i] === ' ' || line[i] === '\t')) i++
@@ -220,7 +220,7 @@ function parseLine(line: string): ParsedLine {
   }
 }
 
-function parseLineInline(
+export function parseLineInline(
   line: string,
   lineStart: number
 ): { spans: Span[]; links: LinkSpan[]; codeRanges: [number, number][] } {

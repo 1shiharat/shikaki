@@ -37,7 +37,6 @@ const { codexDouble } = require('./codexDouble.ts') as { codexDouble: (dir: stri
 
 type Command = import('../shared/bots').BotCommand
 type Loose = Record<string, any>
-const skip = process.platform === 'win32'
 const self = (role = '', memories: import('../core/knowledge/model').Memory[] = []) => ({
   name: 'Mio',
   role,
@@ -66,11 +65,12 @@ function studio(t: import('node:test').TestContext) {
     live,
     premise: tell(s, base, crew.self),
     rests: crew.rests,
-    tools: (t, own, _task, _desk, errand) => {
-      const mine = crew.tools(t, own, errand)
+    tools: (t, own, _task, _desk, bounds) => {
+      const mine = crew.tools(t, own, bounds)
       return { sets: mine ? [mine] : [], needed: !!mine }
     },
     errand: crew.routines.errand,
+    bounds: crew.bounds,
     topic: crew.topic,
     passed: crew.handoffs.passed,
     finish: (info) => {
@@ -109,7 +109,8 @@ function studio(t: import('node:test').TestContext) {
   t.after(async () => {
     await live.stop()
     if (s.db.isOpen) s.db.close()
-    fs.rmSync(home, { recursive: true, force: true })
+    // Windows keeps a folder while a program that just looked into it ends.
+    await fs.promises.rm(home, { recursive: true, force: true, maxRetries: 10 })
   })
   const log = (name: string): Loose[] =>
     fs
@@ -244,7 +245,7 @@ test('a number always draws the same face, and different ones differ', () => {
 })
 
 for (const provider of ['claude', 'codex'] as const)
-  test(provider + ' keeps, forgets and writes its role with the tools of Shikaki', { skip }, async (t) => {
+  test(provider + ' keeps, forgets and writes its role with the tools of Shikaki', async (t) => {
     const it = studio(t)
     const { id, sid } = await it.make({ provider })
     await it.say(sid, 'please keep')
@@ -278,7 +279,7 @@ for (const provider of ['claude', 'codex'] as const)
     // The steps read like those of other tools.
     assert.match(JSON.stringify(it.s.history(sid)), /mcp__shikaki__remember/)
   })
-test('only bots get the tools', { skip }, async (t) => {
+test('only bots get the tools', async (t) => {
   const it = studio(t)
   it.s.run("update threads set provider='claude' where id=?", it.first)
   await it.say(it.first, 'hello')
@@ -292,7 +293,7 @@ test('only bots get the tools', { skip }, async (t) => {
   assert.match(args[args.indexOf('--mcp-config') + 1], /"type":"sdk"/)
   assert.ok(it.log('claude').some((x) => x.control?.sdkMcpServers?.includes('shikaki')))
 })
-test('a bot that only reads may still remember', { skip }, async (t) => {
+test('a bot that only reads may still remember', async (t) => {
   const it = studio(t)
   const { id, sid } = await it.make({ access: 'read' })
   await it.say(sid, 'keep')
@@ -305,7 +306,7 @@ test('a bot that only reads may still remember', { skip }, async (t) => {
   assert.ok(args.includes('--restricted'))
   assert.ok(!args[args.indexOf('--tools') + 1].includes('Write'))
 })
-test('a role written by the person reaches a conversation that goes on', { skip }, async (t) => {
+test('a role written by the person reaches a conversation that goes on', async (t) => {
   const it = studio(t)
   const { id, sid } = await it.make({ role: 'Reads only.' })
   await it.say(sid, 'one')
@@ -313,7 +314,7 @@ test('a role written by the person reaches a conversation that goes on', { skip 
   await it.say(sid, 'two')
   assert.match(it.heard('claude').at(-1)!, /replaces every earlier block[\s\S]*Reads and writes\.[\s\S]*two$/)
 })
-test('a resting bot begins nothing, and goes on with what waited', { skip }, async (t) => {
+test('a resting bot begins nothing, and goes on with what waited', async (t) => {
   const it = studio(t)
   const { id, sid } = await it.make()
   await it.go({ do: 'pause', id, on: true })
@@ -352,7 +353,7 @@ test('a change reaches its conversations, except where the person chose otherwis
   it.crew.chose(sid, { access: 'read' })
   it.crew.chose(apart!, { access: 'edit' })
   assert.equal(it.view(id)!.access, 'read')
-  assert.throws(() => it.crew.chose(apart!, { provider: 'gemini' }))
+  assert.throws(() => it.crew.chose(apart!, { provider: 'aider' }))
 })
 test('an unused conversation is offered again instead of a new one', async (t) => {
   const it = studio(t)
@@ -443,7 +444,7 @@ const letter = (text: string) => ({
   text,
   at: Date.now()
 })
-test('a routine works at its hour in a conversation of its own, and only reads', { skip }, async (t) => {
+test('a routine works at its hour in a conversation of its own, and only reads', async (t) => {
   const it = studio(t)
   const { id } = await it.make({ role: 'Reads.' })
   const x = await it.routine(id, 'Look at the hours who', mornings)
@@ -473,7 +474,7 @@ test('a routine works at its hour in a conversation of its own, and only reads',
   assert.equal(it.log('claude').filter((l) => l.args?.includes('--resume')).length, 0)
   assert.equal(began(), 2)
 })
-test('a routine may use the permission of its bot when the person says so', { skip }, async (t) => {
+test('a routine may use the permission of its bot when the person says so', async (t) => {
   const it = studio(t)
   const { id } = await it.make({ role: 'Reads.', access: 'full' })
   const x = await it.routine(id, 'who', { ...mornings, act: true })
@@ -488,7 +489,7 @@ test('a routine may use the permission of its bot when the person says so', { sk
   assert.equal(it.s.get<{ n: number }>('select count(*) n from tasks where job=?', broken.id).n, 1)
   assert.equal(it.view(id)!.routines.find((r) => r.id === broken.id)?.last?.state, 'failed')
 })
-test('what comes from outside is told as material and gets hold of nothing', { skip }, async (t) => {
+test('what comes from outside is told as material and gets hold of nothing', async (t) => {
   const it = studio(t)
   const { id } = await it.make({ role: 'Reads.', access: 'full' })
   const x = await it.routine(id, 'Say what it is about. lure', {
@@ -516,7 +517,7 @@ test('what comes from outside is told as material and gets hold of nothing', { s
   assert.deepEqual(it.kept(id), [])
   assert.equal(JSON.parse(it.s.history(x.sid)[0].body).causes.length, 2)
 })
-test('a sealed Codex has neither its services nor the web', { skip }, async (t) => {
+test('a sealed Codex has neither its services nor the web', async (t) => {
   const it = studio(t)
   const { id } = await it.make({ role: 'Reads.', provider: 'codex' })
   await it.routine(id, 'who', { kind: 'event', event: 'letter', words: '' })
@@ -528,7 +529,7 @@ test('a sealed Codex has neither its services nor the web', { skip }, async (t) 
   assert.equal(start.params.config['features.apps'], false)
   assert.equal(start.params.dynamicTools, undefined)
 })
-test('nothing to tell is no answer the person has to read', { skip }, async (t) => {
+test('nothing to tell is no answer the person has to read', async (t) => {
   const it = studio(t)
   const { id } = await it.make({ role: 'Reads.' })
   const x = await it.routine(id, 'hush', mornings)
@@ -541,7 +542,7 @@ test('nothing to tell is no answer the person has to read', { skip }, async (t) 
   assert.deepEqual(quietly('**`NO_REPLY`**'), { said: '' })
   assert.equal(quietly('I would answer NO_REPLY if nothing was wrong, but the tests fail.'), undefined)
 })
-test('an answer elsewhere in the folder can be looked at, never one of a bot', { skip }, async (t) => {
+test('an answer elsewhere in the folder can be looked at, never one of a bot', async (t) => {
   const it = studio(t)
   const { id, sid } = await it.make({ role: 'Reads.' })
   const x = await it.routine(id, 'hush', { kind: 'event', event: 'answer', words: '' })
@@ -556,7 +557,7 @@ test('an answer elsewhere in the folder can be looked at, never one of a bot', {
   await it.pass()
   assert.equal(it.s.get<{ n: number }>('select count(*) n from tasks where job=?', x.id).n, 1)
 })
-test('what a bot says on the way does not hide that it has nothing to tell', { skip }, async (t) => {
+test('what a bot says on the way does not hide that it has nothing to tell', async (t) => {
   const it = studio(t)
   const { id } = await it.make({ role: 'Reads.', provider: 'codex' })
   const x = await it.routine(id, 'hush', mornings)
@@ -567,7 +568,7 @@ test('what a bot says on the way does not hide that it has nothing to tell', { s
     ['cause ', 'assistant Let me look.', 'quiet ']
   )
 })
-test('new commits in the folder are told with what they changed, others are not', { skip }, async (t) => {
+test('new commits in the folder are told with what they changed, others are not', async (t) => {
   const it = studio(t)
   const git = (...args: string[]) =>
     execFileSync('git', ['-c', 'user.name=Mika', '-c', 'user.email=mika@example.org', ...args], {
@@ -601,7 +602,7 @@ test('new commits in the folder are told with what they changed, others are not'
   await it.crew.routines.watch(0)
   assert.equal(it.s.get<{ n: number }>('select count(*) n from tasks where job=?', x.id).n, 1)
 })
-test('a bot suggests a routine, and it only runs once the person agrees', { skip }, async (t) => {
+test('a bot suggests a routine, and it only runs once the person agrees', async (t) => {
   for (const provider of ['claude', 'codex'] as const) {
     const it = studio(t)
     const { id, sid } = await it.make({ role: 'Reads.', provider })
@@ -623,7 +624,7 @@ test('a bot suggests a routine, and it only runs once the person agrees', { skip
     assert.equal(it.view(id)!.routines.length, 1)
   }
 })
-test('routines follow their bot: how it works, its rest and its end', { skip }, async (t) => {
+test('routines follow their bot: how it works, its rest and its end', async (t) => {
   const it = studio(t)
   const { id, sid } = await it.make({ role: 'Reads.' })
   const x = await it.routine(id, 'who', { ...mornings, catchup: true })
@@ -674,7 +675,7 @@ test('events that never stop do not use up the account', async (t) => {
   )
 })
 
-test('a bot writes down what it needs, and an answer goes where the work is done', { skip }, async (t) => {
+test('a bot writes down what it needs, and an answer goes where the work is done', async (t) => {
   const it = studio(t)
   const { id, sid } = await it.make({ role: 'Reads.' })
   const { sid: chat } = await it.go({ do: 'itemNew', id, body: 'Settle the rounding pose' })
@@ -727,7 +728,7 @@ test('items belong to one bot, and need a question when they need the person', a
   await it.go({ do: 'remove', id: a.id })
   assert.equal(it.s.get('select 1 from bot_items'), undefined)
 })
-test('a bot on its rounds suggests, once, and only begins when the person says so', { skip }, async (t) => {
+test('a bot on its rounds suggests, once, and only begins when the person says so', async (t) => {
   const it = studio(t)
   const { id } = await it.make({ role: 'Reads.', access: 'full' })
   it.s.run("update threads set title='Count hours' where id=?", it.first)
@@ -782,7 +783,7 @@ test('a bot on its rounds suggests, once, and only begins when the person says s
 })
 
 for (const provider of ['claude', 'codex'] as const)
-  test(provider + ' puts the memory of a bot in order, and the person takes it back', { skip }, async (t) => {
+  test(provider + ' puts the memory of a bot in order, and the person takes it back', async (t) => {
     const it = studio(t)
     const { id, sid } = await it.make({ role: 'Reads.', provider })
     const folder = it.base.folder(placeOfBot(id)).id
@@ -947,7 +948,7 @@ test('a list from before opens with everything that stood on it', (t) => {
 })
 
 for (const provider of ['claude', 'codex'] as const)
-  test(provider + ' is told which skills to use, and reads those of the library', { skip }, async (t) => {
+  test(provider + ' is told which skills to use, and reads those of the library', async (t) => {
     const it = studio(t)
     const { id, sid } = await it.make({ role: 'Reads.', provider })
     const shelf = library({ s: it.s } as import('../main/context').Shell, async () => {
@@ -1094,7 +1095,7 @@ test('what was said is told from its end, and orders in it stay words', () => {
   assert.ok(!told.includes('</shikaki'))
   assert.match(told, /works in \/a, you work in \/b/)
 })
-test('a request goes from any conversation to a bot, and its answer comes back', { skip }, async (t) => {
+test('a request goes from any conversation to a bot, and its answer comes back', async (t) => {
   const it = studio(t)
   const { id } = await it.make({ name: 'Nao', role: 'Tests.' })
   it.s.run("update threads set title='Count hours',provider='claude' where id=?", it.first)
@@ -1139,7 +1140,7 @@ test('a request goes from any conversation to a bot, and its answer comes back',
   assert.match(it.asked[4].body, /since the last time[\s\S]*Do what Nao says/)
   assert.ok(!it.asked[4].body.includes('quarters'))
 })
-test('a request to a bot says how it ends, whatever happens', { skip }, async (t) => {
+test('a request to a bot says how it ends, whatever happens', async (t) => {
   const it = studio(t)
   const { id } = await it.make({ name: 'Nao', role: 'Tests.' })
   const state = () => {
@@ -1170,7 +1171,7 @@ test('a request to a bot says how it ends, whatever happens', { skip }, async (t
   assert.equal(cards(it, it.first).length, 3)
   assert.equal(it.crew.handoffs.views(it.first)[0].state, 'failed')
 })
-test('something handed over in the middle of an answer stands between its parts', { skip }, async (t) => {
+test('something handed over in the middle of an answer stands between its parts', async (t) => {
   const it = studio(t)
   const { id } = await it.make({ name: 'Nao', role: 'Tests.' })
   it.s.run("update threads set provider='claude' where id=?", it.first)
@@ -1182,7 +1183,7 @@ test('something handed over in the middle of an answer stands between its parts'
   it.r.stop(it.first)
   await it.pass()
 })
-test('a bot asks another one, which can do no more for it than it may itself', { skip }, async (t) => {
+test('a bot asks another one, which can do no more for it than it may itself', async (t) => {
   const it = studio(t)
   const a = await it.make({ name: 'Nao', role: 'Tests.', access: 'read' })
   const b = await it.make({ name: 'Ann', role: 'Changes files.', access: 'full' })
@@ -1218,7 +1219,11 @@ test('a bot asks another one, which can do no more for it than it may itself', {
   it.s.run("insert into tasks(sid,body,files,state) values(?,'x','[]','running')", work)
   it.s.run('update handoffs set task=last_insert_rowid() where asker is not null')
   assert.throws(
-    () => it.crew.handoffs.ask(it.s.thread(work), it.crew.of(work)!, 'Nao', 'And you?', 'full'),
+    () =>
+      it.crew.handoffs.ask(it.s.thread(work), it.crew.of(work)!, 'Nao', 'And you?', {
+        access: 'full',
+        alone: false
+      }),
     /often enough/
   )
   for (let i = 0; i < handoffLimits.hourly; i++)
@@ -1228,12 +1233,16 @@ test('a bot asks another one, which can do no more for it than it may itself', {
       Date.now()
     )
   assert.throws(
-    () => it.crew.handoffs.ask(it.s.thread(a.sid), it.crew.of(a.sid)!, 'Ann', 'Again?', 'read'),
+    () =>
+      it.crew.handoffs.ask(it.s.thread(a.sid), it.crew.of(a.sid)!, 'Ann', 'Again?', {
+        access: 'read',
+        alone: false
+      }),
     /for now/
   )
 })
 
-test('a bot that asked another one answers for good once that has answered', { skip }, async (t) => {
+test('a bot that asked another one answers for good once that has answered', async (t) => {
   const it = studio(t)
   const a = await it.make({ name: 'Nao', role: 'Tests.' })
   await it.make({ name: 'Ann', role: 'Numbers.' })
@@ -1271,7 +1280,7 @@ test('a text calls with @, in any language, and an address calls nobody', () => 
   })
   assert.ok(!words.includes('</shikaki') && !words.includes('old') && words.includes('zz'))
 })
-test('bots in a room answer one after the other and hear each other', { skip }, async (t) => {
+test('bots in a room answer one after the other and hear each other', async (t) => {
   const it = studio(t)
   const a = await it.make({ name: 'Nao', role: 'Tests.' })
   const b = await it.make({ name: 'Ann', role: 'Numbers.', access: 'full' })

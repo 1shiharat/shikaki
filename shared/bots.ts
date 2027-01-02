@@ -1,14 +1,5 @@
 import { z } from 'zod'
-import {
-  botLimits,
-  hues,
-  notices,
-  providers,
-  type BotProvider,
-  type Hue,
-  type Notices,
-  type Origin
-} from '../core/bots/bot'
+import { botLimits, hues, notices, type Hue, type Notices, type Origin } from '../core/bots/bot'
 import type { HandoffState } from '../core/bots/handoff'
 import { roomLimits, roomModes, type RoomMode } from '../core/bots/room'
 import { skillLimits, type Skill } from '../core/bots/skill'
@@ -31,7 +22,8 @@ const shape = {
   seed,
   /** An empty one goes back to the drawn face. */
   picture: picture.or(z.literal('')),
-  provider: z.enum(providers),
+  /** Whether it can work for a bot is checked where it is known what this computer has. */
+  provider: z.string().min(1).max(100),
   model: z
     .string()
     .max(200)
@@ -90,11 +82,13 @@ export type Routine = {
   on: boolean
   /** The bot suggested it, and the person has not answered yet. */
   offered: boolean
+  /** The AI of its conversation cannot be held to reading, so it does not begin. */
+  loose: boolean
   due: number | null
   last?: { state: string; at: number; said: string; role: string }
 }
 /** How a bot keeps its memory in order. */
-export type Tidy = Pick<Routine, 'id' | 'sid' | 'when' | 'on' | 'due'> & {
+export type Tidy = Pick<Routine, 'id' | 'sid' | 'when' | 'on' | 'loose' | 'due'> & {
   /** What came of it the last time, and what it changed. */
   last?: { state: string; at: number; said: string; change?: number }
 }
@@ -202,7 +196,7 @@ export type Bot = {
   seed: number
   /** Changes with the picture. Without a picture it is nothing, and the face is drawn. */
   picture: number
-  provider: BotProvider
+  provider: string
   model: string
   effort: string
   access: Access

@@ -1,5 +1,7 @@
-import { readPaths } from '../../shared/integrations/fields'
+import { defaults, readPaths } from '../../shared/integrations/fields'
 import { registration, channel, type Letter, type Connection } from '../../shared/integrations/catalog'
+import { isGoogle } from '../../shared/integrations/google'
+import { Trouble } from '../../shared/integrations/problems'
 import { endpoint } from '../agents/api'
 import { ImapFlow } from 'imapflow'
 import { createTransport } from 'nodemailer'
@@ -45,6 +47,40 @@ export class Throttled extends Error {
     super('429')
   }
 }
+class TooOld extends Error {}
+async function bounded(response: Response) {
+  const reader = response.body?.getReader()
+  const data: Uint8Array[] = []
+  let size = 0
+  while (reader) {
+    const part = await reader.read()
+    if (part.done) break
+    if ((size += part.value.length) > 4e6) {
+      await reader.cancel()
+      throw Error('Too large')
+    }
+    data.push(part.value)
+  }
+  const text = Buffer.concat(data).toString()
+  const result: unknown =
+    text && response.headers.get('content-type')?.includes('json') ? JSON.parse(text) : {}
+  return result
+}
+/** What Google says in a refusal stays here. Only the kinds the person can repair get a name. */
+async function refused(response: Response) {
+  if (response.status === 401) return new Trouble('expired')
+  const answer = await bounded(response).catch(() => undefined)
+  // Gone here means only that the time asked for lies too far back.
+  if (response.status === 410) return new TooOld()
+  const reasons = [...array(field(answer, 'error.errors')), ...array(field(answer, 'error.details'))].map(
+    (x) => get(x, 'reason')
+  )
+  const named = (...names: string[]) => reasons.some((x) => names.includes(x))
+  if (named('accessNotConfigured', 'SERVICE_DISABLED')) return new Trouble('disabled')
+  if (named('insufficientPermissions', 'ACCESS_TOKEN_SCOPE_INSUFFICIENT')) return new Trouble('scope')
+  if (named('rateLimitExceeded', 'userRateLimitExceeded')) return new Throttled(60000)
+  return Error('HTTP ' + response.status)
+}
 async function http(c: Connection, key: string, location: string, body?: object) {
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (key) headers.Authorization = 'Bearer ' + key
@@ -64,22 +100,8 @@ async function http(c: Connection, key: string, location: string, body?: object)
   })
   if (response.status === 429)
     throw new Throttled(Math.max(60, Number(response.headers.get('retry-after')) || 0) * 1000)
-  if (!response.ok) throw Error('HTTP ' + response.status)
-  const reader = response.body?.getReader()
-  const data: Uint8Array[] = []
-  let size = 0
-  while (reader) {
-    const part = await reader.read()
-    if (part.done) break
-    if ((size += part.value.length) > 4e6) {
-      await reader.cancel()
-      throw Error('Too large')
-    }
-    data.push(part.value)
-  }
-  const text = Buffer.concat(data).toString()
-  const result: unknown =
-    text && response.headers.get('content-type')?.includes('json') ? JSON.parse(text) : {}
+  if (!response.ok) throw isGoogle(c.service) ? await refused(response) : Error('HTTP ' + response.status)
+  const result = await bounded(response)
   if (field(result, 'ok') === false) throw Error('Service')
   return result
 }
@@ -130,6 +152,48 @@ async function mail(c: Connection, key: string): Promise<Letter[]> {
     client.close()
   }
 }
+/** What the person sees the account as at Google, or nothing when it does not say. */
+export async function titleOf(c: Connection, key: string) {
+  const base = registration(c).base
+  const ways: Partial<Record<Connection['service'], [address: string, name: string]>> = {
+    gmail: [base + '/profile', 'emailAddress'],
+    calendar: [url(c) + '?maxResults=1&fields=summary', 'summary'],
+    drive: [base + '/files/' + encodeURIComponent(c.target) + '?fields=name', 'name']
+  }
+  const way = ways[c.service]
+  if (!way) return ''
+  const answer = await http(c, key, way[0]).catch(() => undefined)
+  return get(answer, way[1]).trim().slice(0, 200)
+}
+const atOnce = 100
+/**
+ * What changed in a calendar, the latest of it. Google lists the oldest change first, so all pages are needed.
+ * With too many of them, or when Google does not look back that far, another span is tried.
+ */
+async function changes(c: Connection, key: string, source: string, root: string) {
+  let tooOld = false
+  for (const days of [c.days, 0, c.days / 4, c.days / 30]) {
+    if (!days && !tooOld) continue
+    const query = new URLSearchParams({ orderBy: 'updated', maxResults: '250' })
+    if (days) query.set('updatedMin', new Date(Date.now() - days * 86400000).toISOString())
+    try {
+      let latest: unknown[] = []
+      for (let page = 0; page < 10; page++) {
+        const answer = await http(c, key, source + '?' + query)
+        // Since a given time, removed events are always listed, without what they were.
+        const rows = array(field(answer, root)).filter((x) => get(x, 'status') !== 'cancelled')
+        latest = [...latest, ...rows].slice(-atOnce)
+        const next = get(answer, 'nextPageToken')
+        if (!next) return latest
+        query.set('pageToken', next)
+      }
+    } catch (error) {
+      if (!(error instanceof TooOld)) throw error
+      tooOld = true
+    }
+  }
+  throw Error('Too large')
+}
 function timeOf(raw: string) {
   return Number(raw) * (Number(raw) > 1e12 ? 1 : 1000) || Date.parse(raw)
 }
@@ -152,7 +216,10 @@ export async function collect(c: Connection, key: string): Promise<Letter[]> {
       .filter((row) => row.id)
   }
   const source = url(c)
-  const list = array(field(await http(c, key, source), root)).slice(0, 100)
+  const list =
+    c.service === 'calendar' && date === defaults.calendar[5]
+      ? await changes(c, key, source, root)
+      : array(field(await http(c, key, source), root)).slice(0, atOnce)
   const out: Letter[] = []
   for (let row of list) {
     if (c.service === 'gmail') {

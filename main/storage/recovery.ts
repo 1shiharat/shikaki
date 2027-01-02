@@ -20,7 +20,12 @@ const tables = [
   'folders',
   'folder_versions',
   'memories',
-  'memory_log'
+  'memory_log',
+  'skills',
+  'skill_versions',
+  'skill_places',
+  'skill_kept',
+  'skill_uses'
 ]
 /** What earlier versions did not copy. */
 const later = [
@@ -32,7 +37,12 @@ const later = [
   'folders',
   'folder_versions',
   'memories',
-  'memory_log'
+  'memory_log',
+  'skills',
+  'skill_versions',
+  'skill_places',
+  'skill_kept',
+  'skill_uses'
 ]
 function healthy(file: string) {
   let db

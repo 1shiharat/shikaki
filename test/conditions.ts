@@ -1,3 +1,4 @@
+const writing = require('./writing.ts') as import('./writing').Writing
 const picture = require('./picture.ts')
 const { _electron } = require('playwright') as typeof import('playwright')
 const fs = require('node:fs') as typeof import('node:fs')
@@ -35,7 +36,7 @@ async function exercise() {
   db.db.close()
   const app = await _electron.launch({
     args: ['.', '--user-data-dir=' + home, '--disable-background-networking'],
-    env: { ...process.env, HOME: home, SHIKAKI_HOME: home }
+    env: { ...process.env, SHIKAKI_CLI_PATH: '', SHIKAKI_TEST_AI: '1', HOME: home, SHIKAKI_HOME: home }
   })
   try {
     const page = await app.firstWindow()
@@ -163,6 +164,27 @@ async function exercise() {
             evidence: ids.map((n) => ({ kind: 'testing', value: 'Example ' + n }))
           },
           library: { entries, active: [], local: [], damaged: 0 },
+          skills: {
+            list: entries.map((x) => ({
+              ref: x.digest,
+              name: x.name,
+              description: x.description,
+              tags: [],
+              version: x.version,
+              group: 'shared',
+              author: x.author,
+              enabled: false,
+              usable: true,
+              recommended: false,
+              files: 1,
+              note: '',
+              created: now,
+              updated: now,
+              times: 0,
+              used: 0,
+              placed: []
+            }))
+          },
           connectors: ids.map((n) => ({
             id: n === 1 ? account : crypto.randomUUID(),
             config: { name: 'Studio ' + n, target: 'Room', service: 'slack' }
@@ -299,7 +321,7 @@ async function exercise() {
           if (trigger) await page.locator('.session .thread').first().click()
         } else if (panel === 'chat') {
           if (trigger) {
-            const box = page.locator('.composer textarea').first()
+            const box = writing(page)
             await box.fill('Example')
             await box.press('Enter')
           }

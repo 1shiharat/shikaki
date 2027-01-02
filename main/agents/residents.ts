@@ -9,6 +9,7 @@ import type {
   SideNote
 } from '../../shared/model'
 import type { ToolSource } from '../../shared/servers'
+import type { Allowance } from './limits'
 import { CodexDialogue, codexKey } from './codex'
 import { Dialogue, keyOf as claudeKey } from './dialogue'
 
@@ -71,6 +72,8 @@ export interface Resident {
   goal(act: 'pause' | 'clear'): Promise<boolean>
   output(task: string): Promise<string>
   endTask(task: string): Promise<boolean>
+  /** What is left of the plan, if it can tell. */
+  usage(): Promise<Allowance | undefined>
   /** What it can reach outside, and one more try to reach a part of it. */
   sources(): Promise<ToolSource[]>
   relink(name: string): Promise<void>
@@ -144,15 +147,27 @@ export function dialogues(listener: Listener) {
       trim()
     }
   }
+  /** Lets the next request begin with a new process. */
+  async function renew(sid: number) {
+    const found = all.get(sid)
+    if (found) found.stale = true
+    if (found?.resting) await close(sid)
+  }
   return {
     run,
     close,
-    /** Lets the next request begin with a new process. */
-    async renew(sid: number) {
-      const found = all.get(sid)
-      if (found) found.stale = true
-      if (found?.resting) await close(sid)
+    renew,
+    /** After another login. Work in the background only ends with it where somebody agreed. */
+    renewAll(uses: (sid: number) => boolean, ends: (sid: number) => boolean) {
+      for (const [sid, x] of all) {
+        if (!uses(sid)) continue
+        x.stale = true
+        if (x.resting && (!x.tasks.size || ends(sid))) void close(sid)
+      }
     },
+    /** The conversation of everything that goes on in the background. */
+    beside: (uses: (sid: number) => boolean) =>
+      [...all].flatMap(([sid, x]) => (x.tasks.size && uses(sid) ? [...x.tasks].map(() => sid) : [])),
     output: async (sid: number, task: string) => all.get(sid)?.output(task),
     goal: async (sid: number, act: 'pause' | 'clear') => !!(await all.get(sid)?.goal(act)),
     busyBeside: (sid: number) => !!all.get(sid)?.tasks.size,
@@ -161,6 +176,14 @@ export function dialogues(listener: Listener) {
     steer: (sid: number, addition: Addition) => all.get(sid)?.steer(addition),
     withdraw: async (sid: number, key: string) => (await all.get(sid)?.withdraw(key)) ?? true,
     sources: async (sid: number) => all.get(sid)?.sources(),
+    /** Nothing if nobody with the present login is there, and null from one that cannot tell. */
+    async usage(sid: number) {
+      const found = all.get(sid)
+      if (!found || found.stale || found.over) return
+      const late = new Promise<undefined>((resolve) => setTimeout(resolve, 10000, undefined).unref())
+      const told = await Promise.race([found.usage().catch(() => undefined), late])
+      return found.stale ? undefined : (told ?? null)
+    },
     relink: async (sid: number, name: string) => all.get(sid)?.relink(name),
     /** Processes that nobody waits for end, so that the next request starts the program anew. */
     async rest(sids: number[]) {

@@ -1,3 +1,4 @@
+const writing = require('./writing.ts') as import('./writing').Writing
 const picture = require('./picture.ts')
 const { _electron } = require('playwright') as typeof import('playwright')
 const fs = require('node:fs') as typeof import('node:fs')
@@ -45,6 +46,7 @@ async function main() {
       LANG: 'ja_JP.UTF-8',
       HOME: home,
       SHIKAKI_HOME: home,
+      SHIKAKI_TEST_AI: '1',
       SHIKAKI_CLI_PATH: bin,
       SHIKAKI_DISABLE_LOCAL_MODEL: '1',
       SHELL: '/bin/sh',
@@ -65,7 +67,7 @@ async function main() {
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     }
     const send = async (text: string) => {
-      const box = page.locator('.composer textarea')
+      const box = writing(page)
       await box.fill(text)
       await box.press('Enter')
     }
@@ -125,7 +127,7 @@ async function main() {
     await send('chew')
     await page.locator('.entry.assistant', { hasText: 'chewing' }).waitFor()
     await until(async () => (await call('state')).steers)
-    const box = page.locator('.composer textarea')
+    const box = writing(page)
     await box.fill('Leave the tests alone')
     await box.press('ControlOrMeta+Enter')
     await page.locator('.queued[data-told="true"]').waitFor()

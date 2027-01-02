@@ -111,7 +111,7 @@
   align-items: flex-start;
   gap: 9px;
   height: auto;
-  padding: 8px 8px 9px;
+  padding: calc(8px * var(--dense, 1)) 8px calc(9px * var(--dense, 1));
 }
 .mailMark {
   position: relative;
@@ -191,8 +191,8 @@
   justify-content: flex-start;
   flex: none;
   gap: 9px;
-  min-height: 36px;
-  padding: 5px 9px;
+  min-height: max(24px, calc(36px * var(--dense, 1)));
+  padding: calc(5px * var(--dense, 1)) 9px;
   text-align: left;
 }
 .mailChat svg {
@@ -293,7 +293,7 @@
 .mailColumn {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
+  gap: calc(10px * var(--dense, 1));
   width: min(784px, 100% - 32px);
   margin: 0 auto;
   padding: 22px 0 26px;
@@ -301,8 +301,8 @@
 .mailLetter {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 9px;
-  padding: 14px 17px 16px;
+  gap: calc(9px * var(--dense, 1));
+  padding: calc(14px * var(--dense, 1)) calc(17px * var(--dense, 1)) calc(16px * var(--dense, 1));
   border-radius: 15px;
   box-shadow: 0 0 0 1px var(--rule);
   animation: arrive 0.26s var(--out);
@@ -630,6 +630,8 @@ pre.shelfText {
   color: var(--sub);
 }
 .mailEmpty > .row {
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 14px;
   margin: 8px 0;
 }

@@ -5,7 +5,7 @@
 .shelf {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
-  gap: 12px;
+  gap: calc(12px * var(--dense, 1));
   margin: 0;
   padding: 0;
   list-style: none;
@@ -38,10 +38,10 @@
   align-content: start;
   justify-content: stretch;
   align-items: center;
-  gap: 8px 11px;
+  gap: calc(8px * var(--dense, 1)) 11px;
   width: 100%;
   min-height: 112px;
-  padding: 14px 14px 6px;
+  padding: calc(14px * var(--dense, 1)) calc(14px * var(--dense, 1)) calc(6px * var(--dense, 1));
   border-radius: 15px;
   text-align: left;
   white-space: normal;
@@ -67,7 +67,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: 40px;
+  min-height: max(24px, calc(40px * var(--dense, 1)));
   padding: 2px 8px 8px 14px;
 }
 .shelfCard footer small {

@@ -12,14 +12,23 @@ import {
 } from '../../core/inbox/rooms'
 import type { Entry, Inbox, Review } from '../../shared/integrations/inbox'
 import { discussion, type Discussion, prompt, destination, writers } from '../../shared/integrations/inbox'
-import { channel, type Letter, type Account } from '../../shared/integrations/catalog'
+import { channel, type Letter } from '../../shared/integrations/catalog'
+import type { Origin } from '../../shared/integrations/mcp'
 import { apis } from '../agents/api'
 import { words } from '../agents/words'
 import type { Payload } from '../../shared/ipc'
 import type { Store } from '../context'
 import { currentWork } from '../work/repository'
 import type { AgentOptions } from '../../shared/model'
-type Links = ReturnType<typeof import('../integrations/accounts').connections>
+/** Where letters come from: the linked services, and the tools of servers. */
+type Links = {
+  list: () => Origin[]
+  account: (id: string) => Origin
+  read: (id: string) => Promise<Letter[]>
+  send: ReturnType<typeof import('../integrations/accounts').connections>['send']
+  /** The letters of the last reading are written down. */
+  settle?: (id: string) => void
+}
 type Identity = Pick<ReturnType<typeof import('../organization/org').organization>, 'guard' | 'finish'>
 const hash = (parts: string[]) => createHash('sha256').update(JSON.stringify(parts)).digest('hex')
 const receiptSchema = z
@@ -42,7 +51,7 @@ export function inboxService(
   arrived?: (letter: Letter) => void
 ) {
   let pending: { review: Review; expires: number; signature: string } | undefined
-  const signature = (a: Account, m: Entry) =>
+  const signature = (a: Origin, m: Entry) =>
     hash([
       a.id,
       a.revision || '',
@@ -66,7 +75,7 @@ export function inboxService(
   const workLink = (account: string, id: string) => prefix(account) + 'work:' + hash([account, id])
   const receipt = (a: string, id: string) => prefix(a) + 'delivery:' + hash([a, id])
   const aliases = (a: string, msg: Letter) => prefix(a) + 'topic:' + hash([a, msg.sender, topic(msg.subject)])
-  function entry(a: Account, msg: Letter): Entry {
+  function entry(a: Origin, msg: Letter): Entry {
     const savedPreference = store.load(prefs(a.id, msg.id), preference.optional()) ?? {
       ...initial,
       read: !msg.unread
@@ -85,7 +94,7 @@ export function inboxService(
       receipt: saved
     }
   }
-  async function deliver(a: Account, msg: Entry, text: string, automaticSend: boolean) {
+  async function deliver(a: Origin, msg: Entry, text: string, automaticSend: boolean) {
     const id = receipt(a.id, msg.id)
     if (store.read(id) || !a.config.allowWrite || !msg.recipient) throw Error('Policy')
     const token = crypto.randomUUID()
@@ -116,7 +125,7 @@ export function inboxService(
       ? hour >= quiet.start && hour < quiet.end
       : quiet.start !== quiet.end && (hour >= quiet.start || hour < quiet.end)
   }
-  async function refresh(a: Account, before: Letter[]) {
+  async function refresh(a: Origin, before: Letter[]) {
     const received = await links.read(a.id)
     if (links.account(a.id).revision !== a.revision) throw Error('Disconnected')
     const byId = new Map(before.map((m) => [m.id, m]))
@@ -132,6 +141,7 @@ export function inboxService(
         }
       }
       store.set('letters:' + a.id, [...byId.values()].sort((x, y) => y.at - x.at).slice(0, 500))
+      links.settle?.(a.id)
     })
     // The first round brings everything there is, and none of it just arrived.
     if (before.length) for (const letter of fresh) if (letter.unread) arrived?.(letter)
@@ -188,12 +198,14 @@ export function inboxService(
       const a = links.account(c.account)
       const before = letters(a.id)
       if (c.action === 'refresh') {
-        if (!refreshing.has(a.id))
+        // One that began before signing in again reads with what is gone by now.
+        const round = a.id + ':' + a.revision
+        if (!refreshing.has(round))
           refreshing.set(
-            a.id,
-            refresh(a, before).finally(() => refreshing.delete(a.id))
+            round,
+            refresh(a, before).finally(() => refreshing.delete(round))
           )
-        await refreshing.get(a.id)
+        await refreshing.get(round)
       } else {
         const letter = before.find((m) => m.id === c.id)
         if (!letter) throw Error('Missing message')
@@ -214,6 +226,7 @@ export function inboxService(
         if (c.action === 'reviewReply') {
           if (
             msg.receipt ||
+            a.config.service === 'mcp' ||
             !a.config.allowWrite ||
             !msg.recipient.trim() ||
             !msg.preference.draft.trim() ||
@@ -371,12 +384,11 @@ export function inboxService(
         }
       }
     }
+    // Each of them keeps 500 at most. One limit for all would let the events of one hide the letters of another.
     const items = links
       .list()
       .flatMap((a) => letters(a.id).map((m) => entry(a, m)))
       .sort((x, y) => y.at - x.at)
-      .slice(0, 500)
-
     return {
       items,
       undo,

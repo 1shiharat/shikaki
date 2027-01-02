@@ -77,7 +77,7 @@ const permissions = {
 const unsignedLibraries = 'com.apple.security.cs.disable-library-validation'
 
 export function entitlementsFor(app, file, team) {
-  const inside = path.relative(app, file)
+  const inside = path.posix.relative(app, file)
   const kind = !inside
     ? 'app'
     : /^Contents\/Frameworks\/[^/]+ Helper[^/]*\.app$/.test(inside)

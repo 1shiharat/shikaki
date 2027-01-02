@@ -598,3 +598,17 @@ test('seenServers follows links of the person, but not links that lead out of th
     fs.rmSync(base, { recursive: true, force: true })
   }
 })
+
+test('the whole command of a server is shown as it is, with paths of Windows unchanged', () => {
+  const { wholePlace } = require('../dist/core/agents/servers') as typeof import('../core/agents/servers')
+  const shown = (command: string, ...args: string[]) =>
+    wholePlace({ kind: 'program', command, args, env: {} })
+  assert.equal(shown('/opt/my tools/x', '--quiet', 'a b'), '"/opt/my tools/x" --quiet "a b"')
+  assert.equal(shown('C:\\Tools\\x.cmd', '--quiet'), 'C:\\Tools\\x.cmd --quiet')
+  assert.equal(
+    shown('C:\\Program Files\\x.exe', '\\\\host\\資料'),
+    '"C:\\Program Files\\x.exe" "\\\\host\\資料"'
+  )
+  // What could hide where something ends is still written out.
+  assert.equal(shown('x', 'C:\\a" "b', 'C:\\a\nb', 'a\\b'), 'x "C:\\\\a\\" \\"b" "C:\\\\a\\nb" "a\\\\b"')
+})

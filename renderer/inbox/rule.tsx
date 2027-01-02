@@ -1,12 +1,11 @@
 import { useState } from 'react'
 import { BellRing, Bot, PencilLine, Save, ShieldCheck } from 'lucide-react'
 import type { Rule } from '../../core/inbox/rooms'
-import type { Account } from '../../shared/integrations/catalog'
 import type { Entry } from '../../shared/integrations/inbox'
 import { tr } from '../i18n'
 import { Modal } from '../shell/modal'
 import { toast } from '../shell/toast'
-import { refOf, senderName, type Apply } from './queue'
+import { refOf, senderName, type Apply, type Source } from './queue'
 
 export const modes = {
   notify: { icon: BellRing, name: 'notifyOnly', help: 'notifyHelp' },
@@ -22,7 +21,7 @@ export function RuleDialog({
   close
 }: {
   item: Entry
-  account?: Account
+  account?: Source
   apply: Apply
   close: () => void
 }) {

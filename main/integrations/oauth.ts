@@ -6,8 +6,12 @@ import {
   port,
   registration,
   type Connection,
-  type Grant
+  type Grant,
+  type Landing
 } from '../../shared/integrations/catalog'
+import { isGoogle } from '../../shared/integrations/google'
+import { Trouble, type Problem } from '../../shared/integrations/problems'
+import { land } from './landing'
 import { z } from 'zod'
 const token = z.object({
   access_token: z.string().min(1),
@@ -16,7 +20,27 @@ const token = z.object({
   scope: z.string().optional()
 })
 
-export async function exchange(c: Connection, g: Grant, params: Record<string, string>) {
+const refusal = z.object({ error: z.string() })
+const refusals = new Map<string | null, Problem>([
+  ['invalid_grant', 'expired'],
+  ['invalid_client', 'client'],
+  ['deleted_client', 'client'],
+  ['unauthorized_client', 'client'],
+  ['redirect_uri_mismatch', 'client'],
+  ['access_denied', 'denied']
+])
+/** Names what was refused. The answer itself may hold details of the account and goes no further. */
+async function refused(response: Response) {
+  const answer = refusal.safeParse(await response.json().catch(() => undefined))
+  const problem = refusals.get(answer.success ? answer.data.error : null)
+  return problem ? new Trouble(problem) : Error('Authorization')
+}
+export async function exchange(
+  c: Connection,
+  g: Grant,
+  params: Record<string, string>,
+  signal = new AbortController().signal
+) {
   const body = new URLSearchParams({ ...params, client_id: c.clientId })
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (c.service === 'notion' || c.service === 'chatwork')
@@ -28,9 +52,11 @@ export async function exchange(c: Connection, g: Grant, params: Record<string, s
     body: c.service === 'notion' ? JSON.stringify(params) : body,
     headers,
     redirect: 'error',
-    signal: AbortSignal.timeout(10000)
+    signal: AbortSignal.any([signal, AbortSignal.timeout(10000)])
+  }).catch(() => {
+    throw new Trouble(signal.aborted ? 'stopped' : 'network')
   })
-  if (!response.ok) throw Error('Authorization')
+  if (!response.ok) throw await refused(response)
   const raw = (await response.json()) as { authed_user?: unknown }
   const result = token.safeParse(
     c.service === 'slack'
@@ -48,7 +74,23 @@ export async function exchange(c: Connection, g: Grant, params: Record<string, s
   }
 }
 
-export async function authorize(c: Connection, g: Grant, launch: (url: string) => Promise<unknown>) {
+export async function authorize(
+  c: Connection,
+  g: Grant,
+  launch: (url: string) => Promise<unknown>,
+  {
+    signal = new AbortController().signal,
+    patience = 120000,
+    landing,
+    returned
+  }: {
+    signal?: AbortSignal
+    patience?: number
+    landing?: Landing
+    /** The browser is done, whatever it brought. */
+    returned?: () => void
+  } = {}
+) {
   const callback = desktopCallback(c.service)
   const verifier = randomBytes(48).toString('base64url')
   const state = randomBytes(32).toString('hex')
@@ -66,18 +108,22 @@ export async function authorize(c: Connection, g: Grant, launch: (url: string) =
   if (c.service === 'slack') url.searchParams.set('scope', '')
   if (info.scope) url.searchParams.set(c.service === 'slack' ? 'user_scope' : 'scope', info.scope)
   if (c.service === 'notion') url.searchParams.set('owner', 'user')
-  if (['drive', 'gmail', 'calendar'].includes(c.service)) url.searchParams.set('access_type', 'offline')
+  if (isGoogle(c.service)) {
+    url.searchParams.set('access_type', 'offline')
+    // Another account can be chosen, and agreeing anew always brings a token that can be renewed.
+    url.searchParams.set('prompt', 'select_account consent')
+  }
   const code = await new Promise<string>((resolve, reject) => {
-    const stop = () => {
+    // Settles only once the port is free, so that the next sign-in can listen there.
+    const stop = (settle: () => void) => {
       clearTimeout(timer)
-      server.close()
+      signal.removeEventListener('abort', cancel)
+      server.close(settle)
       server.closeAllConnections()
     }
-    const fail = () => {
-      reject(Error('Authorization'))
-      stop()
-    }
-    const timer = setTimeout(fail, 120000)
+    const fail = (problem: Problem) => stop(() => reject(new Trouble(problem)))
+    const cancel = () => fail('stopped')
+    const timer = setTimeout(() => fail('late'), patience)
     const server = createServer((req, res) => {
       if (!req.url?.startsWith('/callback?')) {
         res.writeHead(404).end()
@@ -96,24 +142,41 @@ export async function authorize(c: Connection, g: Grant, launch: (url: string) =
         return
       }
       if (!code || address.searchParams.has('error') || address.searchParams.getAll('code').length !== 1) {
-        res.writeHead(400).end('Shikaki', fail)
+        const why = refusals.get(address.searchParams.get('error')) ?? 'denied'
+        returned?.()
+        res.once('close', () => fail(why))
+        res.end(land(res, false, landing))
         return
       }
-      res.setHeader('Cache-Control', 'no-store')
-      res.end('Shikaki', () => {
-        resolve(code)
-        stop()
-      })
+      returned?.()
+      // A browser that hangs up early has still brought the code.
+      res.once('close', () => stop(() => resolve(code)))
+      res.end(land(res, true, landing))
     })
-    server.on('error', fail)
+    server.on('error', () => fail('busy'))
+    if (signal.aborted) return cancel()
+    signal.addEventListener('abort', cancel)
     server.listen(port, '127.0.0.1', () => {
-      launch(url.href).catch(fail)
+      launch(url.href).catch(() => fail('launch'))
     })
   })
-  return exchange(c, g, {
-    code,
-    code_verifier: verifier,
-    redirect_uri: callback,
-    grant_type: 'authorization_code'
-  })
+  const grant = await exchange(
+    c,
+    g,
+    {
+      code,
+      code_verifier: verifier,
+      redirect_uri: callback,
+      grant_type: 'authorization_code'
+    },
+    signal
+  )
+  // However far it got, what was cancelled leaves nothing behind.
+  if (signal.aborted) throw new Trouble('stopped')
+  // People can leave out single permissions at Google.
+  if (isGoogle(c.service) && grant.scope) {
+    const given = grant.scope.split(' ')
+    if (info.scope.split(' ').some((x) => !given.includes(x))) throw new Trouble('scope')
+  }
+  return grant
 }

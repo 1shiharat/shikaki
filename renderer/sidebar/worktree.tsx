@@ -3,7 +3,7 @@ import { AlertTriangle, FolderGit2, GitBranch, Minus, Plus, Settings2, Trash2 } 
 import type { Run, Snapshot } from '../../shared/model'
 import type { Reply, Payload } from '../../shared/ipc'
 import { branchFolder, type Removal } from '../../shared/worktree'
-import { displayModel, pickerModels } from '../../shared/modelChoices'
+import { modelTitle, pickerModels } from '../../shared/modelChoices'
 import { accesses, type Access } from '../../shared/catalog'
 import { accessLook } from '../sessions/access'
 import { tr, providerName } from '../i18n'
@@ -83,7 +83,8 @@ export function NewTree({
   const usable = snapshot.providers.filter(
     (p) => p !== 'local' && (!policy?.providers?.length || policy.providers.includes(p))
   )
-  const choices = usable.length ? usable : snapshot.providers
+  const answering = usable.filter((p) => snapshot.ready.includes(p) || agents.some((x) => x.provider === p))
+  const choices = answering.length ? answering : usable.length ? usable : snapshot.providers
   const change = (i: number, next: Partial<Agent>) =>
     setAgents(agents.map((x, at) => (at === i ? { ...x, ...next } : x)))
   async function submit() {
@@ -199,7 +200,7 @@ export function NewTree({
                   .filter((m) => m && (!policy?.models?.length || policy.models.includes(m)))
                   .map((m) => (
                     <option key={m} value={m}>
-                      {displayModel(agent.provider, m)}
+                      {modelTitle(snapshot, agent.provider, m)}
                     </option>
                   ))}
               </select>

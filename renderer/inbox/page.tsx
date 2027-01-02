@@ -19,6 +19,7 @@ import {
   Search,
   Share2,
   SlidersHorizontal,
+  Sparkles,
   Split,
   Unplug,
   X
@@ -35,9 +36,10 @@ import {
   type Preference
 } from '../../core/inbox/rooms'
 import type { Run, Snapshot } from '../../shared/model'
-import type { Account } from '../../shared/integrations/catalog'
 import type { Entry, Inbox as Data } from '../../shared/integrations/inbox'
 import { fmt, tr } from '../i18n'
+import { TalkDialog } from '../integrations/talk/window'
+import { useFeeds } from '../integrations/tools/rows'
 import { useDirectory } from '../organization/data'
 import { ShareNote } from '../organization/shared'
 import { DayInput } from '../shell/calendar'
@@ -48,7 +50,17 @@ import { ProviderMark } from '../shell/providerMark'
 import { toast } from '../shell/toast'
 import { keyLabel } from '../shell/tooltip'
 import { MailLetter } from './letter'
-import { keyOf, QueueRow, refOf, senderName, snoozeMenu, stageLabel, useSync, type Apply } from './queue'
+import {
+  keyOf,
+  QueueRow,
+  refOf,
+  senderName,
+  snoozeMenu,
+  stageLabel,
+  useSync,
+  type Apply,
+  type Source
+} from './queue'
 import { Reply } from './reply'
 import { RuleDialog } from './rule'
 
@@ -83,28 +95,46 @@ export function InboxPage({
     () => run('inbox', { command: { action: 'list' } }),
     scope
   )
-  const [accounts, setAccounts] = useState<Account[]>()
+  const [services, setServices] = useState<Source[]>()
+  const { feeds } = useFeeds(run)
+  const accounts: Source[] | undefined = services &&
+    feeds && [
+      ...services,
+      ...feeds.map(({ id, name }) => ({ id, config: { name, service: 'mcp' as const, allowWrite: false } }))
+    ]
   const [now, tick] = useState(Date.now)
   const memory = 'contact:' + scope
   const [selection, setSelection] = useState(() => sessionStorage.getItem(memory) || '')
   const [tab, setTab] = useState<Tab>('needed')
   const [query, setQuery] = useState('')
   const [leaving, leave] = useState('')
-  const [window_, openWindow] = useState<'rule' | 'share' | 'quiet' | 'join'>()
+  const [window_, openWindow] = useState<'rule' | 'share' | 'quiet' | 'join' | 'link'>()
   const [renaming, rename] = useState(false)
   const order = useRef<{ view: string; rooms: string[] }>({ view: '', rooms: [] })
   const thread = useRef<HTMLDivElement>(null)
   const settling = useRef(false)
+  /** What the page knows by now, and the change that is still on its way to it. */
+  const fresh = useRef(data)
+  fresh.current = data
+  const applying = useRef<Promise<unknown>>(undefined)
   const sync = useSync(accounts ?? [], setData)
   useEffect(() => {
     const timer = setInterval(() => tick(Date.now()), 30000)
-    void run('connectors', { command: { action: 'list' } }).then((list) => setAccounts(list || []))
-    return () => clearInterval(timer)
+    void run('connectors', { command: { action: 'list' } }).then((list) => setServices(list || []))
+    const off = window.shikaki.listen((...[kind]) => {
+      if (kind === 'letters') void run('inbox', { command: { action: 'list' } }).then((x) => x && setData(x))
+    })
+    return () => {
+      clearInterval(timer)
+      off()
+    }
   }, [])
   useEffect(() => sessionStorage.setItem(memory, selection), [memory, selection])
   const apply: Apply = async (command) => {
-    const value = await run('inbox', { command })
-    if (value) setData(value)
+    const work = run('inbox', { command })
+    applying.current = work
+    const value = await work
+    if (value) setData((fresh.current = value))
     return value
   }
 
@@ -250,8 +280,11 @@ export function InboxPage({
     if (!unread || !current) return
     // Passing by with the arrow keys is not reading.
     // While the room is being settled, the state seen here is already out of date.
-    const timer = setTimeout(() => {
-      if (!settling.current) void edit(current, { read: true })
+    // A topic may have been split or named in the meantime, which must not be undone here.
+    const timer = setTimeout(async () => {
+      await applying.current
+      const now = fresh.current?.items.find((x) => keyOf(x) === unread)
+      if (now && !now.preference.read && !settling.current) void edit(now, { read: true })
     }, 1200)
     return () => clearTimeout(timer)
   }, [unread])
@@ -271,6 +304,12 @@ export function InboxPage({
     else thread.current?.scrollTo(0, 0)
   }, [shown])
 
+  const failing = [
+    ...new Set([
+      ...sync.failed.filter((x) => x.config.service !== 'mcp').map((x) => x.config.name),
+      ...(feeds ?? []).filter((x) => x.trouble).map((x) => x.name)
+    ])
+  ]
   const portal = document.getElementById('contactList')
   const count = (at: Tab) => heads.filter((x) => inTab(x, at)).length
   const quiet = data?.quiet
@@ -299,6 +338,7 @@ export function InboxPage({
         run: () => openWindow('quiet')
       },
       '-',
+      { label: tr('askToLink'), id: 'askToLink', icon: <Sparkles />, run: () => openWindow('link') },
       { label: tr('connectors'), id: 'connectors', icon: <Unplug />, run: () => setup('connectors') }
     ])
   const tabs: Tab[] = ['later', 'all', ...stages]
@@ -443,11 +483,11 @@ export function InboxPage({
           <button onClick={() => apply({ action: 'pauseReplies', paused: false })}>{tr('resumeIt')}</button>
         </div>
       )}
-      {sync.failed.length > 0 && (
+      {failing.length > 0 && (
         <div className="mailAlert" role="alert" data-kind="bad">
           <CircleAlert />
           <span className="clip grow">
-            {tr('cannotRead')} · {sync.failed.map((x) => x.config.name).join(', ')}
+            {tr('cannotRead')} · {failing.join(', ')}
           </span>
           <button onClick={() => setup('connectors')}>{tr('checkIt')}</button>
         </div>
@@ -488,7 +528,9 @@ export function InboxPage({
     ])
   const joinable = current
     ? heads.filter(
-        (x) => x.room !== current.room && account(x)?.organization === account(current)?.organization
+        (x) =>
+          x.room !== current.room &&
+          (account(x)?.organization || '') === (account(current)?.organization || '')
       )
     : []
   return (
@@ -645,6 +687,7 @@ export function InboxPage({
             item={current}
             account={account(current)}
             {...{ sid, snapshot, apply, setup }}
+            open={(url) => void run('link', { url })}
             consult={() => void work(current)}
             copy={(text) => {
               void run('copy', { code: text })
@@ -671,9 +714,15 @@ export function InboxPage({
                   <ProviderMark key={x} name={x} />
                 ))}
               </div>
-              <button className="primary" data-id="linkFirst" onClick={() => setup('connectors')}>
-                {tr('addService')}
-              </button>
+              <div className="row">
+                <button className="primary" data-id="askToLink" onClick={() => openWindow('link')}>
+                  <Sparkles />
+                  {tr('askToLink')}
+                </button>
+                <button data-id="linkFirst" onClick={() => setup('connectors')}>
+                  {tr('addService')}
+                </button>
+              </div>
             </>
           ) : (
             <button disabled={sync.busy} onClick={sync.refresh}>
@@ -682,6 +731,18 @@ export function InboxPage({
             </button>
           )}
         </div>
+      )}
+      {window_ === 'link' && (
+        <TalkDialog
+          {...{ run, snapshot }}
+          providers={() => setup('providers')}
+          official={(service) => {
+            sessionStorage.setItem('openService', service)
+            setup('connectors')
+          }}
+          openInbox={() => openWindow(undefined)}
+          close={() => openWindow(undefined)}
+        />
       )}
       {current && window_ === 'rule' && (
         <RuleDialog

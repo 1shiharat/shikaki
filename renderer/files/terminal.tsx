@@ -32,12 +32,13 @@ import { PastScreens } from './terminalPast'
 
 const { call, listen } = window.shikaki
 const grow = navigator.platform.startsWith('Mac') ? '⌘' : 'Ctrl+Shift+'
+const windows = navigator.platform.startsWith('Win')
 /** The usual mark for chosen text is white, which nobody sees on a light background. */
 const colors = (theme: ITheme = dark.terminal): ITheme => {
   const chosen = (theme.foreground ?? '#808080') + '38'
   return { selectionBackground: chosen, selectionInactiveBackground: chosen, ...theme }
 }
-type Shell = 'PowerShell' | 'cmd' | 'WSL'
+type Shell = 'PowerShell' | 'cmd' | 'Git Bash' | 'WSL'
 type Props = {
   sid: number
   pane: number
@@ -112,11 +113,19 @@ export function TerminalView({
   const hit = useRef<IMarker>(undefined)
   const refind = useRef<() => void>(undefined)
   useEffect(() => {
-    if (!agent && !task && navigator.platform.startsWith('Win')) void call('shells').then(setShells)
+    if (!agent && !task && windows) void call('shells').then(setShells)
   }, [agent, task])
   useEffect(() => {
     if (waiting) return
+    const visit = async (e: MouseEvent, url: string) => {
+      e.preventDefault()
+      // Marking words begins and ends with the same button. It is not a visit.
+      if (term.hasSelection()) return
+      if (await verify(tr('visitAsk') + '\n' + url, true, tr('openOutside'))) void run('link', { url })
+    }
     const term = new Xterm({
+      // A program can also lay a link under other words. Without this it would want a window of its own.
+      linkHandler: { activate: (e, url) => void visit(e, url) },
       screenReaderMode: true,
       fontSize: size,
       cursorStyle: look.cursor ?? 'block',
@@ -133,15 +142,32 @@ export function TerminalView({
     api.current = { term, find, fit }
     term.loadAddon(find)
     term.loadAddon(fit)
-    term.loadAddon(
-      new WebLinksAddon(async (e, url) => {
-        e.preventDefault()
-        if (await verify(tr('open') + ' ' + url)) void run('link', { url })
-      })
-    )
+    term.loadAddon(new WebLinksAddon((e, url) => void visit(e, url)))
     term.attachCustomKeyEventHandler((e) => {
+      // Terminals on Windows paste with this key, and copy while something is marked. Only PowerShell does so itself.
+      if (windows && e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey) {
+        // The place of a key counts only where it writes no Latin letter. Programs that press keys give no place.
+        const letter = /^[a-z]$/i.test(e.key) ? e.key.toLowerCase() : e.code.slice(3).toLowerCase()
+        // Left to the page, which pastes into the field that the terminal listens to.
+        if (letter === 'v') return false
+        if (letter === 'c' && e.type === 'keydown' && term.hasSelection()) {
+          void run('copy', { code: term.getSelection() })
+          term.clearSelection()
+          e.preventDefault()
+          return false
+        }
+      }
       const shortcut = e.metaKey || (e.ctrlKey && e.shiftKey),
         key = e.key.toLowerCase()
+      // With Shift, a key gives another sign on each keyboard: minus is an equals sign on a Japanese one.
+      const by =
+        key === '0' || e.code === 'Digit0'
+          ? 0
+          : ['-', '_'].includes(key) || e.code === 'Minus'
+            ? -1
+            : ['+', '=', ';'].includes(key)
+              ? 1
+              : undefined
       const handled =
         shortcut && key === 'a'
           ? () => term.selectAll()
@@ -151,8 +177,8 @@ export function TerminalView({
               ? () => setFinding(true)
               : shortcut && key === 'enter' && !own && term.hasSelection()
                 ? () => telling.current?.()
-                : shortcut && ['+', '=', ';', '-', '_', '0'].includes(key)
-                  ? () => sized.current?.(key === '0' ? 0 : ['-', '_'].includes(key) ? -1 : 1)
+                : shortcut && by !== undefined
+                  ? () => sized.current?.(by)
                   : undefined
       if (!handled || e.type !== 'keydown') return !handled
       handled()

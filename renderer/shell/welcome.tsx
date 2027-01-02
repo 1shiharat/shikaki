@@ -22,13 +22,14 @@ import {
   X
 } from 'lucide-react'
 import type { Run, Snapshot } from '../../shared/model'
-import { installCommands, type Availability } from '../../shared/aiAccounts'
+import { installCommands } from '../../shared/aiAccounts'
 import type { Guide } from '../../shared/guide'
 import { providerName, tr } from '../i18n'
 import { Organization } from '../organization/org'
 import { Gather } from '../sidebar/gather'
 import { OptionalModel } from '../settings/optionalModel'
 import { Group } from '../settings/parts'
+import { SignInSteps, useSignIn } from '../settings/signIn'
 import { openMenu } from './menu'
 import { ProviderMark } from './providerMark'
 import { toast } from './toast'
@@ -52,76 +53,77 @@ export function Mark({ size = 20 }: { size?: number }) {
     </svg>
   )
 }
+/** One of the two AIs that answer here, with the button for what it still needs. */
+function Detected({ provider, snapshot, run }: Props & { provider: 'claude' | 'codex' }) {
+  const a = snapshot.ai?.list.find((x) => x.provider === provider && x.id === 'default')
+  const entry = useSignIn(a, provider, run)
+  const { login, state, pending, permitted, check } = entry
+  const name = providerName(provider)
+  const busy = pending || !!login || !state
+  useEffect(() => {
+    if (!login) void check()
+  }, [])
+  return (
+    <div data-ai={provider} ref={entry.home} tabIndex={-1} onKeyDown={entry.onKeyDown}>
+      <div className="setting">
+        <span className="settingIcon">
+          <ProviderMark name={provider} />
+        </span>
+        <span className="settingText">
+          <b>{name}</b>
+          <small
+            role="status"
+            className="readiness"
+            data-state={busy ? 'busy' : permitted ? state : undefined}
+          >
+            {tr(
+              login?.step === 'open' ? 'loginWaiting' : busy ? 'trying' : permitted ? state : 'policyError'
+            )}
+          </small>
+        </span>
+        <span className="settingControl">
+          {!busy && permitted && state === 'loginAI' && (
+            <button className="primary" onClick={entry.signIn}>
+              <LogIn />
+              {tr('aiLogin')}
+            </button>
+          )}
+          {!busy && permitted && (state === 'missingAI' || state === 'oldAI') && (
+            <button
+              title={installCommands[provider]}
+              onClick={async () => {
+                await run('copy', { code: installCommands[provider] })
+                toast(tr('installCopied').replace('{name}', name), { kind: 'done' })
+              }}
+            >
+              <Copy />
+              {tr('guideInstall')}
+            </button>
+          )}
+          <button
+            ref={entry.back}
+            className="iconButton"
+            title={tr('check') + ' · ' + name}
+            aria-disabled={busy}
+            data-busy={pending}
+            onClick={() => !busy && check()}
+          >
+            <RotateCw />
+          </button>
+        </span>
+      </div>
+      <SignInSteps {...{ entry, run }} />
+    </div>
+  )
+}
 /** The AIs on this computer and what each of them still needs. */
 function Detection({ snapshot, run }: Props) {
-  const [states, set] = useState<Record<string, Availability | 'busy'>>({ claude: 'busy', codex: 'busy' })
-  const inspect = async (provider: 'claude' | 'codex') => {
-    set((old) => ({ ...old, [provider]: 'busy' }))
-    const state = await run('checkAI', { provider, id: 'default' })
-    set((old) => ({ ...old, [provider]: state || 'unknownAI' }))
-  }
-  useEffect(() => {
-    void inspect('claude')
-    void inspect('codex')
-  }, [])
   const others = snapshot.detected.filter((x) => x !== 'claude' && x !== 'codex')
   return (
     <>
       <Group title={tr('yourAIs')} help={tr('yourAIsHelp')}>
-        {(['claude', 'codex'] as const).map((provider) => {
-          const state = states[provider]
-          const name = providerName(provider)
-          return (
-            <div key={provider} data-ai={provider} className="setting">
-              <span className="settingIcon">
-                <ProviderMark name={provider} />
-              </span>
-              <span className="settingText">
-                <b>{name}</b>
-                <small role="status" className="readiness" data-state={state}>
-                  {tr(state === 'busy' ? 'trying' : state)}
-                </small>
-              </span>
-              <span className="settingControl">
-                {state === 'loginAI' ? (
-                  <button
-                    className="primary"
-                    onClick={async () => {
-                      await run('aiAccount', { change: { action: 'login', provider, id: 'default' } })
-                      await inspect(provider)
-                    }}
-                  >
-                    <LogIn />
-                    {tr('aiLogin')}
-                  </button>
-                ) : (
-                  state !== 'busy' &&
-                  state !== 'readyAI' && (
-                    <button
-                      title={installCommands[provider]}
-                      onClick={async () => {
-                        await run('copy', { code: installCommands[provider] })
-                        toast(tr('installCopied').replace('{name}', name), { kind: 'done' })
-                      }}
-                    >
-                      <Copy />
-                      {tr('guideInstall')}
-                    </button>
-                  )
-                )}
-                <button
-                  className="iconButton"
-                  title={tr('check') + ' · ' + name}
-                  disabled={state === 'busy'}
-                  data-busy={state === 'busy'}
-                  onClick={() => inspect(provider)}
-                >
-                  <RotateCw />
-                </button>
-              </span>
-            </div>
-          )
-        })}
+        <Detected provider="claude" {...{ snapshot, run }} />
+        <Detected provider="codex" {...{ snapshot, run }} />
         {others.length > 0 && (
           <div className="setting">
             <span className="markRow">
@@ -332,10 +334,11 @@ export function Checklist({
   show
 }: { show: (panel: string, section?: string) => void } & Props) {
   const { t, guide } = snapshot
-  const usable = (['claude', 'codex', 'offline', 'local'] as const).filter(
-    (x) => x === 'local' || (x === 'offline' ? snapshot.offlineModel : snapshot.detected.includes(x))
+  const usable = (['claude', 'codex', 'offline', 'local'] as const).filter((x) =>
+    snapshot.providers.includes(x)
   )
-  const [provider, select] = useState(usable.includes('offline') ? 'offline' : usable[0])
+  const [chosen, select] = useState<(typeof usable)[number]>()
+  const provider = chosen ?? usable[0]
   if (!t || !guide || ['hidden', 'done', 'choose'].includes(guide.mode)) return null
   const { trial } = guide
   const busy = snapshot.running.includes(t.id)
@@ -344,7 +347,7 @@ export function Checklist({
     <section className="guideCard" aria-label={tr('guideFirst')}>
       <header>
         <b className="grow">{tr(trial ? 'guideReview' : solo ? 'guideFirst' : 'guideNext')}</b>
-        {solo && !trial && (
+        {solo && !trial && provider && (
           <button
             className="pickButton"
             data-id="guideProvider"
@@ -401,6 +404,13 @@ export function Checklist({
             </button>
           </footer>
         </>
+      ) : !provider ? (
+        <footer>
+          <small className="grow">{tr('guideLocal')}</small>
+          <button className="primary" data-id="guideConnect" onClick={() => show('aiAccounts')}>
+            {tr('connectAI')}
+          </button>
+        </footer>
       ) : (
         <>
           <div className="guideTrials">
@@ -419,9 +429,7 @@ export function Checklist({
               )
             })}
           </div>
-          <small>
-            {tr(provider === 'local' ? 'guideLocal' : provider === 'offline' ? 'guideOffline' : 'guideCLI')}
-          </small>
+          <small>{tr(provider === 'offline' ? 'guideOffline' : 'guideCLI')}</small>
         </>
       )}
     </section>

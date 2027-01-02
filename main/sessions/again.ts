@@ -17,7 +17,9 @@ export const parkActions = (s: Store) => ({
     ({ body }: Payload<'park'>) => {
       const sids = s
         .all<{ sid: number }>(
-          "select distinct sid from tasks where state='running' and job is null and body<>''"
+          // What a bot asked for may do no more than that bot, and nobody could tell that from a new request.
+          `select distinct sid from tasks k where state='running' and job is null and body<>''
+            and not exists(select 1 from handoffs h where h.asker is not null and k.id in (h.task,h.back))`
         )
         .map((x) => x.sid)
         .filter((sid) => !s.get('select 1 from rooms where sid=?', sid))

@@ -16,7 +16,6 @@ const { editKey } = require('../dist/shared/catalog') as typeof import('../share
 const { choices } = require('../dist/main/storage/choices') as typeof import('../main/storage/choices')
 const { codexDouble } = require('./codexDouble.ts') as { codexDouble: (dir: string) => string }
 
-const skip = process.platform === 'win32'
 /** A conversation with Codex, wired up the way the app does it. */
 function setup(t: import('node:test').TestContext, access = 'edit') {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'codex-')))
@@ -100,7 +99,7 @@ test('what Codex reports is read the way the conversation keeps it', () => {
   assert.deepEqual(sides({ kind: { type: 'add' }, diff: 'all new' }), { oldText: '', newText: 'all new' })
 })
 
-test('one Codex answers request after request with the access of each', { skip }, async (t) => {
+test('one Codex answers request after request with the access of each', async (t) => {
   const it = setup(t, 'read')
   await it.send('who')
   assert.equal(it.talk().at(-1)![1], 'standard  never readOnly default')
@@ -129,52 +128,48 @@ test('one Codex answers request after request with the access of each', { skip }
   assert.deepEqual(it.calls('thread/start').at(-1).config, { mcp_servers: { calendar: { enabled: false } } })
 })
 
-test(
-  'Codex asks before it leaves its folder, and an answer can count for the conversation',
-  { skip },
-  async (t) => {
-    const it = setup(t)
-    const first = await it.asked('run')
-    assert.equal(first.kind, 'permission')
-    assert.deepEqual(first.value.rawInput, { command: 'npm test', description: 'Run the tests outside?' })
-    assert.deepEqual(first.options, ['allow', 'allowInChat'])
-    first.done(null)
-    await it.rest()
-    assert.deepEqual(it.answers(), [{ decision: 'decline' }])
-    const step = JSON.parse(it.s.history(it.sid).findLast((m) => m.role === 'tool')!.body)
-    assert.deepEqual([step.status, step.permission], ['failed', 'deny'])
-    assert.deepEqual(it.talk().slice(-3), [
-      ['user', 'run'],
-      ['assistant', 'I will test it.'],
-      ['assistant', 'after decline']
-    ])
+test('Codex asks before it leaves its folder, and an answer can count for the conversation', async (t) => {
+  const it = setup(t)
+  const first = await it.asked('run')
+  assert.equal(first.kind, 'permission')
+  assert.deepEqual(first.value.rawInput, { command: 'npm test', description: 'Run the tests outside?' })
+  assert.deepEqual(first.options, ['allow', 'allowInChat'])
+  first.done(null)
+  await it.rest()
+  assert.deepEqual(it.answers(), [{ decision: 'decline' }])
+  const step = JSON.parse(it.s.history(it.sid).findLast((m) => m.role === 'tool')!.body)
+  assert.deepEqual([step.status, step.permission], ['failed', 'deny'])
+  assert.deepEqual(it.talk().slice(-3), [
+    ['user', 'run'],
+    ['assistant', 'I will test it.'],
+    ['assistant', 'after decline']
+  ])
 
-    ;(await it.asked('run')).done(1)
-    await it.rest()
-    assert.deepEqual(it.s.load(ruleKey(it.sid), approvedRules), ['Bash(npm test)'])
-    await it.send('run')
-    assert.equal(it.answers().length, 3)
-    assert.deepEqual(it.answers().at(-1), { decision: 'accept' })
-    assert.deepEqual(it.usage.at(-1), { input_tokens: 40, output_tokens: 5 })
+  ;(await it.asked('run')).done(1)
+  await it.rest()
+  assert.deepEqual(it.s.load(ruleKey(it.sid), approvedRules), ['Bash(npm test)'])
+  await it.send('run')
+  assert.equal(it.answers().length, 3)
+  assert.deepEqual(it.answers().at(-1), { decision: 'accept' })
+  assert.deepEqual(it.usage.at(-1), { input_tokens: 40, output_tokens: 5 })
 
-    const edit = await it.asked('edit')
-    assert.deepEqual(
-      [edit.value.content[0].oldText, edit.value.content[0].newText, edit.options],
-      ['old\n', 'new\n', ['allow']]
-    )
-    edit.done(0)
-    await it.rest()
-    assert.equal(
-      it.s
-        .history(it.sid)
-        .findLast((m) => m.role === 'diff')!
-        .body.includes('hours.js'),
-      true
-    )
-  }
-)
+  const edit = await it.asked('edit')
+  assert.deepEqual(
+    [edit.value.content[0].oldText, edit.value.content[0].newText, edit.options],
+    ['old\n', 'new\n', ['allow']]
+  )
+  edit.done(0)
+  await it.rest()
+  assert.equal(
+    it.s
+      .history(it.sid)
+      .findLast((m) => m.role === 'diff')!
+      .body.includes('hours.js'),
+    true
+  )
+})
 
-test('questions, plans, thoughts and errors of Codex reach the person', { skip }, async (t) => {
+test('questions, plans, thoughts and errors of Codex reach the person', async (t) => {
   const it = setup(t)
   const question = await it.asked('wonder')
   assert.equal(question.value.questions[0].question, 'Which?')
@@ -213,7 +208,7 @@ test('questions, plans, thoughts and errors of Codex reach the person', { skip }
   )
 })
 
-test('Codex takes additions, shortens the talk, and stops when told', { skip }, async (t) => {
+test('Codex takes additions, shortens the talk, and stops when told', async (t) => {
   const it = setup(t)
   it.r.enqueue(it.sid, 'long')
   await it.until(() => it.talk().at(-1)![1] === 'I will build it.' && it.r.steers(it.sid), 'begun')
@@ -245,7 +240,7 @@ test('Codex takes additions, shortens the talk, and stops when told', { skip }, 
   assert.equal(it.calls('initialize').length, 1)
 })
 
-test('subagents and servers of Codex have their own lines and end with it', { skip }, async (t) => {
+test('subagents and servers of Codex have their own lines and end with it', async (t) => {
   const it = setup(t)
   await it.send('team')
   const [agent] = it.beside.list(it.sid)
@@ -280,58 +275,54 @@ test('subagents and servers of Codex have their own lines and end with it', { sk
   assert.throws(() => process.kill(pid, 0))
 })
 
-test(
-  'Codex keeps working toward a goal, hears what waits, rests on a stop and tells when it is there',
-  { skip },
-  async (t) => {
-    const it = setup(t)
-    const goal = () => it.duties.view(it.sid).goal
-    const act = (act: 'set' | 'pause' | 'resume' | 'clear', more = {}) =>
-      it.act.goal[1]({ sid: it.sid, act, ...more })
-    await act('set', { text: 'All tests pass', budget: 50000 })
-    await it.until(() => it.talk().some(([, body]) => body === 'Round 2 is done.'), 'a second round')
-    assert.equal(it.calls('thread/goal/set')[0].tokenBudget, 50000)
-    // It would never rest, so a request in the queue joins the round.
-    it.r.enqueue(it.sid, 'and the docs')
-    await it.until(() => !goal(), 'done')
-    await it.rest()
-    const talk = it.talk()
-    // Between two rounds it begins as a request of its own, which Codex joins with the round.
-    assert.ok(talk.some(([role, body]) => ['added', 'user'].includes(role) && body === 'and the docs'))
-    assert.ok(talk.some(([, body]) => body === 'Heard: and the docs'))
-    assert.ok(talk.filter(([role, body]) => role === 'woke' && body === 'goal').length >= 2)
-    const done = JSON.parse(talk.find(([role]) => role === 'goal')![1])
-    assert.deepEqual([done.event, done.rounds, done.tokens], ['done', 4, 4800])
+test('Codex keeps working toward a goal, hears what waits, rests on a stop and tells when it is there', async (t) => {
+  const it = setup(t)
+  const goal = () => it.duties.view(it.sid).goal
+  const act = (act: 'set' | 'pause' | 'resume' | 'clear', more = {}) =>
+    it.act.goal[1]({ sid: it.sid, act, ...more })
+  await act('set', { text: 'All tests pass', budget: 50000 })
+  await it.until(() => it.talk().some(([, body]) => body === 'Round 2 is done.'), 'a second round')
+  assert.equal(it.calls('thread/goal/set')[0].tokenBudget, 50000)
+  // It would never rest, so a request in the queue joins the round.
+  it.r.enqueue(it.sid, 'and the docs')
+  await it.until(() => !goal(), 'done')
+  await it.rest()
+  const talk = it.talk()
+  // Between two rounds it begins as a request of its own, which Codex joins with the round.
+  assert.ok(talk.some(([role, body]) => ['added', 'user'].includes(role) && body === 'and the docs'))
+  assert.ok(talk.some(([, body]) => body === 'Heard: and the docs'))
+  assert.ok(talk.filter(([role, body]) => role === 'woke' && body === 'goal').length >= 2)
+  const done = JSON.parse(talk.find(([role]) => role === 'goal')![1])
+  assert.deepEqual([done.event, done.rounds, done.tokens], ['done', 4, 4800])
 
-    // A stop lets it rest, also after Codex was away, and the person takes it up again.
-    await act('set', { text: 'The impossible' })
-    await it.until(() => (goal()?.rounds ?? 0) > 1, 'rounds')
-    it.r.stop(it.sid)
-    await it.rest()
-    await it.until(() => goal()?.state === 'paused', 'paused')
-    await new Promise((ok) => setTimeout(ok, 100))
-    await it.rest()
-    const count = it.talk().length
-    await new Promise((ok) => setTimeout(ok, 150))
-    assert.equal(it.talk().length, count)
-    await act('resume')
-    await it.until(() => it.talk().length > count + 3, 'goes on')
-    // What it may do changes with the next round.
-    it.s.set(editKey(it.sid, 'codex'), 'read')
-    it.r.follow(it.sid, 'read')
-    await it.until(
-      () => it.calls('thread/settings/update').at(-1).sandboxPolicy.type === 'readOnly',
-      'the access follows'
-    )
-    await act('pause')
-    await it.rest()
-    assert.equal(goal()?.state, 'paused')
-    await act('clear')
-    assert.equal(goal(), undefined)
-  }
-)
+  // A stop lets it rest, also after Codex was away, and the person takes it up again.
+  await act('set', { text: 'The impossible' })
+  await it.until(() => (goal()?.rounds ?? 0) > 1, 'rounds')
+  it.r.stop(it.sid)
+  await it.rest()
+  await it.until(() => goal()?.state === 'paused', 'paused')
+  await new Promise((ok) => setTimeout(ok, 100))
+  await it.rest()
+  const count = it.talk().length
+  await new Promise((ok) => setTimeout(ok, 150))
+  assert.equal(it.talk().length, count)
+  await act('resume')
+  await it.until(() => it.talk().length > count + 3, 'goes on')
+  // What it may do changes with the next round.
+  it.s.set(editKey(it.sid, 'codex'), 'read')
+  it.r.follow(it.sid, 'read')
+  await it.until(
+    () => it.calls('thread/settings/update').at(-1).sandboxPolicy.type === 'readOnly',
+    'the access follows'
+  )
+  await act('pause')
+  await it.rest()
+  assert.equal(goal()?.state, 'paused')
+  await act('clear')
+  assert.equal(goal(), undefined)
+})
 
-test('a goal rests while Codex is away', { skip }, async (t) => {
+test('a goal rests while Codex is away', async (t) => {
   const it = setup(t)
   await it.act.goal[1]({ sid: it.sid, act: 'set', text: 'The impossible' })
   await it.until(() => (it.duties.view(it.sid).goal?.rounds ?? 0) > 0, 'a round')
@@ -344,7 +335,7 @@ test('a goal rests while Codex is away', { skip }, async (t) => {
   assert.equal(it.duties.goalOf(it.sid)?.state, 'gone')
 })
 
-test('Codex reviews what it is pointed at', { skip }, async (t) => {
+test('Codex reviews what it is pointed at', async (t) => {
   assert.deepEqual(reviewTarget(''), { type: 'uncommittedChanges' })
   assert.deepEqual(reviewTarget('branch main'), { type: 'baseBranch', branch: 'main' })
   assert.deepEqual(reviewTarget('commit ab12 Fix it'), { type: 'commit', sha: 'ab12', title: 'Fix it' })
@@ -359,42 +350,38 @@ test('Codex reviews what it is pointed at', { skip }, async (t) => {
   assert.equal(it.talk().filter(([role]) => role === 'assistant').length, 1)
 })
 
-test(
-  'Codex plans first when asked to, and goes on with the plan once it is approved',
-  { skip },
-  async (t) => {
-    const it = setup(t)
-    await it.send('hello')
-    await it.until(() => !!it.s.load('models', choices).codex, 'models known')
-    assert.deepEqual(it.s.load('models', choices).codex, ['gpt-6.3-astra', 'gpt-6-luna'])
-    assert.deepEqual(it.s.load('efforts', choices), {
-      codex: ['low', 'high', 'ultra'],
-      'codex:gpt-6.3-astra': ['low', 'high', 'ultra'],
-      'codex:gpt-6-luna': ['low']
-    })
-    assert.equal(it.calls('turn/start')[0].collaborationMode, undefined)
-    it.s.set(chosenKey(it.sid, 'codex'), { mode: 'plan' })
-    const question = await it.asked('planned')
-    assert.deepEqual(question?.options, ['approvePlan'])
-    assert.deepEqual(it.talk().at(-1), ['assistant', '1. Count in minutes'])
-    question!.done(0)
-    await it.rest()
-    const [, planned, begun] = it.calls('turn/start')
-    assert.deepEqual(planned.collaborationMode, {
-      mode: 'plan',
-      settings: { model: 'standard', reasoning_effort: null, developer_instructions: null }
-    })
-    assert.equal(begun.collaborationMode.mode, 'default')
-    assert.equal(begun.input.at(-1).text, 'Implement the plan.')
-    assert.equal(it.s.load(chosenKey(it.sid, 'codex'), chosenTraits).mode, '')
-    // Leaving it without a plan is told once.
-    it.s.set(chosenKey(it.sid, 'codex'), { mode: 'plan' })
-    ;(await it.asked('planned'))!.done(null)
-    await it.rest()
-    it.s.set(chosenKey(it.sid, 'codex'), {})
-    await it.send('planned')
-    assert.equal(it.talk().at(-1)?.[1], 'mode default')
-    await it.send('planned')
-    assert.equal(it.talk().at(-1)?.[1], 'mode none')
-  }
-)
+test('Codex plans first when asked to, and goes on with the plan once it is approved', async (t) => {
+  const it = setup(t)
+  await it.send('hello')
+  await it.until(() => !!it.s.load('models', choices).codex, 'models known')
+  assert.deepEqual(it.s.load('models', choices).codex, ['gpt-6.3-astra', 'gpt-6-luna'])
+  assert.deepEqual(it.s.load('efforts', choices), {
+    codex: ['low', 'high', 'ultra'],
+    'codex:gpt-6.3-astra': ['low', 'high', 'ultra'],
+    'codex:gpt-6-luna': ['low']
+  })
+  assert.equal(it.calls('turn/start')[0].collaborationMode, undefined)
+  it.s.set(chosenKey(it.sid, 'codex'), { mode: 'plan' })
+  const question = await it.asked('planned')
+  assert.deepEqual(question?.options, ['approvePlan'])
+  assert.deepEqual(it.talk().at(-1), ['assistant', '1. Count in minutes'])
+  question!.done(0)
+  await it.rest()
+  const [, planned, begun] = it.calls('turn/start')
+  assert.deepEqual(planned.collaborationMode, {
+    mode: 'plan',
+    settings: { model: 'standard', reasoning_effort: null, developer_instructions: null }
+  })
+  assert.equal(begun.collaborationMode.mode, 'default')
+  assert.equal(begun.input.at(-1).text, 'Implement the plan.')
+  assert.equal(it.s.load(chosenKey(it.sid, 'codex'), chosenTraits).mode, '')
+  // Leaving it without a plan is told once.
+  it.s.set(chosenKey(it.sid, 'codex'), { mode: 'plan' })
+  ;(await it.asked('planned'))!.done(null)
+  await it.rest()
+  it.s.set(chosenKey(it.sid, 'codex'), {})
+  await it.send('planned')
+  assert.equal(it.talk().at(-1)?.[1], 'mode default')
+  await it.send('planned')
+  assert.equal(it.talk().at(-1)?.[1], 'mode none')
+})

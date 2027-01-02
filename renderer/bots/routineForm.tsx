@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { happenings, routineLimits } from '../../core/bots/routine'
+import { ability } from '../../shared/abilities'
 import type { Bot, When } from '../../shared/bots'
 import type { Run } from '../../shared/model'
 import { tr } from '../i18n'
@@ -8,7 +9,15 @@ import { localTime, weekday } from '../sessions/chatSchedule'
 import { Modal } from '../shell/modal'
 import { beginnings, soon } from './cause'
 
-export type Begun = { routine?: number; name?: string; body?: string; when?: When; look?: boolean }
+export type Begun = {
+  routine?: number
+  /** Its conversation, which may have another AI than the bot. */
+  sid?: number
+  name?: string
+  body?: string
+  when?: When
+  look?: boolean
+}
 type Rhythm = 'cron' | 'interval' | 'once' | 'custom'
 const rhythms: Record<Rhythm, string> = {
   cron: 'routineDays',
@@ -74,6 +83,8 @@ export function RoutineForm({
   }[rhythm]
   const kind = rhythm === 'custom' ? 'cron' : rhythm
   const look = !!begun.look
+  const { alone } = ability(bot.chats.find((x) => x.id === begun.sid)?.provider ?? bot.provider)
+  const acts = alone === 'act' && bot.access !== 'read'
   useEffect(() => {
     if (byEvent) return
     let live = true
@@ -90,7 +101,7 @@ export function RoutineForm({
       clearTimeout(timer)
     }
   }, [byEvent, kind, expr, zone])
-  const ready = !!body.trim() && !busy && (byEvent || !!times?.length)
+  const ready = !!body.trim() && !busy && alone !== 'none' && (byEvent || !!times?.length)
   async function save() {
     if (!ready) return
     setBusy(true)
@@ -282,18 +293,17 @@ export function RoutineForm({
                 <span>
                   {tr('routineAct')}
                   <small>
-                    {tr(bot.access === 'read' ? 'routineActNone' : 'routineActHelp').replace(
-                      '{access}',
-                      tr(accessLook(bot.access, bot.provider).label)
-                    )}
+                    {tr(
+                      alone !== 'act' ? 'routineActAI' : acts ? 'routineActHelp' : 'routineActNone'
+                    ).replace('{access}', tr(accessLook(bot.access, bot.provider).label))}
                   </small>
                 </span>
                 <input
                   type="checkbox"
                   role="switch"
                   data-id="routineAct"
-                  disabled={bot.access === 'read'}
-                  checked={act && bot.access !== 'read'}
+                  disabled={!acts}
+                  checked={act && acts}
                   onChange={(e) => setAct(e.target.checked)}
                 />
               </label>
@@ -319,6 +329,7 @@ export function RoutineForm({
             onChange={(e) => setName(e.target.value)}
           />
         </label>
+        {alone === 'none' && <p className="notice">{tr('aiNotAlone')}</p>}
         <div className="modalFoot">
           <span className="grow" />
           <button type="button" disabled={busy} onClick={close}>

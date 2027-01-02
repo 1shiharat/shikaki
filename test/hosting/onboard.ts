@@ -1,7 +1,10 @@
+const writing = require('../writing.ts') as import('../writing').Writing
 const picture = require('../picture.ts')
 const fs = require('node:fs') as typeof import('node:fs')
 const { _electron } = require('playwright') as typeof import('playwright')
-const assert = require('node:assert/strict')
+const assert: typeof import('node:assert/strict') = require('node:assert/strict')
+const { inviteLink, readLink } =
+  require('../../dist/shared/organization/invitation.js') as typeof import('../../shared/organization/invitation')
 async function onboard(url: string, claim: string, bootstrap: string, tmp: string) {
   const home = fs.mkdtempSync(tmp + '/empty-')
   const project = home + '/Studio'
@@ -27,12 +30,18 @@ async function onboard(url: string, claim: string, bootstrap: string, tmp: strin
     if (!claim) {
       await byId('adminGuide').click()
       await field('bootstrap').waitFor()
+      await field('url').fill(url)
+    } else {
+      // The link of an invitation fills in the address and the code.
+      await field('link').fill(inviteLink({ kind: 'Gateway', url, code: claim }))
+      await field('link').press('Enter')
+      await field('invite').waitFor()
+      assert.equal(await field('url').inputValue(), url)
+      assert.equal(await field('invite').inputValue(), claim)
     }
-    await field('url').fill(url)
     await page.locator('[value=check]').click()
     await page.locator('[role=status][data-ok=true]').filter({ hasText: 'v1' }).waitFor()
-    if (claim) await field('invite').fill(claim)
-    else {
+    if (!claim) {
       await field('bootstrap').fill(bootstrap)
       await field('name').fill('Orbit')
       await field('person').fill('Owner')
@@ -139,8 +148,16 @@ async function onboard(url: string, claim: string, bootstrap: string, tmp: strin
     await byId('shareArtifactWindow').locator('select').selectOption(colleague.self)
     assert.deepEqual((await member('exchange')).exchange, [])
     await byId('sendArtifact').click()
-    await page.locator('.toast[data-kind=done]').first().waitFor()
-    const [sent] = (await member('exchange')).exchange
+    // An earlier message of success may still be on the page, so wait for the work itself.
+    const arrived = async (count: number) => {
+      for (let i = 0; i < 100; i++) {
+        const { exchange } = await member('exchange')
+        if (exchange.length >= count) return exchange
+        await page.waitForTimeout(100)
+      }
+      throw Error('Nothing arrived')
+    }
+    const [sent] = await arrived(1)
     assert.deepEqual(sent.packet.artifact, save)
     assert.equal(sent.packet.files, '')
     await member('accept', { id: sent.id, revision: 1 })
@@ -170,8 +187,9 @@ async function onboard(url: string, claim: string, bootstrap: string, tmp: strin
     assert.equal((await call('artifacts', { sid: current.t!.id })).list.length, 2)
     await byId('shareArtifact').click()
     await byId('shareArtifactWindow').locator('select').selectOption(colleague.self)
+    const before = (await member('exchange')).exchange.length
     await byId('sendArtifact').click()
-    await page.locator('.toast[data-kind=done]').first().waitFor()
+    await arrived(before + 1)
     await byId('artifacts').click()
     await byId('cancelShare').click()
     await byId('acceptDecision').waitFor()
@@ -198,11 +216,59 @@ async function onboard(url: string, claim: string, bootstrap: string, tmp: strin
     await byId('roleDialog').locator('[type=checkbox]').nth(2).check()
     await byId('roleDialog').locator('button.primary').click()
     await page.locator('.roleRow').filter({ hasText: 'Project reader' }).waitFor()
+    if (process.env.SCENE_DIR) {
+      // Light and dark follow the computer, which the pictures switch.
+      await page.emulateMedia({ colorScheme: 'light' })
+      await page.locator('.pageMenu [data-category=theme]').click()
+      await page.locator('[data-theme=system]').click()
+      await page.locator('.pageMenu [data-id=org]').click()
+      await page.locator('[data-org=team]').click()
+    }
     await byId('invite').click()
     await byId('inviteDialog').locator('textarea[name=people]').fill('Guest')
     await byId('inviteDialog').locator('button.primary').click()
-    await byId('inviteDialog').locator('code').first().waitFor()
-    await byId('inviteDialog').locator('button.primary').click()
+    // This address only works here. The code stays alone until there is one that others can open.
+    const shown = () => byId('inviteDialog').locator('code').first().innerText()
+    const bare = await shown()
+    assert.match(bare, /^[a-f0-9]{64}$/)
+    const scene = async (name: string) => {
+      if (!process.env.SCENE_DIR) return
+      const resize = (width: number) =>
+        app.evaluate(({ BrowserWindow }, width) => {
+          const [win] = BrowserWindow.getAllWindows()
+          win.setMinimumSize(320, 400)
+          win.setContentSize(width, 860)
+        }, width)
+      for (const width of [1320, 720]) {
+        await resize(width)
+        await page.waitForFunction((width) => innerWidth === width, width)
+        await page.waitForTimeout(300)
+        for (const scheme of ['dark', 'light'] as const) {
+          await page.emulateMedia({ colorScheme: scheme })
+          await page.waitForFunction((x) => document.documentElement.dataset.scheme === x, scheme)
+          const part = name + (width === 720 ? '-720' : '') + '-' + scheme
+          await picture(page, process.env.SCENE_DIR + '/fix-' + part + '.png')
+        }
+      }
+      await resize(1320)
+    }
+    await scene('address')
+    await field('address').fill('http://localhost:8787')
+    await field('address').press('Enter')
+    await byId('linkAddress').locator('[role=alert]').waitFor()
+    assert.equal(await shown(), bare)
+    await field('address').fill('https://example.org/team')
+    await field('address').press('Enter')
+    await byId('linkAddress').waitFor({ state: 'detached' })
+    assert.deepEqual(readLink(await shown()), {
+      kind: 'Gateway',
+      url: 'https://example.org/team',
+      code: bare
+    })
+    await scene('address-links')
+    await byId('changeAddress').click()
+    await byId('linkAddress').waitFor()
+    await byId('inviteDialog').locator('.modalFoot button.primary').click()
     await page.locator('[data-org=shared]').click()
     await byId('shareNote').click()
     const shareDialog = byId('shareDialog')
@@ -315,7 +381,7 @@ async function onboard(url: string, claim: string, bootstrap: string, tmp: strin
     await noteRow.locator('button[aria-haspopup=menu]').click()
     await page.locator('.menu [role=menuitem]').first().click()
     await page.locator('.toast[data-kind=done]').filter({ hasText: 'Already in the chat draft' }).waitFor()
-    assert.equal((await page.locator('main .composer textarea').inputValue()).split(body).length, 2)
+    assert.equal((await writing(page).inputValue()).split(body).length, 2)
     console.log('Shared operations show draft feedback and ignore duplicate clicks')
     await byId('orgMenu').click()
     await page.locator('.menu [data-id=disconnect]').click()

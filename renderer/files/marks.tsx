@@ -21,10 +21,10 @@ import { tr } from '../i18n'
 import { openMenu } from '../shell/menu'
 import { keyLabel } from '../shell/tooltip'
 import { toast } from '../shell/toast'
-import { between } from '../looks/paper'
+import { between } from '../../core/looks/between'
 
 /** One press is one step, so that it can be taken back as one. */
-function apply(view: EditorView, mark: Mark) {
+export function apply(view: EditorView, mark: Mark) {
   const { from, to } = view.state.selection.main
   const names = [1, 2, 3].map((n) => tr('columnName').replace('{n}', () => String(n)))
   const edit = applyMark(view.state.doc.toString(), from, to, mark, names)

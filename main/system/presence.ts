@@ -107,6 +107,7 @@ export function presence(
     stay()
   })
   return {
+    front,
     /** From here on closing means leaving, for example for an update. */
     end: () => {
       ending = true

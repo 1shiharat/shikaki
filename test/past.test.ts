@@ -145,7 +145,7 @@ test('without its folder it goes on in another one', async (t) => {
   assert.equal(it.s.thread(taken[0]).remote, null)
 })
 
-test('the first request works on a copy of the record', { skip: process.platform === 'win32' }, async (t) => {
+test('the first request works on a copy of the record', async (t) => {
   const it = setup(t)
   const bin = path.join(it.home, 'bin')
   const files = { claude: claudeDouble(path.join(bin, 'a')), codex: codexDouble(path.join(bin, 'b')) }

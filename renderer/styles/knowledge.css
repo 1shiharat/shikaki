@@ -57,6 +57,61 @@
 .placeStart small {
   color: var(--faint);
 }
+.placeTools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+.placeTools button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 0.88rem;
+  color: var(--sub);
+  background: var(--raised);
+  box-shadow: 0 0 0 1px var(--rule);
+  transition:
+    color var(--quick),
+    background var(--quick);
+}
+.placeTools button:hover {
+  color: var(--fg);
+  background: var(--hover);
+}
+.placeTools svg {
+  width: 15px;
+  height: 15px;
+}
+.placeTools b {
+  min-width: 17px;
+  padding: 0 5px;
+  border-radius: 9px;
+  font-size: 0.75rem;
+  line-height: 17px;
+  text-align: center;
+  color: var(--accent);
+  background: var(--soft);
+}
+.placeTrees svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--faint);
+}
+.placeTrees .syncCount svg {
+  width: 11px;
+  height: 11px;
+}
+.placeTrees small {
+  color: var(--faint);
+}
+.placeTrees .warnText {
+  color: var(--warn);
+}
 .placeTalks {
   display: grid;
   gap: 1px;
@@ -68,8 +123,8 @@
   display: flex;
   gap: 11px;
   width: 100%;
-  min-height: 48px;
-  padding: 6px 10px;
+  min-height: max(24px, calc(48px * var(--dense, 1)));
+  padding: calc(6px * var(--dense, 1)) 10px;
   text-align: left;
   border-radius: 10px;
 }
@@ -239,8 +294,8 @@
   justify-content: flex-start;
   gap: 10px;
   min-width: 0;
-  min-height: 42px;
-  padding: 3px 6px;
+  min-height: max(24px, calc(42px * var(--dense, 1)));
+  padding: calc(3px * var(--dense, 1)) 6px;
   text-align: left;
 }
 .sourceName:hover,
@@ -313,7 +368,7 @@
   justify-items: start;
   gap: 2px;
   min-width: 0;
-  padding: 7px 8px;
+  padding: calc(7px * var(--dense, 1)) 8px;
   text-align: left;
 }
 .memoryText:hover,
@@ -426,7 +481,7 @@
   background: color-mix(in oklab, var(--accent) 22%, var(--bg));
 }
 .offerList .offerRow {
-  padding: 10px 16px;
+  padding: calc(10px * var(--dense, 1)) 16px;
 }
 .keptChoice {
   display: flex;
@@ -631,7 +686,7 @@ dialog[data-id='memoryChanges'] .keptHelp {
   border-top: 1px solid var(--rule);
 }
 .group .memoryText {
-  padding: 10px 100px 10px 16px;
+  padding: calc(10px * var(--dense, 1)) 100px calc(10px * var(--dense, 1)) 16px;
 }
 .group .memoryActions {
   top: 50%;
@@ -639,7 +694,7 @@ dialog[data-id='memoryChanges'] .keptHelp {
   translate: 0 -50%;
 }
 .group .addRow {
-  min-height: 44px;
+  min-height: max(24px, calc(44px * var(--dense, 1)));
   padding: 0 16px;
   border-radius: 0 0 14px 14px;
 }

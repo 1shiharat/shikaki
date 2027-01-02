@@ -1,12 +1,12 @@
 import './bridge'
 import './quick.css'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ArrowUp, FolderLock, Folder, PanelTopOpen, Scan, SquarePen, X } from 'lucide-react'
 import { mostPictures } from '../shared/presence'
 import type { PhoneList } from '../shared/phone'
-import { language, tr } from '../renderer/i18n'
-import { init, useTheme } from '../renderer/settings/preferences'
+import { tr } from '../renderer/i18n'
+import { useLook } from '../renderer/settings/useLook'
 import { preferencesStore as storage } from '../renderer/shell/preferences'
 import { toast, ToastHost } from '../renderer/shell/toast'
 import { TooltipHost } from '../renderer/shell/tooltip'
@@ -18,29 +18,8 @@ import { useDesk } from './useDesk'
 
 const quick = near!
 const canGrab = /^(?:Mac|Win)/.test(navigator.platform)
-/** The look and the language of the window, also when they change while this one is open. */
-function useLook() {
-  const [preferences, setPreferences] = useState(init)
-  useEffect(() => {
-    const sync = (e: StorageEvent) => {
-      if (e.key === 'lang') language(storage.getItem('lang') || 'ja')
-      if (e.key === 'lang' || e.key === 'options') setPreferences(init())
-    }
-    window.addEventListener('storage', sync)
-    return () => window.removeEventListener('storage', sync)
-  }, [])
-  const theme = useTheme(preferences)
-  useLayoutEffect(() => {
-    const root = document.documentElement
-    root.style.fontSize = (theme.size || 14) + 'px'
-    for (const [key, value] of Object.entries(theme))
-      if (key !== 'terminal') root.style.setProperty('--' + key, value + (key === 'space' ? 'px' : ''))
-    root.dataset.scheme = parseInt(String(theme.bg).slice(1, 3), 16) < 128 ? 'dark' : 'light'
-    document.body.classList.toggle('reduce', !!preferences.reduce)
-  }, [theme, preferences.reduce])
-}
 function App() {
-  useLook()
+  useLook(true)
   const [sid, setSid] = useState<number>()
   const { list, talks, line } = useDesk(sid)
   // What was written stays when the window is put away, and empty it leaves by itself.

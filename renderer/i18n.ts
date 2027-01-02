@@ -34,6 +34,16 @@ language(
     Object.keys(langs).find((l) => navigator.language === l || navigator.language.split('-')[0] === l)
 )
 export const tr = (k: string) => words.get(k)?.[Object.keys(langs).indexOf(locale) + 1] ?? k
+/**
+ * A sentence with a number in it. Words that change with it stand as [one~many], and every language has its own
+ * rule for when it is one.
+ */
+export const counted = (k: string, n: number) =>
+  tr(k)
+    .replace(/\[([^[\]~]*)~([^[\]~]*)\]/g, (_, one: string, many: string) =>
+      new Intl.PluralRules(locale).select(n) === 'one' ? one : many
+    )
+    .replaceAll('{n}', n.toLocaleString(locale))
 export const fmt = (d: number) =>
   new Date(d).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' })
 /** A size the way people say it, such as 3.4 MB. */

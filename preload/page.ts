@@ -96,8 +96,10 @@ function watch(field: HTMLInputElement) {
   }
   setTimeout(look, 300)
 }
+/** Frames inside of a page are another site, or can be. Nobody signs in there with the help of the app. */
+const whole = window === window.top
 const on = <K extends keyof WindowEventMap>(name: K, then: (e: WindowEventMap[K]) => void) =>
-  window.addEventListener(name, (e) => e.isTrusted && then(e), true)
+  whole && window.addEventListener(name, (e) => e.isTrusted && then(e), true)
 on('submit', entered)
 on('click', (e) => {
   const el = target(e)
@@ -189,6 +191,7 @@ function fill({ user, password }: { user: string; password: string }) {
   return true
 }
 ipcRenderer.on('signing', (_, message: ToSignIn) => {
+  if (!whole) return
   if (message.do === 'list') listing = message.open
   if (message.do === 'look') {
     // Many pages draw their form only after they have loaded.

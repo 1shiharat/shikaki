@@ -28,13 +28,20 @@ function available() {
     fs.statSync(modelFile(), { throwIfNoEntry: false })?.size === specification.size
   )
 }
+/** Windows itself ends a program whose libraries it cannot find. These are not part of every Windows. */
+const engineFault = (code: unknown, cpu = process.arch) =>
+  Number(code) >>> 0 === 0xc0000135
+    ? 'The local model needs the Visual C++ Redistributable from Microsoft. ' +
+      'Install it, then send this again: https://aka.ms/vs/17/release/vc_redist.' +
+      cpu +
+      '.exe'
+    : 'llama.cpp ' + code
 const modelId = 'Qwen2.5-Coder-0.5B-Instruct'
 async function offline(options: AgentOptions) {
-  const { body, signal, emit, images } = options
+  const { body, signal, emit } = options
   const before = lead(options, true)
   const model = modelFile()
   if (!available() || !(await verified(model, specification))) throw Error('Offline engine')
-  if (images.length) throw Error('Text only')
   const tmp = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'shikaki-prompt-'))
   try {
     const file = path.join(tmp, 'request.txt')
@@ -100,7 +107,7 @@ async function offline(options: AgentOptions) {
       child.once('error', no)
       child.once('close', ok)
     })
-    if (code !== 0) throw Error('llama.cpp ' + code)
+    if (code !== 0) throw Error(engineFault(code))
     emit(tail.replace(/ ?\[end of text\]\s*$/, '').trimEnd())
     const count = (regex: RegExp) => Number(stats.match(regex)?.[1]) || null
     return {
@@ -113,4 +120,4 @@ async function offline(options: AgentOptions) {
     fs.rmSync(tmp, { recursive: true, force: true })
   }
 }
-export { offline, available, modelId, modelPath, hasEngine }
+export { offline, engineFault, available, modelId, modelPath, hasEngine }

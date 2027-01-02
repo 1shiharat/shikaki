@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ArrowDown, FileDiff, PencilLine, RotateCcw, SquarePen } from 'lucide-react'
+import { recall } from '../skills/chosen'
 import type { Run, Snapshot, Thread } from '../../shared/model'
 import type { Checkout } from '../../shared/worktree'
 import { tr } from '../i18n'
@@ -24,6 +25,7 @@ import { Pick } from './pick'
 import { Rail } from './rail'
 import { currentStep, editedFiles, isStart, wasHeldBack } from './steps'
 import { Transcript } from './transcript'
+import { focusWriting } from '../writing/focus'
 
 type Props = {
   snapshot: Snapshot
@@ -80,7 +82,7 @@ export function Conversation(props: Props) {
   const opened = snapshot.beside.find((x) => x.tool === agent)
   const suggest = (text: string) => {
     setDraft(text)
-    document.querySelector<HTMLTextAreaElement>('.composer textarea')?.focus()
+    focusWriting()
   }
   const [starting, setStarting] = useState(false)
   async function goAhead() {
@@ -205,9 +207,9 @@ export function Conversation(props: Props) {
                     (view) => view && toast(tr(view.added ? 'sourceStored' : 'sourceKnown'), { kind: 'done' })
                   )
                 }
-                edit={(text) => {
-                  setDraft(text.replace(/\n📎 [^\n]*$/, ''))
-                  document.querySelector<HTMLTextAreaElement>('.composer textarea')?.focus()
+                edit={(text, request) => {
+                  setDraft(request ? recall(sid, request) : text)
+                  focusWriting()
                 }}
               />
             </ArtifactContext.Provider>
@@ -266,11 +268,7 @@ export function Conversation(props: Props) {
       <div className="dock">
         <SideWork tasks={snapshot.beside} root={thread.root} {...{ sid, run, openAgent }} />
         {stopped && lastRequest && lastStart === lastRequest && (
-          <button
-            className="retryBar"
-            data-id="retry"
-            onClick={() => setDraft(lastRequest.body.replace(/\n📎 [^\n]*$/, ''))}
-          >
+          <button className="retryBar" data-id="retry" onClick={() => setDraft(recall(sid, lastRequest))}>
             <RotateCcw />
             {tr('retry')}
           </button>
@@ -355,10 +353,7 @@ function Empty({
   checkout?: Checkout
   pick: (text: string) => void
 }) {
-  const local = thread.provider === 'local'
-  const samples = local
-    ? ['README']
-    : [tr('sampleExplain'), checkout?.changes ? tr('sampleCheck') : tr('sampleNext'), tr('sampleFix')]
+  const samples = [tr('sampleExplain'), tr(checkout?.changes ? 'sampleCheck' : 'sampleNext'), tr('sampleFix')]
   return (
     <div className="intro">
       <span className="introMark">

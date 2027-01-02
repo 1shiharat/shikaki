@@ -1,5 +1,6 @@
 const { test } = require('node:test') as typeof import('node:test')
 const assert = require('node:assert/strict')
+const { program } = require('./fixtures.ts') as { program: (file: string, text: string) => string }
 const { open } = require('../dist/main/storage/store') as typeof import('../main/storage/store')
 const { connections } =
   require('../dist/main/integrations/accounts') as typeof import('../main/integrations/accounts')
@@ -402,14 +403,13 @@ test('Only rooms that need an answer now wait for the person', () => {
 })
 
 test('A signed-in agent writes the answer without tools, project or saved session', async (t) => {
-  if (process.platform === 'win32') return t.skip()
   const { prompt } =
     require('../dist/shared/integrations/inbox') as typeof import('../shared/integrations/inbox')
   const fs = require('node:fs') as typeof import('node:fs')
   const path = require('node:path') as typeof import('node:path')
   const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'writer-'))
   const log = path.join(dir, 'log.json')
-  fs.writeFileSync(
+  program(
     path.join(dir, 'claude'),
     `#!${process.execPath}
 let body = ''
@@ -418,8 +418,7 @@ process.stdin.on('data', (x) => (body += x)).on('end', () => {
   console.log(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: 'It is included.' }] } }))
   console.log(JSON.stringify({ type: 'result', usage: { input_tokens: 3, output_tokens: 4 } }))
 })
-`,
-    { mode: 0o755 }
+`
   )
   const before = process.env.PATH
   process.env.PATH = dir + path.delimiter + before

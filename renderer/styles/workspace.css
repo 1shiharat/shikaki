@@ -41,22 +41,22 @@
   flex: none;
   min-width: 0;
   background: var(--panel);
-  border-right: 1px solid var(--rule);
+  border-left: 1px solid var(--rule);
 }
 .treeDrawer[data-over='true'] {
   position: absolute;
-  inset: var(--strip) auto 0 0;
+  inset: var(--strip) 0 0 auto;
   z-index: 8;
   max-width: calc(100% - 40px);
   box-shadow: var(--shadow);
-  animation: slideIn 0.2s var(--out);
+  animation: slideBack 0.2s var(--out);
 }
-.treeDrawer:last-child {
-  border-right: 0;
+.treeDrawer:first-child {
+  border-left: 0;
 }
 .treeHandle {
   position: absolute;
-  inset: 0 -4px 0 auto;
+  inset: 0 auto 0 -4px;
   margin: 0;
 }
 .tabGroup {
@@ -237,6 +237,12 @@
     display: none;
   }
 }
+/* The name of a tab comes first. Files can still be reached with their key and from the palette. */
+@container strip (max-width: 160px) {
+  .stripEnd [data-id='treeToggle'] {
+    display: none;
+  }
+}
 .tabChip [role='tab'] {
   flex: 1;
   justify-content: flex-start;
@@ -328,7 +334,9 @@
 }
 .splitTarget {
   position: absolute;
-  inset: 42px 8px 36% 52%;
+  /* The tree on the right is no place for a tab. */
+  --room: calc(100% - var(--tree, 0px));
+  inset: 42px calc(var(--tree, 0px) + 8px) 36% calc(var(--room) * 0.52);
   z-index: 9;
   display: grid;
   place-content: center;
@@ -344,7 +352,7 @@
     border-color var(--calm);
 }
 .splitTarget[data-way] {
-  inset: calc(64% + 8px) 8px 8px;
+  inset: calc(64% + 8px) calc(var(--tree, 0px) + 8px) 8px 8px;
 }
 .splitTarget[data-on='true'] {
   color: var(--accent);
@@ -569,8 +577,7 @@
   position: absolute;
   left: 0;
   width: 100%;
-  height: 26px;
-  min-height: 26px;
+  min-height: 0;
   justify-content: flex-start;
   gap: 6px;
   padding-block: 0;
@@ -598,6 +605,15 @@
 }
 .fileRow small {
   flex: 1;
+}
+/* A name that is too long gives way before its end, where dates and kinds stand. */
+.wholeName {
+  display: flex;
+  min-width: 0;
+  white-space: pre;
+}
+.wholeName > :last-child {
+  flex: none;
 }
 .editorPane .cm-theme,
 .editorPane .cm-editor {
@@ -837,8 +853,9 @@
   align-items: center;
   gap: 1px;
 }
-/* Without the pointer only the menu stays, so that the words below it can be read. */
-.splitPane:not(:hover) .splitTools:not(:focus-within) {
+/* Without the pointer only the menu stays, so that the words below it can be read.
+   An open list of shells is not below the pane: its place must not move away from the pointer. */
+.splitPane:not(:hover, :has(select:open)) .splitTools:not(:focus-within) {
   display: none;
 }
 .splitTools .paneGrip {
@@ -924,7 +941,7 @@
   align-items: flex-end;
   justify-content: flex-end;
   gap: 8px;
-  padding: 10px 12px;
+  padding: calc(10px * var(--dense, 1)) 12px;
   border-bottom: 1px solid var(--rule);
 }
 .commitBox textarea {
@@ -988,9 +1005,6 @@
   display: flex;
   align-items: center;
 }
-.changesHead {
-  height: 28px;
-}
 .changesHead > .grow {
   justify-content: flex-start;
   min-height: 24px;
@@ -1005,7 +1019,6 @@
   height: 13px;
 }
 .changeRow {
-  height: 28px;
   border-radius: 7px;
   transition: background-color var(--quick);
 }
@@ -1017,7 +1030,8 @@
 }
 .changeRow > .grow {
   justify-content: flex-start;
-  min-height: 28px;
+  height: 100%;
+  min-height: 0;
   gap: 8px;
   padding: 0 8px;
   text-align: left;
@@ -1080,6 +1094,7 @@
 }
 .historyList button {
   justify-content: flex-start;
+  min-height: max(24px, calc(30px * var(--dense, 1)));
   gap: 10px;
   text-align: left;
 }
@@ -1224,8 +1239,8 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  margin: 14px 0;
-  padding: 11px 13px;
+  margin: calc(14px * var(--dense, 1)) 0;
+  padding: calc(11px * var(--dense, 1)) calc(13px * var(--dense, 1));
   border-radius: 12px;
   background: var(--well);
 }
@@ -1244,7 +1259,7 @@
   display: flex;
   align-items: center;
   gap: 9px;
-  min-height: 32px;
+  min-height: max(24px, calc(32px * var(--dense, 1)));
   padding: 0 6px;
   border-radius: 8px;
 }
@@ -1303,7 +1318,7 @@
   gap: 1px;
   justify-content: stretch;
   min-width: 0;
-  padding: 8px 12px;
+  padding: calc(8px * var(--dense, 1)) 12px;
   text-align: left;
   line-height: 1.6;
 }
@@ -1383,7 +1398,7 @@
 
 /* What one request changed: a card in the conversation and the same list beside its diff. */
 .turnCard {
-  margin: 2px 0 20px;
+  margin: 2px 0 calc(20px * var(--dense, 1));
   border-radius: 13px;
   background: var(--raised);
   box-shadow: 0 0 0 1px var(--rule);
@@ -1393,7 +1408,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 40px;
+  min-height: max(24px, calc(40px * var(--dense, 1)));
   padding: 0 6px 0 13px;
   font-size: 0.93rem;
 }
@@ -1427,7 +1442,7 @@
   justify-content: flex-start;
   gap: 8px;
   width: 100%;
-  min-height: 29px;
+  min-height: max(24px, calc(29px * var(--dense, 1)));
   padding: 0 9px;
   border-radius: 8px;
   text-align: left;
@@ -1936,7 +1951,7 @@
   justify-content: flex-start;
   gap: 10px;
   width: 100%;
-  min-height: 28px;
+  min-height: max(24px, calc(28px * var(--dense, 1)));
   padding: 0 8px;
   border-radius: 6px;
   text-align: left;

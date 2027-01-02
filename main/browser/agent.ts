@@ -67,7 +67,7 @@ export function agentPages(desk: {
 
   async function begin(site: Site) {
     if (!shared(site)) throw Error(missing(site.page))
-    if (site.hand === 'held' || site.looking) throw Error('Held')
+    if (site.hand === 'held' || site.looking || site.noting) throw Error('Held')
     const entry = first(site)
     const driver = driverOf(entry, site.used)
     await driver.take()

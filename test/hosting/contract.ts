@@ -354,11 +354,16 @@ async function verify(onboard = false) {
                   home + '/public',
                   home + '/public/index.php'
                 ],
-                { env: { ...process.env, PGPORT: databasePort }, stdio: 'ignore' }
+                {
+                  env: { ...process.env, SHIKAKI_CLI_PATH: '', SHIKAKI_TEST_AI: '1', PGPORT: databasePort },
+                  stdio: 'ignore'
+                }
               )
             : spawn(process.execPath, ['dist/server/index.js'], {
                 env: {
                   ...process.env,
+                  SHIKAKI_CLI_PATH: '',
+                  SHIKAKI_TEST_AI: '1',
                   PORT: String(port),
                   SHIKAKI_BIND: '127.0.0.1',
                   SHIKAKI_CONFIG: file,

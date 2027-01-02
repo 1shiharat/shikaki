@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { choices } from '../storage/choices'
+import { keepOffer } from '../storage/choices'
 import type {
   AgentOptions,
   AgentResult,
@@ -9,8 +9,9 @@ import type {
   Events,
   Thread
 } from '../../shared/model'
+import { countsFor } from '../../shared/aiAccounts'
 import { least, type Access } from '../../shared/catalog'
-import { readable, type Received } from '../../core/bots/handoff'
+import type { Received } from '../../core/bots/handoff'
 import type { Store } from '../context'
 import { accessOf } from '../policy/access'
 import {
@@ -24,7 +25,9 @@ import {
   traitKey,
   unsent
 } from './approved'
+import { skillsIn, withNames } from '../../core/text/attached'
 import { forkKey } from './past'
+import { recall } from './recall'
 import { agent } from '../agents/agents.js'
 export type RunPolicy = {
   accountKind?: (typeof import('../../shared/aiAccounts').kinds)[number]
@@ -58,6 +61,29 @@ type Task = RunPolicy & {
   /** Nobody asked for it: the agent went on by itself. */
   own?: Cause
 }
+/**
+ * What holds an answer besides the access chosen for its conversation. It is decided once for each of them,
+ * and whoever wants to know whether somebody watches asks here: the access as well as every single tool.
+ */
+export type Bounds = {
+  /** It began by itself, or belongs to something that did, however many bots passed it on. */
+  alone: boolean
+  /** The most it may do. */
+  access: Access
+  /** Something from outside began it. */
+  sealed?: boolean
+  /** A bot makes its rounds, or puts its memory in order. */
+  look?: boolean
+  tidy?: boolean
+  /** The request all of it belongs to. */
+  task?: number
+}
+/** Without bots there are only schedules, and those read. */
+const plain = ({ id, job, act }: Pick<Task, 'id' | 'job' | 'act'>): Bounds => ({
+  alone: !!job,
+  access: job && !act ? 'read' : 'full',
+  task: id
+})
 export type Completion = {
   task: Task
   t: Thread
@@ -87,10 +113,10 @@ type Hooks = {
         /** The line says everything, and the person wrote nothing. */
         said: boolean
         opening: string
-        /** The most it may do. */
-        access?: Access
       }
     | undefined
+  /** What holds a request, wherever it came from. */
+  bounds?: (task: Pick<Task, 'id' | 'sid' | 'job' | 'cause'>) => Bounds
   /** Whether the conversation may not go on now. What waits stays in its queue. */
   rests?: (sid: number) => boolean
   /**
@@ -102,12 +128,18 @@ type Hooks = {
     own: <T>(change: () => T) => T,
     task: RunPolicy,
     desk: import('../browser/tools').Desk,
-    errand?: { event?: string; look: boolean; tidy: boolean; act?: boolean }
+    bounds: Bounds
   ) => { sets: AgentTools[]; needed: boolean }
   /** Servers of tools that the person gives to every agent. */
   servers?: () => AgentOptions['servers']
   /** An answer is over, and nothing of it may go on in the pages. */
   left?: (sid: number) => void
+  /** The person would rather not send it without its pictures, so its files are theirs again. */
+  refused?: (sid: number, files: Attachment[]) => void
+  /** Puts what skills say in the place of their names. Fails when the rules no longer allow one of them. */
+  skills?: (t: Thread, files: Attachment[], body: string) => Attachment[]
+  /** The folder those skills lie in. */
+  given?: string
   config?: AgentOptions['config']
   plugin?: AgentOptions['plugin']
   /** Agents that stay with their conversations, and whether one has something to say by itself. */
@@ -117,16 +149,21 @@ type Hooks = {
   >
 }
 /** A request the way the conversation keeps it, with the names of what came along. */
-function written({ body, files }: Task) {
-  const names = (JSON.parse(files) as Attachment[]).map((f) => f.name).join(' · ')
-  return names ? body + '\n📎 ' + names : body
+const written = ({ body, files }: Task) => {
+  const list = JSON.parse(files) as Attachment[]
+  return [withNames(body, list), null, skillsIn(list)] as const
 }
-/** What passed between this conversation and another one, for an agent that has to begin again. */
-function passage({ role, body }: { role: string; body: string }) {
-  if (role === 'handoff') return '(a bot was asked here) ' + readable(body).slice(-4000)
-  const x = JSON.parse(body) as Received
-  return x.kind === 'back' ? `(the bot “${x.name}” answered) ${x.text.slice(-6000)}` : `(told) ${x.text}`
+/** What the app itself refuses is kept as a key, and told in the language of the person. */
+const said: Record<string, string | undefined> = {
+  Policy: 'policyError',
+  'The skills are too long for this AI.': 'skillTooLong'
 }
+/** What a record says about the skill of a request. */
+const skillOf = (files: string) =>
+  skillsIn(JSON.parse(files) as Attachment[])
+    .slice(0, 1)
+    .map((x) => x.name + '@' + x.version)
+    .join()
 function runner(s: Store, events: Events, hooks: Hooks = {}) {
   const active = new Map<number, AbortController>(),
     started = new Map<number, number>(),
@@ -139,6 +176,9 @@ function runner(s: Store, events: Events, hooks: Hooks = {}) {
   const breaks = new Map<number, () => void>()
   /** Requests the agent was told about, but has not read yet. They stay in the queue until then. */
   const steered = new Map<number, string>()
+  /** The request each conversation worked on last. What an agent does by itself after it still belongs to it. */
+  const latest = new Map<number, Task>()
+  const boundsOf = (task: Task) => hooks.bounds?.(task) ?? plain(task)
   function spent(sid: number, remote: string) {
     const known = s.load('spent:' + sid, z.object({ remote: z.string(), total: z.number() }).optional())
     if (known) return known.remote === remote ? known.total : undefined
@@ -177,14 +217,20 @@ function runner(s: Store, events: Events, hooks: Hooks = {}) {
     const read = readers.get(sid)
     if (!read || !hooks.live) return false
     const task = s.get<Task>('select * from tasks where id=?', id)
+    let files = JSON.parse(task.files) as Attachment[]
+    // An answer is held to what its own request may do. One that may do less has to wait for its turn.
+    const { alone, access } = boundsOf(task)
+    if (alone || access !== 'full') return false
     try {
-      hooks.guard?.(s.thread(sid), task)
+      const t = s.thread(sid)
+      hooks.guard?.(t, task)
+      files = hooks.skills?.(t, files, task.body) ?? files
     } catch {
       return false
     }
     const key = hooks.live.steer(sid, {
       body: task.body,
-      files: JSON.parse(task.files),
+      files,
       read: () => read(task)
     })
     if (key) steered.set(id, key)
@@ -269,7 +315,7 @@ function runner(s: Store, events: Events, hooks: Hooks = {}) {
       t = s.thread(sid),
       started = Date.now()
     if (t.provider === 'offline') t.model = require('../agents/offline.js').modelId
-    const previous = s.history(sid, undefined, 16)
+    const previous = recall(s, sid)
     const errand = hooks.errand?.(task)
     if (errand) {
       task.act = errand.act
@@ -277,9 +323,10 @@ function runner(s: Store, events: Events, hooks: Hooks = {}) {
       t.remote = null
     }
     const passed = task.own ? undefined : hooks.passed?.(task)
-    /** Who only passes something on cannot allow more than it may do itself. */
-    const granted = (access: Access = accessOf(s, t)) =>
-      passed?.access ? least(access, passed.access) : access
+    const source = (task.own && latest.get(sid)) || task
+    latest.set(sid, source)
+    const bounds = boundsOf(source)
+    const granted = (access: Access = accessOf(s, t)) => least(access, bounds.access)
     let first = 0
     let account: ReturnType<NonNullable<Hooks['prepare']>> | undefined
     let over = false
@@ -301,11 +348,12 @@ function runner(s: Store, events: Events, hooks: Hooks = {}) {
       )
       if (passed) first = Number(s.add(sid, 'handed', JSON.stringify(passed.line)))
       if (errand) first = Number(s.add(sid, 'cause', errand.line))
-      else if (!passed?.said) first = Number(s.add(sid, 'user', written(task)))
+      else if (!passed?.said) first = Number(s.add(sid, 'user', ...written(task)))
     })
     events('refresh', sid)
     let pending = '',
       message = 0,
+      last = 0,
       reply = '',
       result: AgentResult = {},
       state = 'done',
@@ -315,7 +363,7 @@ function runner(s: Store, events: Events, hooks: Hooks = {}) {
       timer = undefined
       if (!pending) return
       if (!message) {
-        message = s.add(sid, 'assistant', pending, t.provider)
+        message = last = Number(s.add(sid, 'assistant', pending, t.provider))
         events('refresh', sid)
       } else {
         s.run('update messages set body=body||? where id=?', pending, message)
@@ -323,21 +371,28 @@ function runner(s: Store, events: Events, hooks: Hooks = {}) {
       }
       pending = ''
     }
+    /** Writes down what the answer used, with the last thing it said. */
+    function counted() {
+      if (!last || !result.usage) return
+      const usage = require('../agents/usage.js').tokens(result.usage)
+      s.run('update messages set usage=? where id=?', JSON.stringify(usage), last)
+    }
     breaks.set(sid, () => {
       flush()
       message = 0
     })
     const tools = new Map<string, { row: number; start: number; item: Record<string, unknown> }>()
     /** The person added something, and the answer goes on below it. */
-    function added(task: Task) {
+    function added(more: Task) {
       if (over || signal.aborted) return
+      task.skill ||= skillOf(more.files)
       flush()
       message = 0
       s.transaction(() => {
-        s.add(sid, 'added', written(task))
-        s.run("update tasks set state='done', files='[]' where id=?", task.id)
+        s.add(sid, 'added', ...written(more))
+        s.run("update tasks set state='done', files='[]' where id=?", more.id)
       })
-      steered.delete(task.id)
+      steered.delete(more.id)
       events('refresh', sid)
     }
     /** Notes on a running step how the person answered its request. */
@@ -432,25 +487,17 @@ function runner(s: Store, events: Events, hooks: Hooks = {}) {
         throw Error('Scheduled provider changed')
       hooks.resolveProfile?.(t)
       hooks.guard?.(t, task)
+      const sent = JSON.parse(task.files) as Attachment[]
+      const given = hooks.skills?.(t, sent, task.body) ?? sent
+      task.skill = skillOf(task.files)
       // Nothing that came from outside gets hold of a connected service.
-      task.sealed = !!errand?.event
+      task.sealed = !!bounds.sealed
       task.isolated ||= task.sealed
       account = hooks.prepare?.(t, first)
       task.accountKind = account?.kind
       const context = previous
-        .filter(
-          (m) =>
-            !['woke', 'compacted', 'goal', 'lapsed', 'own'].includes(m.role) && m.id >= (account?.floor ?? 0)
-        )
-        .map((m) =>
-          m.role === 'cause'
-            ? 'user: ' + JSON.parse(m.body).body + '\n'
-            : m.role === 'handed' || m.role === 'handoff'
-              ? passage(m) + '\n'
-              : m.role === 'quiet'
-                ? 'assistant: (nothing the person had to know) ' + m.body.slice(-2000) + '\n'
-                : (m.role === 'added' ? 'user' : m.role) + ': ' + m.body.slice(-8000) + '\n'
-        )
+        .filter((m) => m.id >= (account?.floor ?? 0))
+        .map((m) => m.text)
         .join('')
       const chosenNow = () => s.load(chosenKey(sid, t.provider), chosenTraits)
       const chosen = chosenNow()
@@ -473,7 +520,7 @@ function runner(s: Store, events: Events, hooks: Hooks = {}) {
           access: () => (access === 'read' || chosenNow().mode === 'plan' ? 'read' : granted()),
           free: () => unasked()
         },
-        errand
+        bounds
       )
       let tools = offered?.sets[0]
       // Codex keeps the tools a conversation began with. Others are only there in a new one.
@@ -502,10 +549,14 @@ function runner(s: Store, events: Events, hooks: Hooks = {}) {
       const show = (kind: string, value: unknown, options?: string[], withdrawn?: AbortSignal) =>
         new Promise((resolve) => {
           if (signal.aborted || withdrawn?.aborted || over) return resolve(null)
-          const card = value && typeof value === 'object' ? (value as { name?: unknown; page?: unknown }) : {}
+          const card =
+            value && typeof value === 'object'
+              ? (value as { name?: unknown; page?: unknown; pictures?: unknown })
+              : {}
           const plan = card.name === 'ExitPlanMode'
-          // Whether a page is given back is for the person alone, also when everything else is allowed.
-          const own = plan || !!(card.page && (card.page as { kind?: unknown }).kind === 'held')
+          // Whether a page is given back or pictures stay out is for the person alone, whatever else is allowed.
+          const own =
+            plan || !!card.pictures || !!(card.page && (card.page as { kind?: unknown }).kind === 'held')
           if (kind === 'permission' && !own && unasked()) {
             mark(value, 'allow')
             return resolve(0)
@@ -540,12 +591,11 @@ function runner(s: Store, events: Events, hooks: Hooks = {}) {
       // Remembering what a request changed must never decide whether it runs.
       afterTurn = await hooks.turn?.(t, first).catch(() => undefined)
       signal.throwIfAborted()
-      const access: Access =
-        s.read('tutorial:' + sid) || (task.job && !task.act) || task.review ? 'read' : granted()
+      const access: Access = s.read('tutorial:' + sid) || task.review ? 'read' : granted()
       if (!task.job && !task.review) readers.set(sid, added)
       result = await (hooks.execute || agent)({
         ask,
-        scheduled: !!task.job && !task.act,
+        scheduled: !!source.job && bounds.access === 'read',
         access,
         follow: (change) => followers.set(sid, (access) => change(granted(access))),
         isolated: task.isolated,
@@ -563,6 +613,7 @@ function runner(s: Store, events: Events, hooks: Hooks = {}) {
           t.remote = remote
           if (total !== undefined) s.set('spent:' + sid, { remote, total })
         },
+        used: (usage) => void (result = { ...result, usage }),
         live: { sid, own: !!task.own },
         goal: hooks.goal?.(sid),
         // Rounds toward a goal follow each other without a gap, so that what waits has to join one.
@@ -578,16 +629,9 @@ function runner(s: Store, events: Events, hooks: Hooks = {}) {
         approve: (rules) =>
           s.set(ruleKey(sid), [...new Set([...s.load(ruleKey(sid), approvedRules), ...rules])].slice(-200)),
         commands: (list) => s.set(commandKey(t.root, t.provider), list),
-        offer: ({ traits, models, efforts }) => {
-          if (traits) s.set(traitKey(t.root, t.provider), traits)
-          if (models?.length) s.set('models', { ...s.load('models', choices), [t.provider]: models })
-          if (!efforts) return
-          const known = Object.entries(s.load('efforts', choices)).filter(
-            ([key]) => key.split(':')[0] !== t.provider
-          )
-          for (const [model, steps] of Object.entries(efforts))
-            known.push([t.provider + (model && ':' + model), steps])
-          s.set('efforts', Object.fromEntries(known))
+        offer: (told) => {
+          if (told.traits) s.set(traitKey(t.root, t.provider), told.traits)
+          keepOffer(s, t.provider, told)
         },
         chosen,
         tools,
@@ -605,10 +649,11 @@ function runner(s: Store, events: Events, hooks: Hooks = {}) {
         emit,
         signal,
         images: [],
-        files: JSON.parse(task.files),
+        files: given,
+        given: hooks.given,
         env: account?.env,
         limits: (items) => {
-          task.limited = items.some((item) => item.blocked)
+          task.limited = items.some((x) => x.refused || (x.blocked && countsFor(x, t.model)))
           account?.limits(items)
         },
         config: account?.config ?? (hooks.config || (() => ({}))),
@@ -622,10 +667,7 @@ function runner(s: Store, events: Events, hooks: Hooks = {}) {
       if (result.remote) s.run('update threads set remote=? where id=?', result.remote, sid)
       premise?.settle(result.remote ?? t.remote, compacted)
       flush()
-      if (message && result.usage) {
-        const usage = require('../agents/usage.js').tokens(result.usage)
-        s.run('update messages set usage=? where id=?', JSON.stringify(usage), message)
-      }
+      counted()
       if (!reply && !message && !compacted && !noted) {
         if (!task.own) s.add(sid, 'empty', '')
         // It only had a question, or nothing worth a line.
@@ -644,17 +686,13 @@ function runner(s: Store, events: Events, hooks: Hooks = {}) {
       state = signal.aborted || storageFailure ? 'interrupted' : 'failed'
       if (storageFailure) events('storageError')
       flush()
-      s.add(
-        sid,
-        state,
-        signal.aborted
-          ? ''
-          : e instanceof Error
-            ? e.message === 'Policy'
-              ? 'policyError'
-              : e.message
-            : String(e)
-      )
+      counted()
+      if (e instanceof Error && e.message === 'Images')
+        hooks.refused?.(
+          sid,
+          (JSON.parse(task.files) as Attachment[]).filter((x) => !x.skill)
+        )
+      s.add(sid, state, signal.aborted ? '' : e instanceof Error ? (said[e.message] ?? e.message) : String(e))
     } finally {
       clearTimeout(timer)
       over = true

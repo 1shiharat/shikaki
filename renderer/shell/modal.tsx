@@ -13,6 +13,10 @@ export function Modal({
   close,
   busy,
   wide,
+  large,
+  aside,
+  kept,
+  held,
   id,
   children
 }: {
@@ -20,6 +24,14 @@ export function Modal({
   close: () => void
   busy?: boolean
   wide?: boolean
+  /** For work that needs room on both sides. */
+  large?: boolean
+  /** Stands beside the title. */
+  aside?: ReactNode
+  /** What was typed is safe by now, so closing asks nothing. */
+  kept?: boolean
+  /** Something is under way that a click beside the box must not end. */
+  held?: boolean
   id?: string
   children: ReactNode
 }) {
@@ -27,9 +39,14 @@ export function Modal({
   const pressed = useRef(false)
   // Text typed into a form must not vanish because a click landed beside the box.
   const typed = useRef(false)
+  // Fields that are saved by themselves. What they held is safe once they leave the page.
+  const loose = useRef(new Set<HTMLInputElement>())
   const leave = async () => {
     if (busy) return
-    if (typed.current && !(await verify(tr('leaveTyped'), true, tr('leaveIt'), tr('keepWriting'), true)))
+    if (
+      ((!kept && typed.current) || [...loose.current].some((x) => x.isConnected && x.value)) &&
+      !(await verify(tr('leaveTyped'), true, tr('leaveIt'), tr('keepWriting'), true))
+    )
       return
     close()
   }
@@ -37,9 +54,10 @@ export function Modal({
     const from = document.activeElement
     box.current?.showModal()
     // The browser would pick the close button. The first thing to fill in is what people came for.
-    const field = box.current?.querySelector<HTMLElement>(
+    const fields = box.current?.querySelectorAll<HTMLElement>(
       '.modalBox > :not(header) :is(textarea, select, input:not([type="checkbox"], [type="radio"], [type="file"], [type="search"])):enabled'
     )
+    const field = [...(fields ?? [])].find((x) => !x.closest('[inert]'))
     ;(field ?? box.current)?.focus()
     return () => {
       if (from instanceof HTMLElement && from.isConnected) from.focus()
@@ -49,32 +67,39 @@ export function Modal({
     <dialog
       ref={box}
       tabIndex={-1}
-      className={'modal' + (wide ? ' wide' : '')}
+      className={'modal' + (wide ? ' wide' : large ? ' large' : '')}
       aria-label={title}
       data-id={id}
       onCancel={(e) => {
         e.preventDefault()
-        void leave()
+        // Another window on top of this one closes alone.
+        if (e.target === e.currentTarget) void leave()
       }}
       onInput={(e) => {
         const box = e.target
-        if (
+        if (box instanceof HTMLInputElement && box.matches('[form], [data-loose]')) loose.current.add(box)
+        else if (
           box instanceof HTMLTextAreaElement ||
           (box instanceof HTMLInputElement && ['text', 'password', 'email', 'url'].includes(box.type))
         )
           typed.current = !!box.form && !!box.value
+      }}
+      onMouseDown={(e) => {
+        // The button to end it keeps the focus.
+        if (held && e.target === e.currentTarget) e.preventDefault()
       }}
       onPointerDown={(e) => {
         pressed.current = e.target === e.currentTarget
       }}
       onClick={(e) => {
         // Releasing a text selection outside the box must not close it.
-        if (e.target === e.currentTarget && pressed.current) void leave()
+        if (!held && e.target === e.currentTarget && pressed.current) void leave()
       }}
     >
       <div className="modalBox">
         <header>
           <h2>{title}</h2>
+          {aside}
           <button className="iconButton" title={tr('close')} disabled={busy} onClick={leave}>
             <X />
           </button>

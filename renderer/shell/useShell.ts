@@ -33,10 +33,10 @@ export function useShell() {
     return saved ? Math.max(sidebarLimits.min, Math.min(sidebarLimits.max, saved)) : sidebarLimits.initial
   })
   const origin = useRef<HTMLElement | null>(null)
-  async function navigate(name: Page | '', section = 'theme', provider = '') {
+  /** `renew` is for what starts the page over, even where it is open already. */
+  async function navigate(name: Page | '', section = 'theme', provider = '', renew = false) {
     if (
-      page.name &&
-      (name !== page.name || (name === 'org' && section !== page.section)) &&
+      (renew || (page.name && (name !== page.name || (name === 'org' && section !== page.section)))) &&
       hasUnsentChanges() &&
       !(await verify(tr('discard'), true, tr('discardEdits'), tr('cancelChoice'), true))
     )

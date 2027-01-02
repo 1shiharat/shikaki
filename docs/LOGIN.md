@@ -1,6 +1,6 @@
 # 組織のログイン / Organization sign-in
 
-個人で使う場合はこの設定もサーバーも不要です。チームには [HTTPS の Gateway](HOSTING.md) を用意してください。Node 版と PHP 版の手順は共通です。PostgreSQL と Supabase の直結は管理者1人用で、会社のログインを強制できません。
+個人で使う場合はこの設定もサーバーも不要です。チームには [HTTPS の Gateway](HOSTING.md) を用意してください。Node 版と PHP 版の手順は共通です。PostgreSQL の直結は管理者 1 人用です。Supabase は招待リンクで複数人が使えます。どちらも会社のログインは強制できません。
 
 **実物では未確認です。** Google、Microsoft、その他の発行元は模擬の相手で試験しました。実際のアカウント、管理画面、レンタルサーバーには接続していません。
 
@@ -100,7 +100,7 @@ PHP 8.2 以上、curl、OpenSSL、Sodium が必要です。接続ファイルと
 
 ## Setup in English
 
-Personal use requires no sign-in or server. Direct PostgreSQL and Supabase connections are for a single administrator and cannot enforce sign-in. Use an [HTTPS Gateway](HOSTING.md) for a team. The instructions apply to both PHP and Node. **Only simulated issuers and local servers were tested. Live services, registration consoles and hosting providers remain unverified.**
+Personal use requires no sign-in or server. Direct PostgreSQL is for a single administrator. Supabase takes several people through invite links. Neither can enforce company sign-in, which needs an [HTTPS Gateway](HOSTING.md). The instructions apply to both PHP and Node. **Only simulated issuers and local servers were tested. Live services, registration consoles and hosting providers remain unverified.**
 
 1. Choose **Join an organization**, then the operator path. Register the owner using the installation code. For PHP, redeem the initial owner invitation within one hour. Open a folder and choose **Organization sign-in**. Later, open **Manage sign-in, approvals and devices** in the organization panel.
 2. Choose the provider and copy the displayed HTTPS return address ending in `/signed-in`. Until sign-in is required, an invitation alone can grant access.

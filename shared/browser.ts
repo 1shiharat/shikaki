@@ -11,7 +11,8 @@ export type SitePowers = { origin: string; powers: Partial<Record<Power, Verdict
 /** Where a page stands. A conversation has several, told apart by a number. */
 export type PageAt = { sid: number; page: number }
 /** Where looks are changed: on a page of the browser, or on a file that is shown the way it looks. */
-export type LookAt = { sid: number; page?: number; paper?: number }
+/** `round` counts how often a file was shown anew. */
+export type LookAt = { sid: number; page?: number; paper?: number; round?: number }
 export type PageState = PageAt & {
   /** Which of the sizes side by side it is. The others only tell whether they load. */
   frame: number
@@ -38,6 +39,8 @@ export type PageState = PageAt & {
   secret?: boolean
   /** How many different errors it wrote down since it loaded. */
   errors?: number
+  /** The person writes notes on it, or on a picture of it. */
+  noting?: import('./notes').NoteMode
 }
 /** One error of a page, how often it came and where from. */
 export type PageTrouble = { text: string; at: string; times: number }

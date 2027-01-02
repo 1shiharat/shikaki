@@ -62,7 +62,7 @@
   background: var(--faint);
   vertical-align: 1px;
 }
-.readiness[data-state='readyAI']::before {
+.readiness:is([data-state='readyAI'], [data-state='foundAI'])::before {
   background: var(--good);
 }
 .readiness:is([data-state='loginAI'], [data-state='oldAI'])::before {
@@ -81,13 +81,13 @@
 }
 .accountList {
   display: grid;
-  gap: 12px;
+  gap: calc(10px * var(--dense, 1));
 }
 .accountCard {
   display: grid;
-  gap: 14px;
-  padding: 16px;
-  border-radius: 16px;
+  gap: calc(10px * var(--dense, 1));
+  padding: calc(12px * var(--dense, 1)) calc(14px * var(--dense, 1));
+  border-radius: 14px;
   background: var(--raised);
   box-shadow: 0 0 0 1px var(--rule);
   transition: box-shadow 0.2s;
@@ -119,17 +119,24 @@
 .tintAvatar {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 30px;
+  height: 30px;
   flex: none;
   border-radius: 50%;
   font-weight: 650;
   color: #fff;
   background: linear-gradient(140deg, color-mix(in oklab, var(--tint) 82%, #fff), var(--tint));
 }
+.tintAvatar[data-usual='true'] {
+  color: var(--fg);
+  background: var(--hover);
+}
 .tintAvatar svg {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
+}
+.tintAvatar [data-initials] {
+  font-size: 0.72rem;
 }
 .settingIcon:has(> .tintAvatar) {
   background: none;
@@ -159,7 +166,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 10px 10px 14px;
+  padding: calc(10px * var(--dense, 1)) 10px calc(10px * var(--dense, 1)) 14px;
   border-radius: 11px;
   font-size: 0.93rem;
   color: var(--fg);
@@ -171,69 +178,199 @@
   background: none;
   overflow-wrap: anywhere;
 }
-.usage {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+/* More than one line, so that no button appears where the one before it was pressed. */
+.nextStep[data-tall] {
+  flex-direction: column;
+  align-items: flex-start;
   gap: 8px;
-  margin: 0;
+  padding: 12px 14px;
 }
-.usage > div {
-  padding: 10px 12px;
-  border-radius: 11px;
-  background: var(--well);
+.nextStep[data-tall] > :first-child {
+  flex: none;
+  line-height: 30px;
 }
-.usage dt {
-  font-size: 0.82rem;
+.nextStep code {
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+.nextStep[data-tall] > button {
+  margin-left: -11px;
+}
+.nextStep > div:not(.loginWays) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.loginWays {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  padding-top: 8px;
+  border-top: 1px solid var(--rule);
+}
+.loginWays > * {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+.loginWays small {
+  flex: 0 0 12em;
   color: var(--sub);
 }
-.usage dd {
-  margin: 1px 0;
-  font-size: 0.82rem;
-  color: var(--sub);
+.loginWays input {
+  flex: 1 1 160px;
 }
-.usage dd b {
-  font-size: 1.36rem;
-  font-weight: 640;
-  letter-spacing: -0.02em;
-  color: var(--fg);
+:is(.accountCard, [data-ai]):focus {
+  outline: none;
 }
-.usage [data-empty='true'] :is(dd b, small) {
+[data-ai] > .nextStep {
+  margin: 0 16px 14px 62px;
+}
+[data-ai] .iconButton[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
+}
+.accountCard > footer {
+  display: flex;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 22px;
   color: var(--faint);
+}
+.accountCard > footer > small:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.accountCard > footer small {
+  color: var(--sub);
+}
+.accountCard > footer .iconButton {
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  margin-right: -4px;
+}
+.accountCard > footer svg {
+  width: 12px;
+  height: 12px;
+}
+.accountCard > footer [data-busy='true'] svg {
+  animation: turn 0.9s linear infinite;
 }
 .limits {
   display: grid;
-  gap: 9px;
+  gap: calc(10px * var(--dense, 1));
+  container-type: inline-size;
 }
+.limits:empty {
+  display: none;
+}
+.limits h4 {
+  margin: 0 0 1px;
+  font-size: 0.82rem;
+  font-weight: 560;
+  color: var(--sub);
+}
+.limits p {
+  margin: 0;
+  font-size: 0.89rem;
+  color: var(--sub);
+}
+/* Fixed widths, so that the columns of every card stand below each other. */
 .limit {
+  --level: color-mix(in oklab, var(--accent) 72%, var(--sub));
   display: grid;
-  grid-template-columns: 1fr auto auto;
-  align-items: baseline;
-  gap: 5px 10px;
+  grid-template-columns: minmax(0, 15em) minmax(40px, 1fr) 6.4em 10.5em;
+  align-items: center;
+  gap: 0 12px;
+  min-height: calc(24px * var(--dense, 1));
   font-size: 0.89rem;
 }
-.limit b {
-  font-weight: 600;
+.limit[data-level='less'] {
+  --level: var(--warn);
 }
-.limit[data-low='true'] b {
-  color: var(--warn);
+.limit:is([data-level='few'], [data-level='none']) {
+  --level: var(--bad);
+}
+.limit > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.limit em {
+  margin-left: 8px;
+  font-size: 0.82rem;
+  font-style: normal;
+  font-weight: 560;
+  color: var(--level);
+  white-space: nowrap;
+}
+.limit > b {
+  font-weight: 560;
+  text-align: right;
+  white-space: nowrap;
+}
+.limit[data-level] > b {
+  color: var(--level);
+}
+.limit > small {
+  color: var(--faint);
+  text-align: right;
 }
 .limit > i {
-  grid-column: 1 / -1;
-  grid-row: 2;
-  height: 5px;
+  height: 4px;
   overflow: hidden;
-  border-radius: 3px;
+  border-radius: 2px;
   background: var(--hover);
 }
 .limit > i > i {
   display: block;
   height: 100%;
-  border-radius: 3px;
-  background: var(--accent);
+  border-radius: 2px;
+  background: var(--level);
   transition: width 0.5s var(--out);
 }
-.limit[data-low='true'] > i > i {
-  background: #e8892b;
+.limit[data-past='true'] > i {
+  visibility: hidden;
+}
+.limit[data-past='true'] > b {
+  font-weight: 400;
+  color: var(--faint);
+}
+@container (max-width: 520px) {
+  .limit {
+    grid-template-columns: minmax(0, 1fr) minmax(40px, 0.8fr) 5.6em;
+    padding: 2px 0;
+  }
+  .limit > small {
+    grid-column: 1 / -1;
+    text-align: left;
+  }
+  .limit > small:empty {
+    display: none;
+  }
+}
+.limitWait .limit > :is(span, b, small) {
+  height: 9px;
+  border-radius: 5px;
+  background: var(--hover);
+}
+.limitWait .limit > span {
+  width: 60%;
+}
+.limitWait {
+  animation: breathe 1s ease-in-out infinite alternate;
+}
+.limitTrouble {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 0.89rem;
+  color: var(--sub);
+}
+.limitTrouble code {
+  user-select: text;
 }
 
 .ai-alert {
@@ -281,7 +418,7 @@
 }
 .addCard > button {
   width: 100%;
-  min-height: 52px;
+  min-height: max(24px, calc(52px * var(--dense, 1)));
   justify-content: center;
   border-radius: 15px;
   color: var(--sub);
@@ -293,11 +430,11 @@
 .addCard form,
 .providerForm {
   display: grid;
-  gap: 14px;
-  padding: 16px;
+  gap: calc(14px * var(--dense, 1));
+  padding: calc(16px * var(--dense, 1));
 }
 .providerForm {
-  margin: 0 16px 16px 64px;
+  margin: 0 16px calc(16px * var(--dense, 1)) 64px;
   border-radius: 12px;
   background: var(--well);
 }
@@ -420,8 +557,8 @@
 
 .providerPicks {
   display: grid;
-  gap: 9px;
-  padding: 13px 16px 16px;
+  gap: calc(9px * var(--dense, 1));
+  padding: calc(13px * var(--dense, 1)) 16px calc(16px * var(--dense, 1));
 }
 .providerPicks button {
   gap: 7px;
@@ -480,8 +617,8 @@
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: 34px;
-  padding: 4px 10px;
+  min-height: max(24px, calc(34px * var(--dense, 1)));
+  padding: calc(4px * var(--dense, 1)) 10px;
   border-radius: 8px;
   text-align: left;
   cursor: pointer;
@@ -516,7 +653,8 @@
   font-size: 0.89rem;
 }
 
-:is(.picklist, .choices, .pastMain, .bringList, .manyBar, .pickAll, .gatherList) input[type='checkbox'] {
+:is(.picklist, .choices, .pastMain, .bringList, .manyBar, .pickAll, .gatherList, .foundList)
+  input[type='checkbox'] {
   display: grid;
   place-items: center;
   width: 17px;
@@ -527,7 +665,7 @@
   background: none;
   box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--fg) 26%, transparent);
 }
-:is(.picklist, .choices, .pastMain, .bringList, .manyBar, .pickAll, .gatherList)
+:is(.picklist, .choices, .pastMain, .bringList, .manyBar, .pickAll, .gatherList, .foundList)
   input[type='checkbox']::before {
   width: 9px;
   height: 5px;
@@ -539,12 +677,12 @@
   transform: translateY(-1px) rotate(-45deg) scale(0);
   transition: transform 0.16s var(--spring);
 }
-:is(.picklist, .choices, .pastMain, .bringList, .manyBar, .pickAll, .gatherList)
+:is(.picklist, .choices, .pastMain, .bringList, .manyBar, .pickAll, .gatherList, .foundList)
   input[type='checkbox']:checked {
   background: var(--accent);
   box-shadow: none;
 }
-:is(.picklist, .choices, .pastMain, .bringList, .manyBar, .pickAll, .gatherList)
+:is(.picklist, .choices, .pastMain, .bringList, .manyBar, .pickAll, .gatherList, .foundList)
   input[type='checkbox']:checked::before {
   transform: translateY(-1px) rotate(-45deg) scale(1);
 }

@@ -52,7 +52,7 @@ They open a window, use a folder of their own and never contact a paid service.
 |`bots`, `rooms`, `crew`, `kept`|Bots, rooms and memory|
 |`phone`, `mobile`, `talk`, `outside`|The phone, voice and what happens outside the window|
 
-`npm run e2e` runs them all and takes long. CI does that, you need not.
+`npm run e2e` runs them all and takes long. The maintainer does that before a release, you need not.
 
 ## Databases
 

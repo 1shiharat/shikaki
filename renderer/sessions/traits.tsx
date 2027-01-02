@@ -1,5 +1,6 @@
 import { ChevronDown, ListChecks, SlidersHorizontal, X } from 'lucide-react'
 import type { Run, Snapshot, Thread, Trait } from '../../shared/model'
+import { sortModes } from '../../shared/modes'
 import { tr } from '../i18n'
 import { openMenu } from '../shell/menu'
 
@@ -63,8 +64,11 @@ export function ModeChip({ snapshot, thread, run }: Props) {
   const { chosen, access } = snapshot
   const trait = snapshot.traits.find((x) => x.id === 'mode')
   const choose = (value: string) => void run('trait', { sid: thread.id, id: 'mode', value })
-  if (thread.provider === 'claude' || thread.provider === 'codex')
-    return chosen.mode === 'plan' && access !== 'read' ? (
+  const { plan, rest } = sortModes(trait?.options ?? [])
+  if (access === 'read') return null
+  // What it asks about is decided next to this, where the person allows things, and nowhere else.
+  if (chosen.mode === 'plan' && (plan || ['claude', 'codex'].includes(thread.provider)))
+    return (
       <button
         className="accessChip modeChip"
         data-id="planOff"
@@ -75,9 +79,10 @@ export function ModeChip({ snapshot, thread, run }: Props) {
         <span>{tr('planFirst')}</span>
         <X />
       </button>
-    ) : null
-  if (!trait || access === 'read') return null
-  const now = trait.options.some((x) => x.value === chosen.mode) ? chosen.mode : (trait.standard ?? '')
+    )
+  if (!trait || rest.length < 2) return null
+  const usual = rest.some((x) => x.value === trait.standard) ? trait.standard! : rest[0].value
+  const now = rest.some((x) => x.value === chosen.mode) ? chosen.mode : usual
   return (
     <button
       className="accessChip"
@@ -87,12 +92,12 @@ export function ModeChip({ snapshot, thread, run }: Props) {
       onClick={(e) =>
         openMenu(
           e,
-          trait.options.map((x) => ({
+          rest.map((x) => ({
             id: 'mode-' + x.value,
             label: x.name || x.value,
             detail: x.help,
             checked: x.value === now,
-            run: () => choose(x.value === trait.standard ? '' : x.value)
+            run: () => choose(x.value === usual ? '' : x.value)
           }))
         )
       }

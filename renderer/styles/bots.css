@@ -157,7 +157,7 @@
 /* The list above the conversations. */
 .bots {
   flex: none;
-  margin: 12px 8px 0;
+  margin: calc(12px * var(--dense, 1)) 8px 0;
 }
 .bots > header {
   display: flex;
@@ -185,7 +185,7 @@
   justify-content: flex-start;
   gap: 6px;
   width: 100%;
-  min-height: 28px;
+  min-height: max(24px, calc(28px * var(--dense, 1)));
   padding: 0 10px;
   font-size: 0.79rem;
   color: var(--faint);
@@ -214,7 +214,7 @@
   display: grid;
   gap: 1px;
   /* Six fit. The others scroll, so that the conversations keep their room. */
-  max-height: min(277px, 38vh);
+  max-height: min(calc(193px + 84px * var(--dense, 1)), 38vh);
   margin: 0;
   padding: 0;
   overflow-y: auto;
@@ -227,7 +227,8 @@
   justify-content: flex-start;
   gap: 9px;
   width: 100%;
-  height: 44px;
+  /* The face keeps its size. */
+  height: calc(30px + 14px * var(--dense, 1));
   padding: 0 7px;
   text-align: left;
   border-radius: 6px;
@@ -564,8 +565,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  min-height: 42px;
-  padding: 6px 0;
+  min-height: max(24px, calc(42px * var(--dense, 1)));
+  padding: calc(6px * var(--dense, 1)) 0;
   font-size: 0.89rem;
 }
 .wayRow + .wayRow {
@@ -574,6 +575,82 @@
 .wayRow > span {
   display: grid;
   min-width: 0;
+}
+.wayRow[hidden] {
+  display: none;
+}
+/* However many AIs there are, each keeps its logo and its name. */
+.wayAI {
+  display: grid;
+  gap: 8px;
+  justify-content: stretch;
+  padding-bottom: 12px;
+}
+.aiGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(132px, 100%), 1fr));
+  gap: 6px;
+}
+.aiGrid button {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 0.87rem;
+  color: var(--sub);
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--rule);
+  transition:
+    color 0.15s,
+    background-color 0.15s,
+    box-shadow 0.15s;
+}
+.aiGrid button:hover {
+  color: var(--fg);
+  background: var(--hover);
+}
+.aiGrid button[aria-checked='true'] {
+  font-weight: 600;
+  color: var(--fg);
+  background: var(--soft);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.aiGrid button > span {
+  flex: 0 1 auto;
+}
+.aiGrid button > small {
+  flex: none;
+  margin-left: auto;
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--faint);
+}
+.aiOthers {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.aiOthers li {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.aiOthers li > span {
+  display: inline-flex;
+  flex: none;
+  gap: 4px;
+  padding-top: 2px;
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+.aiOthers small {
+  color: var(--faint);
 }
 .wayRow small {
   font-size: 0.79rem;
@@ -584,6 +661,33 @@
   flex: none;
   max-width: 56%;
   font-size: 0.86rem;
+}
+/* An id is long, so it takes a line of its own where there is little room. */
+.wayModel {
+  flex-wrap: wrap;
+}
+.wayModel > span {
+  flex: 1 1 140px;
+}
+.wayModel > .row {
+  flex: 1 1 230px;
+}
+.wayModel > .row input {
+  flex: 1;
+  min-width: 0;
+}
+.wayModel > .row button {
+  flex: none;
+  white-space: nowrap;
+}
+.createBot > .modalFoot {
+  flex-wrap: wrap;
+}
+.createBot > .modalFoot p {
+  flex: 1 0 100%;
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--warn);
 }
 .wayRow select[data-access='full'] {
   color: var(--bad);
@@ -700,7 +804,7 @@
 }
 .routineList {
   display: grid;
-  gap: 10px;
+  gap: calc(10px * var(--dense, 1));
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1024,7 +1128,7 @@
 /* What a bot takes care of. */
 .itemSection {
   display: grid;
-  gap: 8px;
+  gap: calc(8px * var(--dense, 1));
 }
 .itemSection > h2 {
   display: flex;
@@ -1218,7 +1322,7 @@
   justify-content: flex-start;
   gap: 10px;
   min-width: 0;
-  min-height: 38px;
+  min-height: max(24px, calc(38px * var(--dense, 1)));
   padding: 0 4px 0 10px;
   font-weight: 400;
 }
@@ -1298,7 +1402,7 @@
 
 /* All bots on one page. */
 .todayLink .botRow {
-  height: 32px;
+  height: calc(18px + 14px * var(--dense, 1));
   font-size: 0.89rem;
 }
 .todayLink .botRow > svg {
@@ -1323,7 +1427,7 @@
   align-items: center;
   gap: 6px;
   width: 100%;
-  min-height: 50px;
+  min-height: max(24px, calc(50px * var(--dense, 1)));
   border-radius: 14px;
   background: var(--raised);
   box-shadow: 0 0 0 1px var(--rule);
@@ -1332,13 +1436,13 @@ button.todayTalk,
 .todayTalk > button:first-child {
   justify-content: flex-start;
   gap: 12px;
-  padding: 6px 14px;
+  padding: calc(6px * var(--dense, 1)) 14px;
   text-align: left;
 }
 .todayTalk > button:first-child {
   flex: 1;
   min-width: 0;
-  min-height: 50px;
+  min-height: max(24px, calc(50px * var(--dense, 1)));
   border-radius: 14px;
 }
 .todayTalk > .iconButton {

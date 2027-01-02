@@ -3,6 +3,7 @@ import { release, type Release } from '../../core/playbooks/library'
 import { rules, type Issue, type Layer } from '../../core/policy/rules'
 import { kinds as accountKinds, storedAccount } from '../../shared/aiAccounts'
 import { apis } from '../../shared/apis'
+import { ability } from '../../shared/abilities'
 import { commands, unrestricted, type Access } from '../../shared/catalog'
 import { gateCodes, type Gate, type Thread } from '../../shared/model'
 import type { Store } from '../context'
@@ -182,7 +183,9 @@ export function assessGate(
     }
   }
   const uncontrolled = !!task.terminal || unrestricted(t.provider)
-  if (uncontrolled && task.job) {
+  // Some of these can be held to reading, and then they only need what the rules say about such programs.
+  const loose = uncontrolled && (!!task.terminal || !ability(t.provider).reads)
+  if (uncontrolled && task.job && (loose || task.act)) {
     fail(Error('CLI cannot run scheduled tasks without read-only isolation'))
     add('cli')
   }
@@ -217,14 +220,14 @@ export function assessGate(
     review = decision.approvals.includes('write')
     if (uncontrolled && !decision.allowed)
       fail(Error('CLI requires write access · ' + decision.conflicts.join(', ')))
-    if (uncontrolled && !task.terminal && !enabled) fail(Error('CLI requires write access'))
+    if (loose && !task.terminal && !enabled) fail(Error('CLI requires write access'))
     if (!decision.allowed) fail(Error('Policy · ' + decision.conflicts.join(', ')))
     for (const issue of decision.issues) mapIssue(issue, info, model, uncontrolled, add)
   } catch (err) {
     fail(err)
     add('rule', brokenPolicy(s))
   }
-  if (uncontrolled && !task.terminal && !enabled) {
+  if (loose && !task.terminal && !enabled) {
     fail(Error('CLI requires write access'))
     add('cli')
   }

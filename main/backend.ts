@@ -1,5 +1,6 @@
 import { preparation } from '../core/work/commands'
 import { preparationKey } from './work/commands'
+import { ability } from '../shared/abilities'
 import { origin, originKey } from '../shared/hub'
 import { introduction } from './sessions/guide'
 import { pendingThread } from './organization/gate'
@@ -12,6 +13,9 @@ import { simulate } from './policy/evaluate'
 import { library, installed } from './playbooks/library'
 import { inboxService } from './inbox/service'
 import { connections } from './integrations/accounts'
+import { linking } from './integrations/mcp/linking'
+import { origins } from './integrations/mcp/origins'
+import { talk } from './integrations/mcp/talk'
 import { provenance } from './provenance/git'
 import { workActions, recordRun } from './work/repository'
 import { brief } from './work/brief'
@@ -25,6 +29,7 @@ import { turns } from './git/turns'
 import { runner } from './sessions/runner'
 import { bots } from './bots/service'
 import { agent } from './agents/agents'
+import { bridged } from './agents/bridge'
 import { dialogues } from './agents/residents'
 import { serverBook } from './agents/servers'
 import { vault } from './agents/settings'
@@ -32,14 +37,17 @@ import { updateProgram, versionOf } from './agents/versions'
 import { sideWork } from './sessions/beside'
 import { duty } from './sessions/duty'
 import { talks as everyTalk } from './sessions/talks'
+import { firstAI } from './sessions/firstAI'
+import { standIn } from './agents/standIn'
 import { nextWords } from './sessions/nextWords'
 import { gitWords } from './git/gitWords'
 import { past } from './sessions/past'
 import { native } from './platform'
+import { skillService } from './skills/service'
 import { allowed, lends } from './browser/allowed'
 import { pageTools } from './browser/tools'
 import { joined } from './agents/toolbox'
-import type { RunPolicy } from './sessions/runner'
+import type { Bounds, RunPolicy } from './sessions/runner'
 import type { Thread } from '../shared/model'
 import { knowledge } from './knowledge/store'
 import { tell } from './knowledge/tell'
@@ -70,7 +78,7 @@ function backend() {
     win,
     dialog
   })
-  const outside = serverBook(s, vault(s), events)
+  const outside = serverBook(s, vault(s), events, () => sources.changed())
   const unlinked = new Map<number, string[]>()
   /** Programs that are being replaced right now. Requests to them wait. */
   const replacing = new Set<string>()
@@ -80,8 +88,19 @@ function backend() {
     dialog,
     win
   })
+  const first = firstAI(s, () => {
+    const allowed = org.policyNow().providers
+    return allowed?.length ? cfg.ready().filter((x) => allowed.includes(x)) : cfg.ready()
+  })
+  s.start.pick = first.pick
+  if (!standIn) first.refresh()
   const intro = introduction(s, org.guard)
-  const identities = aiAccounts(s, () => org.policyNow(), cfg.config)
+  const identities = aiAccounts(s, () => org.policyNow(), cfg.config, undefined, {
+    changed: () => events('refresh'),
+    replaced: (uses, ends) => live.renewAll(uses, ends),
+    beside: (uses) => live.beside(uses),
+    usage: (sid) => live.usage(sid)
+  })
   const sync = setInterval(org.sync, 30000)
   win.on('closed', () => clearInterval(sync))
   const jobs = (require('./sessions/jobs.js') as typeof import('./sessions/jobs')).jobs(s),
@@ -95,11 +114,14 @@ function backend() {
   const pending = new Map<number, Payload<'provider'>>()
   const queued = (sid: number) => s.get(`select 1 from tasks where sid=? and ${unsent} limit 1`, sid)
   function applyModel(p: Payload<'provider'>) {
+    // What one agent could not reach says nothing about the next one.
+    if (s.thread(p.sid).provider !== p.provider) unlinked.delete(p.sid)
     if (p.model) {
       const recent = s.load('recentModels', choices)
       const models = new Set<string>([p.model, ...(recent[p.provider] || [])])
       s.set('recentModels', { ...recent, [p.provider]: [...models].slice(0, 12) })
     }
+    if (!s.thread(p.sid).bot) first.remember(p)
     // Claude Code and Codex go on with a conversation in another model of theirs.
     const stays = s.thread(p.sid).provider === p.provider && ['claude', 'codex'].includes(p.provider)
     if (!stays) {
@@ -163,8 +185,9 @@ function backend() {
   const sites = allowed(s)
   const web = pageTools(sites, (work, signal) => native('page', work, signal))
   const given = new Map<number, boolean>()
-  function browses(t: Thread, task: RunPolicy, errand?: { event?: string; tidy?: boolean }) {
-    if (errand?.tidy || !lends(t.provider, task, errand) || s.read('tutorial:' + t.id)) return false
+  function browses(t: Thread, task: RunPolicy, bounds: Bounds) {
+    if (bounds.tidy || !lends(t.provider, task, crew.of(t.id) && {}) || s.read('tutorial:' + t.id))
+      return false
     // Another set of tools means another process, which would end what this one runs in the background.
     const on = live.busyBeside(t.id) ? (given.get(t.id) ?? sites.on()) : sites.on()
     given.set(t.id, on)
@@ -197,7 +220,20 @@ function backend() {
   })
   let terms: { gone: () => Promise<void> } | undefined
   win.on('closed', own.close)
+  const waiting = waitingFiles((sid) => !!s.get('select 1 from threads where id=?', sid), events)
+  const skills = skillService(
+    { s, win, dialog },
+    {
+      trash: (path) => native('trash', path),
+      reveal: (path) => native('reveal', path),
+      github:
+        !packaged && process.env.SHIKAKI_TEST_GITHUB
+          ? { api: process.env.SHIKAKI_TEST_GITHUB, raw: process.env.SHIKAKI_TEST_GITHUB + '/raw' }
+          : undefined
+    }
+  )
   const r: ReturnType<typeof runner> = runner(s, events, {
+    refused: waiting.back,
     live,
     premise,
     rests: (sid) =>
@@ -205,21 +241,29 @@ function backend() {
       own.is(sid) ||
       (replacing.size > 0 && replacing.has(s.thread(sid).provider)) ||
       ['waiting', 'running'].includes(s.load(preparationKey(sid), preparation)?.state ?? ''),
-    tools: (t, own, task, desk, errand) => {
-      const bot = crew.tools(t, own, errand)
+    tools: (t, own, task, desk, bounds) => {
+      const bot = crew.tools(t, own, bounds)
       const sets = bot ? [bot] : []
       return {
-        sets: browses(t, task, errand) ? [joined([...sets, web.tools(t, desk)]), ...sets] : sets,
+        sets: browses(t, task, bounds) ? [joined([...sets, web.tools(t, desk)]), ...sets] : sets,
         needed: !!bot
       }
     },
     servers: outside.given,
     left: (sid) => void web.done(sid),
+    skills: skills.spell,
+    given: skills.folder,
     errand: crew.routines.errand,
+    bounds: crew.bounds,
     topic: (sid, body) => (/^\s*\//.test(body) ? '' : ears.note(sid)) + crew.topic(sid, body),
     passed: crew.handoffs.passed,
     goal: duties.goalOf,
-    execute: (options) => agent(options, live),
+    execute: (options) => {
+      const { sid } = options.live!
+      // The agents that stay tell this themselves.
+      if (ability(options.thread.provider).tools === 'bridge') unlinked.delete(sid)
+      return agent({ ...options, unreached: () => unlinked.set(sid, ['Shikaki']) }, live)
+    },
     prepare: identities.prepare,
     config: cfg.config,
     plugin: ext.execute,
@@ -227,7 +271,7 @@ function backend() {
     guard: org.guard,
     turn: turnService.begin,
     finish: (info) => {
-      if (info.state === 'done') recordRun(s, info.t, info.task.rules || org.policyNow())
+      if (info.state === 'done') recordRun(s, info.t, info.task.rules || org.policyNow(), info.task.skill)
       intro.finish(info)
       org.finish(info)
       jobs.finish(info)
@@ -283,6 +327,7 @@ function backend() {
       void crew.routines.watch()
       crew.rooms.resume()
       fetchLetters()
+      fetchFeeds()
       const back = crew.items.wake()
       if (back.length) {
         events('refresh')
@@ -357,7 +402,8 @@ function backend() {
   )
   win.on('closed', mobile.stop)
   const accounts = connections(s, undefined, org.perform)
-  const inbox = inboxService(s, accounts, cfg.config, org, identities.draft, (letter) =>
+  const sources = origins(s, outside, accounts, words(org, identities.draft))
+  const inbox = inboxService(s, sources.links, cfg.config, org, identities.draft, (letter) =>
     crew.routines.tell('letter', {
       title: letter.subject,
       from: letter.sender,
@@ -377,15 +423,46 @@ function backend() {
         () => undefined
       )
   }
+  const feeding = new Set<string>()
+  /** What comes from servers of tools comes as often as the person said, whoever looks. */
+  function fetchFeeds() {
+    for (const { id } of sources.feeds.due()) {
+      if (feeding.has(id)) continue
+      feeding.add(id)
+      void messages({ command: { action: 'refresh', account: id } })
+        // Why it did not work is kept with the connection.
+        .catch(() => undefined)
+        .finally(() => {
+          feeding.delete(id)
+          events('refresh')
+        })
+    }
+  }
   let accountSet: string | undefined
   let letters: Inbox['items'] = []
   const messages = async (payload: Payload<'inbox'>) => {
-    const view = await inbox(payload)
-    letters = view.items
-    return view
+    const { command } = payload
+    try {
+      const view = await inbox(payload)
+      letters = view.items
+      return view
+    } finally {
+      if (command.action === 'refresh' && sources.feeds.has(command.account)) events('letters')
+    }
   }
+  const links = linking(outside, sources, async (id) => {
+    const { items } = await messages({ command: { action: 'refresh', account: id } })
+    return items.filter((x) => x.account === id).length
+  })
+  const linkTalk = talk(
+    s,
+    links,
+    () => accounts.list().map(({ config: { name, service } }) => ({ name, service })),
+    words(org, identities.draft),
+    (value) => events('linkTalk', value)
+  )
   async function unreadCount() {
-    const current = accounts
+    const current = sources.links
       .list()
       .map((a) => a.id)
       .join(',')
@@ -397,9 +474,13 @@ function backend() {
   }
   const actions = {
     library: [inputs.library, library({ s, win, dialog }, org.perform)] as const,
+    skills: [inputs.skills, skills.command] as const,
     simulate: [inputs.simulate, (p: Payload<'simulate'>) => simulate(s, p)] as const,
     inbox: [inputs.inbox, messages] as const,
     connectors: [inputs.connectors, accounts.configure] as const,
+    googleClient: [inputs.googleClient, accounts.google] as const,
+    ...links.actions,
+    ...linkTalk.actions,
     mobile: [inputs.mobile, mobile.manage] as const,
     ...ears.actions,
     provenance: [inputs.provenance, (p: Payload<'provenance'>) => provenance(s, p)] as const,
@@ -521,14 +602,18 @@ function backend() {
     state: [
       inputs.state,
       async (p: Payload<'state'>) => {
-        const current = p.sid || s.read('active', 0),
-          t = current ? s.thread(current) : null,
+        const current = p.sid || s.read('active', 0)
+        // An AI can be connected while the conversation is open.
+        if (current && !standIn && s.thread(current)?.provider === 'local') first.refresh(current)
+        const t = current ? s.thread(current) : null,
           folderTrust = t ? inspectFolder(s, t.root) : undefined,
           nextModel = pending.get(current),
           settings = cfg.summary()
         function nextGate() {
           if (!t || !folderTrust?.accepted) return undefined
           const base = pendingThread(t, nextModel)
+          if (!cfg.providers().includes(base.provider) && base.provider === 'local')
+            return { allowed: false, approval: false, reasons: [{ code: 'ai' as const }] }
           const target = { ...base }
           if (target.provider === 'offline') target.model = require('./agents/offline.js').modelId
           if (target.provider.startsWith('@') && org.policyNow().plugins) {
@@ -547,6 +632,7 @@ function backend() {
           guide: intro.summary(current),
           hasEngine: require('./agents/offline.js').hasEngine,
           canDictate: process.platform === 'darwin',
+          bridged: bridged(),
           recovered,
           unlinked: unlinked.get(current),
           folderTrust,
@@ -572,6 +658,7 @@ function backend() {
           ai: identities.summary(t, [...settings.providers, ...settings.terminal]),
           ...ext.summary(),
           providers: [...settings.providers, ...ext.providers()],
+          ready: [...settings.ready, ...ext.providers()],
           ...(current ? jobs.history(current) : { jobs: [], runs: [] }),
           question: r.questions.has(current)
             ? { ...r.questions.get(current), done: undefined, free: undefined }
@@ -597,16 +684,25 @@ function backend() {
           preparing: (t && s.load(preparationKey(current), preparation)) || undefined,
           steers: !!t && r.steers(current),
           queue: s
-            .all<{ id: number; sid: number; body: string; names: string; state: string; job: number | null }>(
-              `select id,sid,body,state,job,(select json_group_array(json_extract(value,'$.name')) from json_each(tasks.files)) names from tasks where ${unsent} order by min(ready,0),id`
+            .all<{
+              id: number
+              sid: number
+              body: string
+              names: string
+              skills: string
+              state: string
+              job: number | null
+            }>(
+              `select id,sid,body,state,job,(select json_group_array(json_extract(value,'$.name')) from json_each(tasks.files)) names,(select json_group_array(key) from json_each(tasks.files) where json_extract(value,'$.skill') is not null) skills from tasks where ${unsent} order by min(ready,0),id`
             )
-            .map(({ names, state, job, ...task }) => ({
+            .map(({ names, skills, state, job, ...task }) => ({
               ...task,
               editing: state === 'editing' || state === 'heldEditing',
               held: state.startsWith('held'),
               told: r.steered.has(task.id),
               scheduled: job !== null,
-              files: JSON.parse(names)
+              files: JSON.parse(names),
+              skills: JSON.parse(skills)
             }))
         }
       }
@@ -634,6 +730,7 @@ function backend() {
       inputs.select,
       ({ sid }: Payload<'select'>) => {
         if (s.thread(sid)) {
+          if (!standIn) first.refresh(sid)
           s.set('active', sid)
           s.run('update threads set unread=0, archived=0 where id=?', sid)
         }
@@ -689,6 +786,8 @@ function backend() {
       guard: org.guard,
       providers: () => [...cfg.providers(), ...ext.providers()],
       give: crew.give,
+      waiting,
+      chosen: skills.given,
       own: (found) => {
         own.connect(found)
         terms = found
@@ -727,7 +826,8 @@ function backend() {
       win.emit('closed')
       for (const c of r.active.values()) c.abort()
       const end = Date.now() + 1600
-      await live.stop()
+      linkTalk.stop()
+      await Promise.all([live.stop(), identities.close(), sources.servers.stop()])
       while (r.active.size && Date.now() < end) await new Promise((r) => setTimeout(r, 25))
       await terms?.gone()
       s.db.close()
@@ -749,6 +849,7 @@ function backend() {
   tick()
   void org.sync()
   void turnService.pruneOnce()
+  void skills.tidy().catch((e: unknown) => console.error(e))
   return actions
 }
 export type Backend = ReturnType<typeof backend>
@@ -756,6 +857,7 @@ backend()
 
 import type { ToolSources } from '../shared/servers'
 import { editKey } from '../shared/catalog'
+import { waitingFiles } from './files/waiting'
 import { goOn, parkActions } from './sessions/again'
 import { ownScreen } from './sessions/ownScreen'
 import { accessOf } from './policy/access'

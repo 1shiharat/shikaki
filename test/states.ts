@@ -1,3 +1,4 @@
+const writing = require('./writing.ts') as import('./writing').Writing
 const picture = require('./picture.ts')
 const fs = require('node:fs'),
   path = require('node:path'),
@@ -10,7 +11,7 @@ async function views() {
   s.db.close()
   const app = await (require('playwright') as typeof import('playwright'))._electron.launch({
     args: ['.', '--user-data-dir=' + home],
-    env: { ...process.env, HOME: home, SHIKAKI_HOME: home }
+    env: { ...process.env, SHIKAKI_CLI_PATH: '', SHIKAKI_TEST_AI: '1', HOME: home, SHIKAKI_HOME: home }
   })
   try {
     const w = await app.firstWindow()
@@ -45,16 +46,14 @@ async function views() {
       app.evaluate((_, name) => globalThis.exerciseCalls.filter((c) => c.key === name).map((c) => c.p), name)
     assert.equal((await calls('voice')).length, 0)
     await click('voice')
-    await w.waitForFunction(
-      () => document.querySelector<HTMLInputElement>('.composer textarea')!.value === 'テスト入力'
-    )
+    await writing(w).until((x) => x === 'テスト入力')
     assert.deepEqual(await calls('voice'), [{ lang: 'ja', stop: false }])
     await click('voice')
     await w
       .locator('[role=alert]')
       .getByText(/マイク/)
       .waitFor()
-    assert.equal(await w.locator('.composer textarea').inputValue(), 'テスト入力')
+    assert.equal(await writing(w).inputValue(), 'テスト入力')
     assert.equal((await calls('send')).length, 0)
     const finish = () =>
       app.evaluate(({ BrowserWindow }) => {

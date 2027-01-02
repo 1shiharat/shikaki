@@ -1,5 +1,7 @@
 import { claudeEvents } from './claude'
-import { attached, lead } from './attached'
+import { seesPictures } from '../../shared/attachments'
+import { attached, lead, leavePictures } from './attached'
+import { standIn } from './standIn'
 import { claude } from './dialogue'
 import type { Dialogues } from './residents'
 import type { AgentOptions } from '../../shared/model'
@@ -8,6 +10,9 @@ import { launchAgent as spawn, executable, commandLine } from '../system/launch'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { commands, acp, tui, unrestricted } from '../../shared/catalog.js'
+import { ability } from '../../shared/abilities'
+import { asksFirst, onlyReads } from './opencode'
+import type { Start } from './rpc'
 import { api, apis } from './api.js'
 function find(cmd: string) {
   return executable(cmd)
@@ -29,19 +34,31 @@ function listRoot(root: string) {
   listings.set(root, listing)
   return listing
 }
+/** How a program that speaks ACP has to be started, so that it may do just what the person allowed. */
+async function startOf(options: AgentOptions, program: string | undefined): Promise<Start> {
+  const { thread: t, access, scheduled, sealed, tools, signal } = options
+  if (t.provider !== 'opencode' || !program) return {}
+  const place = { program, root: t.root, signal }
+  if (access === 'read' || scheduled)
+    return onlyReads(place, sealed ? [] : (tools?.list.map((x) => x.name) ?? []))
+  return access === 'edit' ? asksFirst(place) : {}
+}
 async function agent(
   options: AgentOptions,
   live?: Dialogues
 ): Promise<import('../../shared/model').AgentResult> {
   const { thread: t, emit, signal, files, config } = options
-  if (unrestricted(t.provider)) {
+  // Here it ends, whoever asked for it and whatever was overlooked on the way.
+  if (unrestricted(t.provider) && !ability(t.provider).reads) {
     if (options.scheduled) throw Error('CLI cannot run scheduled tasks without read-only isolation')
     if (options.access === 'read') throw Error('CLI requires write access')
   }
-  const { body, images } = attached(options.body, files)
+  if (options.only && !ability(t.provider).only) throw Error('CLI cannot be held to these tools')
+  const seen = seesPictures(t.provider)
+  if (!seen) await leavePictures(options.ask, files?.filter((x) => x.mime) ?? [])
+  const { body, images } = attached(options.body, seen ? files : files?.filter((x) => !x.mime))
   options = { ...options, body, images }
   if (t.provider === 'offline') return require('./offline.js').offline(options)
-  if (images.length && (t.provider.startsWith('@') || t.provider === 'MCP')) throw Error('Images')
   if (t.provider.startsWith('@')) {
     emit(await options.plugin(t.provider, body))
     return {}
@@ -50,9 +67,13 @@ async function agent(
   if (Object.hasOwn(acp, t.provider) || ['ACP', 'MCP'].includes(t.provider)) {
     const [cmd, ...args] = acp[t.provider]?.split(' ') || []
     const launch = cmd ? { cmd: find(cmd), args } : config(t.provider)
-    return require('./rpc.js').rpc(launch.cmd, launch.args, { ...options, mcp: t.provider === 'MCP' })
+    return require('./rpc.js').rpc(
+      launch.cmd,
+      launch.args,
+      { ...options, mcp: t.provider === 'MCP' },
+      await startOf(options, launch.cmd)
+    )
   }
-  if (images.length && !['codex', 'claude'].includes(t.provider)) throw Error('Images')
   if (['pi', 'amp', 'aider'].includes(t.provider)) {
     const args = ({ pi: ['-p'], amp: ['-x'], aider: ['--message'] } as Record<string, string[]>)[t.provider]!
     const child = spawn(
@@ -73,6 +94,7 @@ async function agent(
     return {}
   }
   if (t.provider === 'local') {
+    if (!standIn) throw Error('No AI')
     const items = await listRoot(t.root)
     signal.throwIfAborted()
     const q = body === '*' ? '' : body.toLowerCase()
@@ -136,11 +158,13 @@ async function agent(
         ...(remote ? ['--resume', remote, ...(options.fork ? ['--fork-session'] : [])] : [])
       ]
   const dir = images.length ? fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'images-')) : null
+  const shown: string[] = []
   for (const [i, image] of images.entries()) {
     const file = path.join(dir!, i + '.' + image.mime!.split('/')[1])
     fs.writeFileSync(file, Buffer.from(image.data, 'base64'))
-    args.splice(1, 0, '--image', file)
+    shown.push('--image', file)
   }
+  args.splice(1, 0, ...shown)
   const child = spawn(cmd, args, { cwd: t.root, signal, env: options.env })
   if (dir) child.on('close', () => fs.rmSync(dir, { recursive: true, force: true }))
   child.stdin.on('error', () => {})

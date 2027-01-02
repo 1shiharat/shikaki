@@ -100,6 +100,8 @@ export function allowIdeas(on: boolean) {
 
 const icons = new Map<string, string>()
 const wanted = new Set<string>()
+/** Sites whose picture came while the answer was on its way. */
+const late = new Set<string>()
 let soon = 0
 /** Many lines ask at the same time, so that they are answered together. */
 function want(site: string) {
@@ -113,7 +115,8 @@ function want(site: string) {
       .then((found) => {
         for (const site of sites) {
           wanted.delete(site)
-          icons.set(site, found[site] ?? '')
+          if (late.delete(site) && !found[site]) want(site)
+          else icons.set(site, found[site] ?? '')
         }
         // Sites without one are asked about again later, as they may have been visited since.
         setTimeout(() => {
@@ -125,6 +128,14 @@ function want(site: string) {
         for (const site of sites) wanted.delete(site)
       })
   }, 10)
+}
+/** A page that has its picture now answers for a site that had none when it was asked about. */
+export function seenIcon(url: string) {
+  const site = siteName(url)
+  if (wanted.has(site)) late.add(site)
+  if (icons.get(site) !== '') return
+  icons.delete(site)
+  tell()
 }
 export function SiteIcon({ url }: { url: string }) {
   const site = siteName(url)

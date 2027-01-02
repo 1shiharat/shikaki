@@ -1,3 +1,4 @@
+const writing = require('./writing.ts') as import('./writing').Writing
 const picture = require('./picture.ts')
 const { _electron } = require('playwright') as typeof import('playwright')
 const fs = require('node:fs') as typeof import('node:fs')
@@ -32,7 +33,7 @@ async function main() {
   git('init', '-qb', 'main')
   git('add', '.')
   git('commit', '-qm', 'Count hours')
-  git('remote', 'add', 'origin', far)
+  git('remote', 'add', 'origin', far.replaceAll('\\', '/'))
   git('push', '-qu', 'origin', 'main')
   git('switch', '-qc', 'half-hours')
   fs.appendFileSync(project + '/hours.js', 'export const half = (minutes) => Math.round(minutes / 30) / 2\n')
@@ -115,6 +116,7 @@ async function main() {
       HOME: home,
       PATH: bin + path.delimiter + process.env.PATH,
       SHIKAKI_HOME: home,
+      SHIKAKI_TEST_AI: '1',
       SHIKAKI_CLI_PATH: bin,
       SHIKAKI_DISABLE_LOCAL_MODEL: '1',
       SHELL: '/bin/sh'
@@ -190,7 +192,7 @@ async function main() {
       sha
     )
     await id('trustFolder').click()
-    const box = page.locator('.composer textarea')
+    const box = writing(page)
     await box.waitFor()
     assert.match(await box.inputValue(), /PR #12「Round to half hours」をレビュー/)
     await shot('hub-review')

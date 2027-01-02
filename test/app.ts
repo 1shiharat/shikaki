@@ -1,3 +1,4 @@
+const writing = require('./writing.ts') as import('./writing').Writing
 const picture = require('./picture.ts')
 const until = require('../test/until.ts')
 const { _electron } = require('playwright') as typeof import('playwright'),
@@ -58,6 +59,8 @@ async function main() {
       args: ['.', '--user-data-dir=' + home, '--disable-background-networking'],
       env: {
         ...process.env,
+        SHIKAKI_CLI_PATH: '',
+        SHIKAKI_TEST_AI: '1',
         SHIKAKI_HOME: home,
         CODEX_HOME: codex,
         OPENAI_API_KEY: '',
@@ -73,8 +76,8 @@ async function main() {
     w.on('pageerror', console.error)
   }
   const send = async (body: string) => {
-    await w.locator('textarea').first().fill(body)
-    await w.locator('textarea').first().press('Enter')
+    await writing(w).fill(body)
+    await writing(w).press('Enter')
   }
   try {
     await launch()
@@ -156,9 +159,9 @@ async function main() {
       await w.locator('[data-id=files]').click()
       if (!(await w.locator('.explorer').isVisible())) await w.locator('[data-id=treeToggle]').click()
       await w.locator('.explorer button[title="hello.txt"]').first().click()
-      await w.locator('.cm-content').click()
-      await w.locator('.cm-content').press('ControlOrMeta+a')
-      await w.locator('.cm-content').pressSequentially('Edited')
+      await w.locator('.editorPane .cm-content').click()
+      await w.locator('.editorPane .cm-content').press('ControlOrMeta+a')
+      await w.locator('.editorPane .cm-content').pressSequentially('Edited')
       await w.locator('[data-id=saveFile]').click()
       await w.locator('[data-id=saveFile]').waitFor({ state: 'detached' })
       assert.equal(fs.readFileSync(root + '/hello.txt', 'utf8'), 'Edited')
@@ -168,11 +171,22 @@ async function main() {
       await w.evaluate(() =>
         window.shikaki.call('input', { sid: 1, pane: 0, value: 'echo studio > terminal.txt\r' })
       )
-      await new Promise((ok) => setTimeout(ok, 900))
+      for (let i = 0; i < 200 && !fs.existsSync(root + '/terminal.txt'); i++)
+        await new Promise((ok) => setTimeout(ok, 50))
       assert.ok(fs.existsSync(root + '/terminal.txt'))
       if (!(await w.locator('.explorer').isVisible())) await w.locator('[data-id=treeToggle]').click()
       await picture(w, path.join(tmp, 'work.png'))
       await w.locator('[data-id=settings]').click()
+      if (process.platform === 'win32')
+        // The frame is drawn by the system there, and has to know which side the theme is on.
+        for (const look of ['light', 'dark', 'system']) {
+          await w.locator(`[data-theme=${look}]`).click()
+          for (let i = 0; i < 100; i++) {
+            if ((await app.evaluate(({ nativeTheme }) => nativeTheme.themeSource)) === look) break
+            await new Promise((ok) => setTimeout(ok, 50))
+          }
+          assert.equal(await app.evaluate(({ nativeTheme }) => nativeTheme.themeSource), look)
+        }
       await w.locator('[data-theme=dark]').click()
       await w.locator('.pageMenu [data-id=schedule]').click()
       await w.locator('[data-id=frequency] [data-value=daily]').click()
@@ -185,8 +199,7 @@ async function main() {
       if (process.env.TEST_DATABASE_URL) {
         await w.locator('.pageMenu [data-id=org]').click()
         await w.locator('[data-id=createOrg]').click()
-        await w.locator('.otherWays button[aria-expanded]').click()
-        await w.locator('.otherWays [role=radio]').filter({ hasText: 'PostgreSQL' }).click()
+        await w.locator('.wayChoice [role=radio]').filter({ hasText: 'PostgreSQL' }).click()
         await w.locator('[name=url]').fill(process.env.TEST_DATABASE_URL)
         await w.locator('[value=check]').click()
         await w.getByText(/v1/).waitFor()
@@ -204,7 +217,7 @@ async function main() {
         await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1220, 790))
         await w.evaluate(async () => {
           const s = await window.shikaki.call('state')
-          await window.shikaki.call('create', { project: s.t!.project })
+          await window.shikaki.call('create', { project: s.t!.project, provider: 'offline' })
         })
         await w.reload()
         await w.waitForFunction(() => !!document.querySelector('[data-model-provider=offline]'))

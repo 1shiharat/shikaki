@@ -340,7 +340,8 @@ test('table-driven parity across every gateCode', (t) => {
   ]
 
   const covered = new Set(scenarios.map((item) => item.code))
-  assert.deepEqual([...covered].sort(), [...gateCodes].sort())
+  // Having no AI at all is not a rule. The screens without one are in introduction.ts.
+  assert.deepEqual([...covered].sort(), gateCodes.filter((x) => x !== 'ai').sort())
 
   for (const scenario of scenarios) {
     const s = open(':memory:')
@@ -650,6 +651,52 @@ test('CLI provider with write switch off and on', (t) => {
   assert.match(readRuleGuard.message, /^CLI requires write access · /)
 })
 
+test('a CLI that can be held to reading may read and begin by itself, and no more', (t) => {
+  const s = open(':memory:')
+  t.after(() => s.db.close())
+  const root = makeRepo(t)
+  approveFixture(s, root)
+  const sid = localThread(s, root)
+  const org = createOrg(s)
+  for (const [provider, reads] of [
+    ['opencode', true],
+    ['copilot', false],
+    ['ACP', false]
+  ] as const) {
+    s.run('update threads set provider=? where id=?', provider, sid)
+    const thread = s.thread(sid)
+    for (const access of ['read', 'edit']) {
+      s.set(editKey(sid, provider), access)
+      assert.equal(org.gate(thread).allowed, reads || access === 'edit', provider + access)
+      assert.equal(runGuard(org, thread, { job: 1 }).threw, !reads, provider + access)
+      // Not even then may it do by itself what the person allowed while they are there.
+      assert.equal(runGuard(org, thread, { job: 1, act: true }).threw, true, provider + access)
+      assert.equal(runGuard(org, thread, { job: 1, terminal: true }).threw, true, provider + access)
+    }
+  }
+})
+
+test('rules against writing do not stop an AI that has nothing to write with', (t) => {
+  for (const permissions of ['read', 'review'] as const) {
+    const s = open(':memory:')
+    const root = makeRepo(t, JSON.stringify({ version: 1, permissions }))
+    approveFixture(s, root)
+    const sid = localThread(s, root)
+    const org = createOrg(s)
+    for (const provider of ['OpenAI', 'Ollama']) {
+      s.run("update threads set provider=?,model='m' where id=?", provider, sid)
+      for (const saved of ['read', 'edit', 'full']) {
+        s.set(editKey(sid, provider), saved)
+        assert.deepEqual(org.gate(s.thread(sid)), { allowed: true, approval: false, reasons: [] })
+      }
+    }
+    // The ones with hands are still held to them.
+    s.run("update threads set provider='claude' where id=?", sid)
+    s.set(editKey(sid, 'claude'), 'full')
+    assert.equal(org.gate(s.thread(sid)).allowed, false)
+    s.db.close()
+  }
+})
 test('guard preserves task mutations and gate never writes to the store', (t) => {
   const s = open(':memory:')
   t.after(() => s.db.close())
@@ -659,7 +706,6 @@ test('guard preserves task mutations and gate never writes to the store', (t) =>
   const state = makeMembership()
   s.set('org', state)
   s.set('playbook:' + state.org + ':' + sid, 'Deploy@1')
-  s.set('skill:' + state.org + ':' + sid, 'Check@2')
   const org = createOrg(s)
   const thread = s.thread(sid)
 
@@ -673,7 +719,6 @@ test('guard preserves task mutations and gate never writes to the store', (t) =>
   org.guard(thread, task)
   assert.equal(task.org, state.org)
   assert.equal(task.playbook, 'Deploy@1')
-  assert.equal(task.skill, 'Check@2')
   assert.equal(task.review, false)
   assert.equal(task.include, false)
   assert.equal(typeof task.epoch, 'number')

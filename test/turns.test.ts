@@ -18,6 +18,9 @@ const { recover, mirror } =
   require('../dist/main/storage/recovery.js') as typeof import('../main/storage/recovery')
 const { jobs } = require('../dist/main/sessions/jobs.js') as typeof import('../main/sessions/jobs')
 const { diffLines } = require('../dist/shared/review.js') as typeof import('../shared/review')
+const { native } = require('./fixtures.ts') as {
+  native: (file: string, text: string) => string
+}
 const approve = require('./fixtureTrust.ts') as (db: Store, root: string) => void
 
 const git = (cwd: string, ...args: string[]) =>
@@ -27,7 +30,8 @@ const sha256File = (file: string) => createHash('sha256').update(fs.readFileSync
 
 function makeTemp(t: import('node:test').TestContext, prefix: string) {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)))
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  // Windows keeps a folder while a program that ran in it ends. Only the variant with a promise waits for that.
+  t.after(() => fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 10 }))
   return dir
 }
 
@@ -42,7 +46,11 @@ function initRepo(dir: string, commit = true) {
   }
 }
 
-async function waitIdle(active: Map<number, AbortController>, ms = 5000) {
+// Starting Git takes Windows many times as long.
+async function waitIdle(
+  active: Map<number, AbortController>,
+  ms = process.platform === 'win32' ? 30000 : 5000
+) {
   const end = Date.now() + ms
   while (active.size && Date.now() < end) await new Promise((r) => setTimeout(r, 15))
   assert.equal(active.size, 0, 'runner did not become idle')
@@ -60,15 +68,12 @@ test('capture leaves index, HEAD, stash byte-identical and never executes hooks'
   fs.writeFileSync(path.join(root, 'untracked.txt'), 'new\n')
 
   const marker = path.join(root, 'HOOK_TRIGGERED')
-  if (process.platform !== 'win32') {
-    for (const hook of ['post-index-change', 'reference-transaction', 'post-commit']) {
-      fs.writeFileSync(
-        path.join(root, '.git/hooks', hook),
-        `#!/bin/sh\necho ${hook} >> "${marker}"\nexit 1\n`,
-        { mode: 0o755 }
-      )
-    }
-  }
+  for (const hook of ['post-index-change', 'reference-transaction', 'post-commit'])
+    fs.writeFileSync(
+      path.join(root, '.git/hooks', hook),
+      `#!/bin/sh\necho ${hook} >> "${marker.replaceAll('\\', '/')}"\nexit 1\n`,
+      { mode: 0o755 }
+    )
 
   const indexBefore = sha256File(path.join(root, '.git/index'))
   const headBefore = git(root, 'rev-parse', 'HEAD').trim()
@@ -250,25 +255,26 @@ test('capture returns null for non-git, timeout, missing git, and failing captur
   const plain = makeTemp(t, 'turns-plain-')
   assert.equal(await capture(plain, 'refs/shikaki/turns/1/1/before'), null)
 
-  if (process.platform !== 'win32') {
-    const repo = makeTemp(t, 'turns-slow-')
-    initRepo(repo)
-    const bin = path.join(plain, 'bin')
-    fs.mkdirSync(bin)
-    fs.writeFileSync(bin + '/git', '#!/bin/sh\nsleep 2\n', { mode: 0o755 })
-    const oldPath = process.env.PATH
-    t.after(() => {
-      process.env.PATH = oldPath
-    })
-    process.env.PATH = bin
-    const started = Date.now()
-    assert.equal(await capture(repo, 'refs/shikaki/turns/1/1/before', { timeoutMs: 120 }), null)
-    assert.ok(Date.now() - started < 1500)
-
-    process.env.PATH = plain
-    assert.equal(await capture(repo, 'refs/shikaki/turns/1/1/before'), null)
+  const repo = makeTemp(t, 'turns-slow-')
+  initRepo(repo)
+  const bin = path.join(plain, 'bin')
+  native(path.join(bin, 'git'), `#!${process.execPath}\nsetTimeout(() => {}, 2000)\n`)
+  const { PATH: oldPath, ProgramFiles: oldPrograms } = process.env
+  const restore = () => {
     process.env.PATH = oldPath
+    if (oldPrograms) process.env.ProgramFiles = oldPrograms
   }
+  t.after(restore)
+  process.env.PATH = bin
+  const started = Date.now()
+  assert.equal(await capture(repo, 'refs/shikaki/turns/1/1/before', { timeoutMs: 120 }), null)
+  assert.ok(Date.now() - started < 1500)
+
+  process.env.PATH = plain
+  // Windows also looks where Git is usually installed.
+  process.env.ProgramFiles = plain
+  assert.equal(await capture(repo, 'refs/shikaki/turns/1/1/before'), null)
+  restore()
 
   // Failing capture hooks must never fail a run or lose the assistant reply.
   const s = open(':memory:')
@@ -809,14 +815,12 @@ test('refusal cases, symlink escape on delete, and mid-way failure rollback', as
   await assert.rejects(call('undoRewind', { sid: sid1, token: undo }), /changed/i)
 
   // Symlink escape on delete: never traverse symlinked parent directory out of root.
-  if (process.platform !== 'win32') {
-    const victim = path.join(outside, 'victim.txt')
-    fs.writeFileSync(victim, 'precious\n')
-    fs.symlinkSync(outside, path.join(root, 'escape'))
-    assert.throws(() => safeDelete(root, 'escape/victim.txt'), /symlink/i)
-    assert.equal(fs.readFileSync(victim, 'utf8'), 'precious\n')
-    fs.unlinkSync(path.join(root, 'escape'))
-  }
+  const victim = path.join(outside, 'victim.txt')
+  fs.writeFileSync(victim, 'precious\n')
+  fs.symlinkSync(outside, path.join(root, 'escape'), 'junction')
+  assert.throws(() => safeDelete(root, 'escape/victim.txt'), /symlink/i)
+  assert.equal(fs.readFileSync(victim, 'utf8'), 'precious\n')
+  fs.unlinkSync(path.join(root, 'escape'))
 
   // Empty parent directories are cleaned up, never root itself.
   fs.mkdirSync(path.join(root, 'p/q'), { recursive: true })
@@ -1072,7 +1076,6 @@ test('subfolder rewind and undo leave parent files untouched and >400 files reco
 })
 
 test('close() abandons in-flight capture cleanly for fast quit', async (t) => {
-  if (process.platform === 'win32') return
   const home = makeTemp(t, 'turns-quit-')
   const root = path.join(home, 'repo')
   fs.mkdirSync(root)
@@ -1084,8 +1087,7 @@ test('close() abandons in-flight capture cleanly for fast quit', async (t) => {
 
   const svc = turns({ s, active: () => new Map() })
   const bin = path.join(home, 'bin')
-  fs.mkdirSync(bin)
-  fs.writeFileSync(bin + '/git', '#!/bin/sh\nsleep 5\n', { mode: 0o755 })
+  native(path.join(bin, 'git'), `#!${process.execPath}\nsetTimeout(() => {}, 5000)\n`)
   const oldPath = process.env.PATH
   t.after(() => {
     process.env.PATH = oldPath
@@ -1159,6 +1161,57 @@ test('a restore never clears a folder, waits out new runs and expires unused ref
   await dropOldRefs(repo, undefined, Date.now() + 2 * 86_400_000)
   assert.equal(refs(), '')
   assert.match(git(root, 'for-each-ref', '--format=%(refname)', 'refs/shikaki/turns/'), /before/)
+})
+
+test('a rewind gives back the ends of lines that each file had, also below long folders', async (t) => {
+  const root = makeTemp(t, 'turns-ends-')
+  initRepo(root)
+  // What the installer of Git for Windows chooses. Git then writes every text with CRLF.
+  git(root, 'config', 'core.autocrlf', 'true')
+  const sub = path.join(root, 'sub')
+  const long = path.join(...Array.from({ length: 6 }, (_, i) => String(i).repeat(50)), 'long 長い.txt')
+  const files = ['run.sh', 'windows.txt', 'mixed.txt', 'later.sh', long]
+  for (const [round, folder] of [sub, root].entries()) {
+    const write = (file: string, text: string) => {
+      fs.mkdirSync(path.dirname(path.join(folder, file)), { recursive: true })
+      fs.writeFileSync(path.join(folder, file), text)
+    }
+    const bytes = () => files.map((file) => fs.readFileSync(path.join(folder, file), 'utf8'))
+    write('run.sh', '#!/bin/sh\necho one\n')
+    write('windows.txt', 'one\r\ntwo\r\n')
+    write('mixed.txt', 'one\r\ntwo\n')
+    write('later.sh', 'one\ntwo\n')
+    write(long, 'one\ntwo\nthree\n')
+    const s = open(':memory:')
+    t.after(() => s.db.close())
+    const sid = Number(s.project(folder))
+    approve(s, folder)
+    const svc = turns({ s, active: () => new Map() })
+    const call = async (k: 'rewindPlan' | 'rewind' | 'undoRewind', args: unknown) =>
+      (svc.actions[k][1] as (p: unknown) => Promise<unknown>)(svc.actions[k][0].strict().parse(args))
+    const start = bytes()
+    const first = await svc.begin(s.thread(sid), 10 * round + 1)
+    write('run.sh', '#!/bin/sh\necho two\n')
+    write('windows.txt', 'one\r\n')
+    fs.rmSync(path.join(folder, 'mixed.txt'))
+    write(long, 'other\n')
+    await first()
+    const second = await svc.begin(s.thread(sid), 10 * round + 2)
+    write('run.sh', '#!/bin/sh\r\necho three\r\n')
+    write('mixed.txt', 'new\n')
+    write('later.sh', 'two\n')
+    await second()
+    assert.equal(svc.list(sid).length, 2)
+    const end = bytes()
+    const plan = (await call('rewindPlan', { sid, message: 10 * round + 1 })) as { token: string }
+    const { undo } = (await call('rewind', { sid, token: plan.token })) as { undo: string }
+    const back = bytes()
+    // Git keeps no mark of where a file mixed both.
+    back[2] = start[2]
+    assert.deepEqual(back, start)
+    await call('undoRewind', { sid, token: undo })
+    assert.deepEqual(bytes(), end)
+  }
 })
 
 test('a rewind leaves files alone that Git began to ignore', async (t) => {

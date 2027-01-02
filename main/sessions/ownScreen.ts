@@ -77,6 +77,13 @@ class Refused extends Error {
   }
 }
 
+/** A command line of Windows holds 32767 characters, and only one line when cmd.exe or PowerShell reads it. */
+function holds(program: string, words = '') {
+  if (process.platform !== 'win32') return true
+  const { file, verbatim } = commandLine(program, [])
+  const weight = JSON.stringify(words).replace(/["\\]/g, '$&$&').length
+  return !verbatim && !/powershell\.exe$/i.test(file) && weight < 30000
+}
 /**
  * Lets a conversation go on in the screen of its own agent, and brings back what was said there. Until then
  * nothing else goes on with it: two programs that write to one record would lose what the other one knows.
@@ -159,9 +166,8 @@ export function ownScreen(parts: Parts) {
               : undefined
             : s.load(chosenKey(sid, provider), chosenTraits).agent
       const given = plugins && access !== 'read' ? (parts.servers()?.list ?? []) : []
-      // A command line of Windows holds neither many words nor more than one line.
-      const silent = provider === 'codex' && process.platform === 'win32'
-      const premise = remote || silent ? undefined : parts.premise(t, '')
+      const words = remote ? undefined : parts.premise(t, '')
+      const premise = words && provider === 'codex' && !holds(program, words.whole) ? undefined : words
       const fresh = randomUUID()
       state = {
         provider,

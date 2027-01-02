@@ -16,7 +16,7 @@ const put=o=>{const file=place(),fresh=!fs.existsSync(file);fs.mkdirSync(nodePat
 const row=(type,content,extra={})=>{const uuid=crypto.randomUUID();put({type,uuid,parentUuid:parent,sessionId:id,cwd:process.cwd(),entrypoint:'cli',...(type==='assistant'&&{session_id:first}),message:{role:type,content},...extra});parent=uuid}
 const asks=text=>claude?row('user',text):put({type:'event_msg',payload:{type:'item_completed',item:{type:'UserMessage',id:crypto.randomUUID(),content:[{type:'text',text}]}}})
 const answers=text=>claude?row('assistant',[{type:'text',text}]):put({type:'event_msg',payload:{type:'item_completed',item:{type:'AgentMessage',id:crypto.randomUUID(),content:[{type:'Text',text}]}}})
-const does=()=>claude?row('assistant',[{type:'tool_use',id:'toolu_'+said,name:'Read',input:{file_path:process.cwd()+'/hours.js'}}]):put({type:'event_msg',payload:{type:'item_completed',item:{type:'CommandExecution',id:'c'+said,command:['zsh','-lc','cat hours.js'],status:'completed',exit_code:0}}})
+const does=()=>claude?row('assistant',[{type:'tool_use',id:'toolu_'+said,name:'Read',input:{file_path:process.cwd()+nodePath.sep+'hours.js'}}]):put({type:'event_msg',payload:{type:'item_completed',item:{type:'CommandExecution',id:'c'+said,command:['zsh','-lc','cat hours.js'],status:'completed',exit_code:0}}})
 const title=x=>out('\\x1b]0;'+x+'\\x07'),calm=()=>title((claude?'\\u2733 ':'')+'Hours'),line=(x='')=>out(x+'\\r\\n')
 let typed='',timer,armed=false
 const draw=()=>out('\\r\\x1b[K\\x1b[1m\\u203a\\x1b[0m '+typed)
@@ -29,6 +29,6 @@ const enter=()=>{const text=typed.trim();typed='';if(!text)return;if(text==='/ex
  void reply(text)}
 process.stdin.setRawMode?.(true);process.stdin.resume();process.stdin.setEncoding('utf8')
 process.stdin.on('data',part=>{for(const c of part){if(c==='\\x03'){clearTimeout(timer);typed='';calm();draw()}else if(c==='\\x04'){if(!claude||armed)leave();armed=true}else if(c==='\\r')enter();else if(c==='\\x7f'){typed=typed.slice(0,-1);draw()}else if(c>=' '){typed+=c;out(c)}}})
-line('\\x1b[1m'+(claude?'Claude Code':'Codex')+'\\x1b[0m  '+process.cwd().split('/').pop());line((args.includes('--resume')||args[0]==='resume')?'Going on where you were.':'A new conversation');line();calm();draw()
+line('\\x1b[1m'+(claude?'Claude Code':'Codex')+'\\x1b[0m  '+nodePath.basename(process.cwd()));line((args.includes('--resume')||args[0]==='resume')?'Going on where you were.':'A new conversation');line();calm();draw()
 `
 module.exports = { screen }

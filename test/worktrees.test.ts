@@ -1,12 +1,15 @@
 const { test } = require('node:test') as typeof import('node:test'),
   assert = require('node:assert/strict'),
-  { execFileSync } = require('node:child_process'),
+  { execFileSync, spawn } = require('node:child_process') as typeof import('node:child_process'),
   fs = require('node:fs'),
   path = require('node:path')
 const { worktrees } = require('../dist/main/git/worktrees.js')
 const { review, parseCounts } = require('../dist/main/git/git.js')
 const { parseBranch } = require('../dist/main/git/status.js')
 const { open } = require('../dist/main/storage/store')
+const { native } = require('./fixtures.ts') as {
+  native: (file: string, text: string) => string
+}
 
 function setup(t: import('node:test').TestContext) {
   const home = fs.realpathSync(
@@ -241,41 +244,55 @@ test('read branch state and counts with unusual names', () => {
   assert.deepEqual(counts.get('image.png'), { added: 0, removed: 0 })
 })
 
-test(
-  'pull request actions use the head that was reviewed',
-  { skip: process.platform === 'win32' },
-  async (t) => {
-    const { home, act, first } = setup(t)
-    const bin = path.join(home, 'bin'),
-      log = path.join(home, 'log'),
-      before = process.env.PATH
-    fs.mkdirSync(bin)
-    t.after(() => {
-      process.env.PATH = before
-    })
-    fs.writeFileSync(
-      bin + '/gh',
-      `#!/bin/sh
-printf '%s\\n' "$*" >> '${log}'
-case "$*" in
-*statusCheckRollup*) printf '%s' '{"number":7,"statusCheckRollup":[{"conclusion":"FAILURE","detailsUrl":"https://example.org/a/b/actions/runs/91/job/3"},{"conclusion":"SUCCESS","detailsUrl":"https://example.org/a/b/actions/runs/92/job/4"}]}' ;;
-*headRefOid*) printf '%s' '{"headRefOid":"${'b'.repeat(40)}"}' ;;
-esac
-`,
-      { mode: 0o700 }
-    )
-    process.env.PATH = bin + path.delimiter + before
-    assert.equal((await act('pr', { sid: first })).number, 7)
-    await act('changePR', { sid: first, number: 7, action: 'rerun' })
-    await act('changePR', { sid: first, number: 7, action: 'merge', method: 'rebase', head: 'a'.repeat(40) })
-    await act('changePR', { sid: first, number: 7, action: 'ready' })
-    const lines = fs.readFileSync(log, 'utf8').trim().split('\n')
-    assert.ok(lines.includes('run rerun 91 --failed'))
-    assert.ok(!lines.some((x: string) => x.includes('92')))
-    assert.ok(lines.includes('pr merge 7 --rebase --match-head-commit ' + 'a'.repeat(40)))
-    assert.equal(lines.at(-1), 'pr ready 7')
-  }
-)
+test('pull request actions use the head that was reviewed', async (t) => {
+  const { home, act, first } = setup(t)
+  const bin = path.join(home, 'bin'),
+    log = path.join(home, 'log'),
+    before = process.env.PATH
+  t.after(() => {
+    process.env.PATH = before
+  })
+  native(
+    path.join(bin, 'gh'),
+    `#!${process.execPath}
+const words = process.argv.slice(2).join(' ')
+require('fs').appendFileSync(${JSON.stringify(log)}, words + '\\n')
+if (words.includes('statusCheckRollup')) console.log('{"number":7,"statusCheckRollup":[{"conclusion":"FAILURE","detailsUrl":"https://example.org/a/b/actions/runs/91/job/3"},{"conclusion":"SUCCESS","detailsUrl":"https://example.org/a/b/actions/runs/92/job/4"}]}')
+else if (words.includes('headRefOid')) console.log('{"headRefOid":"${'b'.repeat(40)}"}')
+`
+  )
+  process.env.PATH = bin + path.delimiter + before
+  assert.equal((await act('pr', { sid: first })).number, 7)
+  await act('changePR', { sid: first, number: 7, action: 'rerun' })
+  await act('changePR', { sid: first, number: 7, action: 'merge', method: 'rebase', head: 'a'.repeat(40) })
+  await act('changePR', { sid: first, number: 7, action: 'ready' })
+  const lines = fs.readFileSync(log, 'utf8').trim().split('\n')
+  assert.ok(lines.includes('run rerun 91 --failed'))
+  assert.ok(!lines.some((x: string) => x.includes('92')))
+  assert.ok(lines.includes('pr merge 7 --rebase --match-head-commit ' + 'a'.repeat(40)))
+  assert.equal(lines.at(-1), 'pr ready 7')
+})
+
+test('a worktree goes although a program still stands in its folder', async (t) => {
+  const { call, s, home } = setup(t)
+  const [sid] = await call('startTree', {
+    project: 1,
+    branch: 'held',
+    base: 'main',
+    prompt: 'Go',
+    access: 'read',
+    agents: [agent('codex')]
+  })
+  const folder = path.join(home, 'demo.worktrees', 'held')
+  const child = spawn(process.execPath, ['-e', 'console.log(1); setTimeout(() => {}, 1500)'], { cwd: folder })
+  t.after(() => child.kill())
+  await new Promise((ready) => child.stdout.once('data', ready))
+  const { project } = s.thread(sid)
+  const { token } = await call('treeReview', { project })
+  assert.equal(await call('treeRemove', { project, token, discard: false }), true)
+  assert.equal(fs.existsSync(folder), false)
+  assert.equal(s.thread(sid).archived, 1)
+})
 
 test('a new worktree gets the chosen files and its setup before the request', async (t) => {
   const { call, s, root, home, sent, prepared } = setup(t)

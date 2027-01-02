@@ -31,6 +31,7 @@ async function main() {
       HOME: home,
       PATH: bin + path.delimiter + process.env.PATH,
       SHIKAKI_HOME: home,
+      SHIKAKI_TEST_AI: '1',
       SHIKAKI_CLI_PATH: bin,
       SHIKAKI_TEST_LAN: '1',
       SHIKAKI_DISABLE_LOCAL_MODEL: '1',

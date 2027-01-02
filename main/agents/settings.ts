@@ -1,17 +1,22 @@
+import { standIn } from './standIn'
 import { trustedRoot } from '../storage/trust'
 import { commandLine } from '../system/launch'
 import { modelPath, hasEngine } from './offline'
 import { install, specification } from './model'
-import { choices } from '../storage/choices'
+import { choices, keepOffer, titles } from '../storage/choices'
+import { readModels } from './modelList'
 import { z } from 'zod'
 type Output = { stdout: string; stderr: string }
 import type { Store, Shell } from '../context'
 import { inputs, type Payload } from '../../shared/ipc'
 import * as fs from 'node:fs'
 import { apis, endpoint } from './api.js'
+import { loopback } from '../files/workspace.js'
 import { commands, tui, acp } from '../../shared/catalog.js'
 import { find } from './agents.js'
 const exec = require('node:util').promisify(require('node:child_process').execFile)
+/** These print their models without being asked anything else. */
+const listing = ['antigravity', 'opencode']
 function vault(s: Store) {
   const key = (encrypt: boolean, value: string): string =>
     value ? require('../platform.js').keyring(encrypt, value) : ''
@@ -34,13 +39,25 @@ function settings({ s, win, dialog }: Shell) {
     detected = detect()
   }
   const providers = () => [
-    ...(require('./offline.js').available() ? ['offline'] : []),
-    'local',
     ...detected.filter((k) => !tui[k]),
     ...custom.filter((k) => s.read(k)),
-    ...Object.keys(apis)
+    ...Object.keys(apis),
+    ...(require('./offline.js').available() ? ['offline'] : []),
+    ...(standIn ? ['local'] : [])
+  ]
+  /** Can answer right away, the best first. */
+  const ready = () => [
+    ...detected.filter((k) => !tui[k]),
+    ...Object.keys(apis).filter(answers),
+    ...custom.filter((k) => s.read(k)),
+    ...(require('./offline.js').available() ? ['offline'] : [])
   ]
   const saved = (key: string) => s.load(key, profile)
+  /** A service on this computer needs no key, but the person has set it up. */
+  const answers = (k: string) => {
+    const known = saved(k)
+    return !!known && (!!known.secret || loopback(known.url ?? ''))
+  }
   const config = (k: string) => {
     const c = saved(k) ?? { url: apis[k] }
     return { ...c, key: unseal(c.secret || '') }
@@ -66,11 +83,44 @@ function settings({ s, win, dialog }: Shell) {
       modelPicks,
       detectedModels,
       models: { ...detectedModels, ...modelPicks },
+      modelNames: s.load('modelNames', titles),
+      ready: ready(),
       recentModels: s.load('recentModels', choices),
       rpc: custom.map((k) => saved(k)?.cmd || '')
     }
   }
+  const asked = new Map<string, { at: number; done: Promise<boolean> }>()
+  /** Asks a program for its models, without a request and without a conversation. */
+  function listModels(provider: string, every = 0): Promise<boolean> {
+    if (!listing.includes(provider) || !detected.includes(provider)) return Promise.resolve(false)
+    const last = asked.get(provider)
+    if (last && Date.now() - last.at < every) return last.done
+    const line = commandLine(find(commands[provider].split(' ')[0]), ['models'])
+    const done = exec(line.file, line.args, {
+      cwd: require('node:os').tmpdir(),
+      // It asks its service, which takes some seconds.
+      timeout: 30000,
+      maxBuffer: 1000000,
+      windowsHide: true,
+      windowsVerbatimArguments: line.verbatim
+    }).then(
+      ({ stdout }: Output) => {
+        const told = readModels(provider, stdout)
+        keepOffer(s, provider, told)
+        return !!told.models?.length
+      },
+      () => false
+    )
+    asked.set(provider, { at: Date.now(), done })
+    // What did not work is tried again the next time.
+    void done.then((ok: boolean) => ok || asked.delete(provider))
+    return done
+  }
   const actions = {
+    listModels: [
+      inputs.listModels,
+      (p: Payload<'listModels'>) => listModels(p.provider, 10 * 60000)
+    ] as const,
     installModel: [
       inputs.installModel,
       async (p: Payload<'installModel'>) => {
@@ -168,31 +218,16 @@ function settings({ s, win, dialog }: Shell) {
             )
           if (/^\s*(?:\S+\s+)?models\s+list\b/m.test(help)) {
             const list = await run(['models', 'list']).catch(() => null)
-            const ids = list?.stdout
-              .split('\n')
-              .map((x: string) => x.trim())
-              .filter((x: string) => /^[\w./:-]{1,180}$/.test(x))
-            if (ids?.length)
-              s.set('models', { ...s.load('models', choices), [p.provider]: ids.slice(0, 300) })
+            if (list) keepOffer(s, p.provider, readModels(p.provider, list.stdout))
           }
         }
         if (p.provider === 'antigravity') {
-          const models = await run(['models']).catch(() => null)
-          if (!models) status = null
-          else
-            s.set('models', {
-              ...s.load('models', choices),
-              antigravity: models.stdout.split('\n').filter((x: string) => /^[\w./:-]+$/.test(x))
-            })
-        }
-        if (p.provider === 'opencode') {
-          const m = await run(['models'])
-          s.set('models', { ...s.load('models', choices), opencode: m.stdout.trim().split('\n') })
-        }
+          if (!(await listModels(p.provider))) status = null
+        } else await listModels(p.provider)
         return { version, status }
       }
     ] as const
   }
-  return { actions, summary, config, providers, rescan }
+  return { actions, summary, config, providers, ready, rescan }
 }
 export { settings, vault }

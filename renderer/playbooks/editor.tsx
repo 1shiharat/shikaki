@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { ArrowLeft, BriefcaseBusiness, FolderInput, Plus, Quote, Save, Send, X } from 'lucide-react'
+import { ArrowLeft, BriefcaseBusiness, Plus, Quote, Save, Send, X } from 'lucide-react'
 import type { Artifact, Release } from '../../core/playbooks/library'
 import type { LibraryState } from '../../shared/playbooks/actions'
 import type { Request } from '../../shared/ipc'
@@ -7,7 +7,6 @@ import type { Run, Snapshot } from '../../shared/model'
 import { themes } from '../../shared/theme'
 import { tr } from '../i18n'
 import { ColorField } from '../settings/colorField'
-import { openMenu } from '../shell/menu'
 import { Modal } from '../shell/modal'
 import { toast } from '../shell/toast'
 import { Content, kindList, kinds, Reach, readSteps, readTool, type Kind } from './content'
@@ -18,13 +17,6 @@ type Way = 'mcp' | 'stdio' | 'http'
 let nextStep = 1
 const step = (text = ''): Step => ({ id: nextStep++, text })
 
-/** Name and purpose written at the top of a SKILL.md, and the text below them. */
-function frontMatter(text: string) {
-  const [, head = '', body = text] = text.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/) ?? []
-  const read = (key: string) =>
-    head.match(new RegExp(`^${key}:\\s*(.+)$`, 'm'))?.[1].replace(/^["']|["']$/g, '')
-  return { name: read('name'), description: read('description'), body: body.trim() }
-}
 export function ItemEditor({
   sid,
   run,
@@ -148,24 +140,19 @@ export function ItemEditor({
       focusRow(i + move)
     }
   }
-  async function bring(e: React.MouseEvent) {
-    const target = e.currentTarget
-    const files = (await attempt({ action: 'discover' }))?.files ?? []
-    if (!files.length) return toast(tr('nothingToBring'))
-    openMenu(
-      target,
-      files.map((file) => ({
-        label: file,
-        run: async () => {
-          const text = await run('read', { sid, file })
-          if (text === undefined) return
-          const found = frontMatter(text)
-          setBody(found.body)
-          if (!name.trim()) setName(found.name ?? file.split('/').at(-2) ?? file)
-          if (!description.trim()) setDescription(found.description ?? '')
-        }
-      }))
-    )
+  /** A skill is a folder from the beginning, and goes on in its own page. */
+  async function make() {
+    wait(true)
+    const reply = await run('skills', {
+      do: 'make',
+      name: name.trim(),
+      description: description.trim(),
+      body
+    })
+    wait(false)
+    if (!reply?.detail) return
+    toast(tr('keptForMe'), { kind: 'done' })
+    close(reply.detail.ref)
   }
   return (
     <Modal
@@ -203,6 +190,7 @@ export function ItemEditor({
           className="dialogForm"
           onSubmit={async (e) => {
             e.preventDefault()
+            if (kind === 'skill') return void (await make())
             setChecked((await attempt({ action: 'validate', artifact: artifact() }))?.preview)
           }}
         >
@@ -276,16 +264,12 @@ export function ItemEditor({
                     {tr('quoteLast')}
                   </button>
                 )}
-                <button type="button" className="quietButton" data-id="bringItem" onClick={bring}>
-                  <FolderInput />
-                  {tr('bringFromFolder')}
-                </button>
               </span>
               <textarea
                 name="itemBody"
                 required
                 rows={9}
-                maxLength={60000}
+                maxLength={1000000}
                 aria-label={tr('whatToTell')}
                 placeholder={tr('skillHint')}
                 value={body}
@@ -448,13 +432,19 @@ export function ItemEditor({
             </div>
           )}
           <footer className="modalFoot">
-            <small className="grow">{tr('versionN').replace('{n}', String(version))}</small>
+            <small className="grow">
+              {kind === 'skill' ? tr('skillMakeHelp') : tr('versionN').replace('{n}', String(version))}
+            </small>
             <button type="button" onClick={() => close()}>
               {tr('cancelChoice')}
             </button>
-            <button data-id="checkItem" className="primary" disabled={!filled || busy}>
+            <button
+              data-id={kind === 'skill' ? 'makeSkill' : 'checkItem'}
+              className="primary"
+              disabled={!filled || busy}
+            >
               {busy && <i className="spinner" />}
-              {tr('goCheck')}
+              {tr(kind === 'skill' ? 'makeItem' : 'goCheck')}
             </button>
           </footer>
         </form>

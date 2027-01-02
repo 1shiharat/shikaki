@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { ChevronDown, ChevronRight, Ellipsis, File, FilePlus, FileText, Search, Shapes } from 'lucide-react'
 import { newCanvas } from '../canvas/create'
@@ -14,6 +14,7 @@ import { LoadFailed } from '../shell/initialLoad'
 import { ArtifactShelf } from './artifactDialog'
 import { forgetDocument, isEdited } from './documents'
 import { outsideItems } from './outside'
+import { useRowHeight } from '../settings/preferences'
 
 type Entry = { name: string; dir: boolean }
 type Hit = { file: string; line?: number; text?: string }
@@ -26,6 +27,19 @@ type Props = {
   open: (file: string, line?: number) => void
   close: (file: string) => void
   annotate: (text: string) => void
+}
+/** Long names often differ only at their end, so that part always stays in sight. */
+function FileName({ name }: { name: string }) {
+  const letters = [...name]
+  const end = letters.length > 20 ? 12 : 0
+  return end ? (
+    <span className="wholeName">
+      <span className="clip">{letters.slice(0, -end).join('')}</span>
+      <span>{letters.slice(-end).join('')}</span>
+    </span>
+  ) : (
+    <span className="clip">{name}</span>
+  )
 }
 export function Explorer({ sid, org, run, active, open, close, annotate }: Props) {
   const [dirs, setDirs] = useState<Record<string, Entry[]>>({})
@@ -110,12 +124,14 @@ export function Explorer({ sid, org, run, active, open, close, annotate }: Props
     walk('', 0)
     return out
   }, [dirs, query, hits, hidden])
+  const tall = useRowHeight()(26)
   const windowed = useVirtualizer({
     count: rows.length,
-    estimateSize: () => 26,
+    estimateSize: () => tall,
     getScrollElement: () => box.current,
     overscan: 10
   })
+  useLayoutEffect(() => windowed.measure(), [tall])
   function toggle(file: string) {
     if (!dirs[file]) return void list(file)
     const next = { ...dirs }
@@ -237,7 +253,7 @@ export function Explorer({ sid, org, run, active, open, close, annotate }: Props
               <button
                 key={index}
                 className={'fileRow' + (active === x.file ? ' on' : '')}
-                style={{ top: start, paddingLeft: x.depth * 14 + 6 }}
+                style={{ top: start, height: tall, paddingLeft: x.depth * 14 + 6 }}
                 title={x.file}
                 draggable={!x.dir}
                 onDragStart={(e) => dragOut(e, { sid, files: [x.file] })}
@@ -267,7 +283,7 @@ export function Explorer({ sid, org, run, active, open, close, annotate }: Props
                 ) : (
                   <File />
                 )}
-                <span className="clip">{x.name}</span>
+                <FileName name={x.name} />
                 {x.detail && <small className="clip">{x.detail}</small>}
               </button>
             )

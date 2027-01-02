@@ -1,5 +1,7 @@
+const writing = require('./writing.ts') as import('./writing').Writing
 const picture = require('./picture.ts')
 const until = require('../test/until.ts')
+const { noteLayer, writeNote } = require('./noteLayer.ts') as import('./noteLayer').NoteLayers
 const { execFileSync } = require('node:child_process'),
   assert = require('node:assert/strict'),
   fs = require('node:fs'),
@@ -119,7 +121,9 @@ async function exercise(
   await new Promise<void>((ok) => server!.listen(0, '127.0.0.1', ok))
   try {
     const port = (server.address() as import('node:net').AddressInfo).port
-    assert.deepEqual(await test('ports', { sid: 1 }), [])
+    // PowerShell suggests lines of earlier runs while one is typed, so their ports may be seen there as well.
+    const powershell = process.platform === 'win32'
+    if (!powershell) assert.deepEqual(await test('ports', { sid: 1 }), [])
     await test('terminal', { sid: 1, pane: 1 })
     await test('input', { sid: 1, pane: 1, value: 'echo http://localhost:' + port + '/\r' })
     await until(
@@ -127,7 +131,7 @@ async function exercise(
       async (port: number) => (await window.shikaki.call('ports', { sid: 1 })).includes(port),
       port
     )
-    assert.deepEqual(await test('ports', { sid: 1 }), [port])
+    assert.deepEqual((await test('ports', { sid: 1 })).slice(powershell ? -1 : 0), [port])
     await test('kill', { sid: 1, pane: 1 })
     await w.locator('[data-id=preview]').click()
     await w.locator('.browserPane .browser-url').fill('http://127.0.0.1:' + port)
@@ -146,20 +150,16 @@ async function exercise(
     assert.equal(isolated.require, 'undefined')
     await w.locator('[data-id=pickElement]').click()
     await w.locator('[data-id=pickElement][aria-pressed=true]').waitFor()
-    await app.evaluate(async ({ BrowserWindow }) => {
-      const win = BrowserWindow.getAllWindows()[0]
-      const view = win.contentView.children[0] as Electron.WebContentsView
-      const wc = view.webContents
-      const rect = (await wc.executeJavaScript(
-        '(() => { const r = document.querySelector("button").getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) } })()'
-      )) as { x: number; y: number }
-      wc.sendInputEvent({ type: 'mouseMove', x: rect.x, y: rect.y })
-      wc.sendInputEvent({ type: 'mouseDown', x: rect.x, y: rect.y, button: 'left', clickCount: 1 })
-      wc.sendInputEvent({ type: 'mouseUp', x: rect.x, y: rect.y, button: 'left', clickCount: 1 })
+    const spot = await app.evaluate(({ BrowserWindow }) => {
+      const view = BrowserWindow.getAllWindows()[0].contentView.children[0] as Electron.WebContentsView
+      return view.webContents.executeJavaScript(
+        '(() => { const r = document.querySelector("button").getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()'
+      ) as Promise<{ x: number; y: number }>
     })
-    await w.waitForFunction(() =>
-      document.querySelector<HTMLTextAreaElement>('.composer textarea')!.value.includes('#example')
-    )
+    const layer = await noteLayer(app)
+    await writeNote(layer, spot, 'Larger')
+    await layer.locator('[data-id=note-hand]').click()
+    await writing(w).until((x) => x.includes('#example'))
     await test('closeBrowser', { sid: 1 })
   } finally {
     server.close()

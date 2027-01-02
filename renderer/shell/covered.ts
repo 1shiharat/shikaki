@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 /** The page is drawn by the system above everything else, so it has to step aside for menus and dialogs. */
 export function useCovered(surface: React.RefObject<HTMLDivElement | null>) {
   const [covered, set] = useState(false)
+  const look = useRef<() => void>(undefined)
   useEffect(() => {
     let frame = 0
     const check = () => {
@@ -18,6 +19,7 @@ export function useCovered(surface: React.RefObject<HTMLDivElement | null>) {
     const soon = () => {
       frame ||= requestAnimationFrame(check)
     }
+    look.current = soon
     const watch = new MutationObserver(soon)
     const toasts = document.querySelector('.toasts')
     if (toasts) watch.observe(toasts, { childList: true })
@@ -29,5 +31,12 @@ export function useCovered(surface: React.RefObject<HTMLDivElement | null>) {
       for (const name of events) document.removeEventListener(name, soon, true)
     }
   }, [])
+  useEffect(() => {
+    if (!covered) return
+    // What is taken out of the window while it is open never says that it closed. Nor does what it stood in.
+    const watch = new MutationObserver(() => look.current?.())
+    watch.observe(document.documentElement, { childList: true, subtree: true })
+    return () => watch.disconnect()
+  }, [covered])
   return covered
 }

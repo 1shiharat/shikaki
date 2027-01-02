@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Plus, RotateCcw, Search } from 'lucide-react'
-import { defaults, displayModel, pickerModels, validModel } from '../../shared/modelChoices'
+import { defaults, modelTitle, pickerModels, validModel } from '../../shared/modelChoices'
 import type { Snapshot } from '../../shared/model'
 import { ProviderMark } from '../shell/providerMark'
 import { providerName, tr } from '../i18n'
@@ -13,6 +13,7 @@ export function Choices({
   initial,
   candidates,
   policy = false,
+  names,
   change
 }: {
   title: string
@@ -21,6 +22,7 @@ export function Choices({
   initial: string[]
   candidates: string[]
   policy?: boolean
+  names?: Snapshot['modelNames']
   /** For pages that keep the choice themselves instead of reading it from a form. */
   change?: (list: string[]) => void
 }) {
@@ -35,7 +37,7 @@ export function Choices({
   const typed = query.trim()
   const list = [...new Set([...initial, ...candidates, ...selected])]
   const labelOf = (id: string) =>
-    provider ? displayModel(provider, id) : name === 'providers' ? providerName(id) : id
+    provider ? modelTitle({ modelNames: names }, provider, id) : name === 'providers' ? providerName(id) : id
   const shown = list.filter((id) => (labelOf(id) + ' ' + id).toLowerCase().includes(typed.toLowerCase()))
   const full = selected.length >= 500
   const canAdd = validModel(typed) && !list.includes(typed) && !full
@@ -142,6 +144,7 @@ export function ModelChoices({ provider, data }: { provider: string; data: Snaps
       title={tr('pickerModels')}
       name="models"
       provider={provider}
+      names={data.modelNames}
       initial={initial}
       candidates={candidates}
     />

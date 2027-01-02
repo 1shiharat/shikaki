@@ -38,6 +38,7 @@ const hosts = new Set([
   'api.deepseek.com',
   'api.x.ai',
   '127.0.0.1',
+  'aka.ms',
   'localhost',
   'localhost.invalid',
   'example.org'
@@ -97,11 +98,45 @@ export function unsafe(file, value) {
             : []
   )
   if (['hosting/private/OidcProvider.php', 'test/hosting/issuer.php'].includes(file))
-    for (const host of ['accounts.google.com', 'oauth2.googleapis.com', 'www.googleapis.com', 'login.microsoftonline.com']) references.add(host)
+    for (const host of [
+      'accounts.google.com',
+      'oauth2.googleapis.com',
+      'www.googleapis.com',
+      'login.microsoftonline.com'
+    ])
+      references.add(host)
+  // Where a person registers the app at Google. Only these files name the console.
+  if (['shared/integrations/google.ts', 'docs/INTEGRATIONS.md', 'test/google.ts'].includes(file))
+    references.add('console.cloud.google.com')
+  if (file === 'docs/INTEGRATIONS.md') references.add('support.google.com')
+  if (file === 'test/google.test.ts')
+    for (const host of ['oauth2.googleapis.com', 'www.googleapis.com']) references.add(host)
+  // Skills are brought from public repositories.
+  if (file === 'main/skills/bring.ts')
+    for (const host of ['api.github.com', 'raw.githubusercontent.com']) references.add(host)
+  // Making a project at Supabase: one file holds the address that is asked, one the pages to open.
+  if (['main/organization/management.ts', 'test/supabaseDouble.ts'].includes(file))
+    references.add('api.supabase.com')
+  if (['shared/organization/supabase.ts', 'docs/SERVER.md'].includes(file)) references.add('supabase.com')
   if (file === 'docs/LOGIN.md')
-    for (const host of ['www.rfc-editor.org','developers.google.com','learn.microsoft.com','openid.net']) references.add(host)
+    for (const host of ['www.rfc-editor.org', 'developers.google.com', 'learn.microsoft.com', 'openid.net'])
+      references.add(host)
   if (file === 'docs/AI_ACCOUNTS.md')
-    for (const name of ['code.claude.com', 'developers.openai.com', 'github.com', 'geminicli.com', 'antigravity.google', 'platform.claude.com', 'www.anthropic.com', 'openai.com', 'support.google.com', 'policies.google.com']) references.add(name)
+    for (const name of [
+      'code.claude.com',
+      'developers.openai.com',
+      'github.com',
+      'geminicli.com',
+      'antigravity.google',
+      'platform.claude.com',
+      'www.anthropic.com',
+      'openai.com',
+      'support.google.com',
+      'policies.google.com'
+    ])
+      references.add(name)
+  // The stand-in for the official programs prints their sign-in pages.
+  if (file === 'test/aiDouble.ts') for (const host of ['claude.com', 'auth.openai.com']) references.add(host)
   if (file === 'docs/SECURITY.md')
     for (const host of [
       'www.electronjs.org',
@@ -115,10 +150,27 @@ export function unsafe(file, value) {
   if (file === 'docs/CODE_SIGNING.md')
     for (const name of ['policies.google.com', 'slack.com', 'nulab.com']) references.add(name)
   if (addresses)
-    for (const host of ['www.google.com', 'duckduckgo.com', 'www.bing.com', 'api.bing.com', '0x7f000001', '2130706433', '8.8.8.8', 'www.com', 'a', 'xn--wgv71a119e.jp']) references.add(host)
+    for (const host of [
+      'www.google.com',
+      'duckduckgo.com',
+      'www.bing.com',
+      'api.bing.com',
+      '0x7f000001',
+      '2130706433',
+      '8.8.8.8',
+      'www.com',
+      'a',
+      'xn--wgv71a119e.jp'
+    ])
+      references.add(host)
   if (file === 'site/OFL.txt') references.add('openfontlicense.org')
   // The address the website itself is published at.
-  if (/^(?:site\/(?:index|ja)\.html|scripts\/site\.html|docs\/(?:PUBLISH|STATUS)\.md|README(?:\.ja)?\.md)$/.test(file)) references.add('1shiharat.github.io')
+  if (
+    /^(?:site\/(?:index|ja)\.html|scripts\/site\.html|docs\/(?:PUBLISH|STATUS)\.md|README(?:\.ja)?\.md)$/.test(
+      file
+    )
+  )
+    references.add('1shiharat.github.io')
   if (/^README(?:\.ja)?\.md$/.test(file)) references.add('code.claude.com')
   if (file === 'docs/signpath.xml') references.add('signpath.io')
   if (['docs/SIGNING.md', 'docs/CODE_SIGNING.md', 'docs/PUBLISH.md', 'docs/WINDOWS.md'].includes(file))

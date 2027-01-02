@@ -17,6 +17,19 @@ import { assessGate, pendingThread, type GateInput, type GateOptions } from './g
 import { database } from '../../server/db.js'
 import { vault } from '../agents/settings.js'
 import { endpoint } from '../agents/api.js'
+import {
+  invitation as invitationShape,
+  invited,
+  inviteLink,
+  onlyHere,
+  readLink,
+  refOf,
+  projectAddress,
+  type InvitationReply,
+  type LinkProblem
+} from '../../shared/organization/invitation'
+import { founding, type Keyed } from './founding'
+import { keyedCall, Refusal } from './keyed'
 type Receipt = {
   task: import('../sessions/runner').RunPolicy & { body: string; attempt?: number }
   t: Thread
@@ -27,16 +40,21 @@ type Receipt = {
 }
 const savedConnection = inputs.connect.pick({ kind: true, url: true, key: true }).extend({
   device: z.string().uuid(),
+  /** The key of the device is the only proof. There is no account at Supabase to sign in with. */
+  keyed: z.boolean().optional(),
   session: z.object({ jwt: z.string(), refresh: z.string(), exp: z.number() }).optional()
 })
 type Connection = Pick<Payload<'connect'>, 'kind' | 'url' | 'key'> &
   Partial<Pick<Payload<'connect'>, 'email' | 'password' | 'admin'>> & {
     session?: { jwt: string; refresh: string; exp: number }
+    keyed?: boolean
   }
 const auth = z.object({ access_token: z.string(), refresh_token: z.string(), expires_in: z.number() })
 const envelope = z.looseObject({
   version: z.literal(1),
   revoked: z.boolean().optional(),
+  /** A change that was too large for one request. The same one again goes on with it. */
+  left: z.boolean().optional(),
   skipped: z.number().int().nonnegative().optional(),
   org: z.string().uuid().optional(),
   authorize: z.string().optional(),
@@ -74,7 +92,8 @@ async function request(c: Connection, action: string, p: object = {}): Promise<R
     } finally {
       await db.end()
     }
-  } else if (c.kind === 'Supabase') {
+  } else if (c.kind === 'Supabase' && c.keyed) data = await keyedCall(c, action, p)
+  else if (c.kind === 'Supabase') {
     const headers = { apikey: c.key }
     if (!c.session || c.session.exp < Date.now() + 15000) {
       const refresh = c.session?.refresh
@@ -131,8 +150,9 @@ function organization({
   events,
   dialog,
   win,
-  keys = vault(s)
-}: Shell & { events: Events; keys?: ReturnType<typeof vault> }) {
+  keys = vault(s),
+  pace
+}: Shell & { events: Events; keys?: ReturnType<typeof vault>; pace?: number }) {
   s.db.exec('create table if not exists outbox(id text primary key,org text,event text)')
   let info = currentMembership(s),
     busy = false,
@@ -221,6 +241,13 @@ function organization({
     )
     return result
   }
+  /** A change that takes more than one request where there is a lot to remove. */
+  async function throughout(action: string, p: Record<string, unknown> = {}) {
+    for (let round = 0; ; round++) {
+      const data = await perform(action, p)
+      if (!data.left || round > 10000) return data
+    }
+  }
   async function sync() {
     if (!info || busy || !s.read('connection')) return
     busy = true
@@ -271,15 +298,19 @@ function organization({
       }
     }
   }
-  function guard(t: import('../../shared/model').Thread, task: import('../sessions/runner').RunPolicy) {
-    const decision = assessGate(s, info, policyNow(), t, task)
+  /** What belongs to no folder runs in an empty place of its own, which nobody has to trust first. */
+  function guard(
+    t: import('../../shared/model').Thread,
+    task: import('../sessions/runner').RunPolicy,
+    place?: string
+  ) {
+    const decision = assessGate(s, info, policyNow(), t, task, place)
     if (!decision.gate.allowed) throw decision.error ?? Error('Policy')
     task.rules = decision.sources
     task.review = decision.gate.approval
     if (!info) return
     task.isolated = !policyNow().plugins
     task.playbook = s.read('playbook:' + info.org + ':' + t.id, '')
-    task.skill = s.read('skill:' + info.org + ':' + t.id, '')
     task.org = info.org
     task.epoch = epoch
     task.include = include()
@@ -330,6 +361,7 @@ function organization({
     s.run('DELETE FROM settings WHERE k GLOB ?', 'toolKey:' + id + '*')
     s.set('installed:' + id, null)
     s.set('library:' + id, null)
+    s.set('address:' + id, null)
     const accounts: import('../../shared/integrations/catalog').Account[] = s.load('accounts', accountsSchema)
     for (const account of accounts.filter((a) => a.organization === id)) {
       s.run('DELETE FROM settings WHERE k GLOB ?', 'inbox:' + account.id + ':*')
@@ -363,6 +395,106 @@ function organization({
     s.set('connection', null)
     s.set('consent', (consent = false))
     offline = false
+  }
+  /** Makes a new membership the current one. The one before stays in the list. */
+  function settle(data: ResponseData, connection: z.input<typeof savedConnection>) {
+    verifyOrganization(data)
+    saveAccount()
+    epoch++
+    s.set('connection', keys.seal(JSON.stringify(connection)))
+    s.set('consent', (consent = false))
+    s.set('loginDenied:' + data.org, false)
+    remember(data, connection.kind === 'Gateway')
+    offline = false
+  }
+  const belongs = (id: string) => id === info?.org || Object.hasOwn(profiles(), id)
+  const setup = founding({
+    s,
+    keys,
+    tell: (state) => events('founding', state),
+    known: belongs,
+    async adopt(c) {
+      const generation = epoch
+      const data = await request(c, 'sync', { device: c.device, events: [], consent: false })
+      if (data.revoked) throw new Refusal('invalid')
+      if (generation !== epoch || !data.org) throw Error('Disconnected')
+      // The app may have ended right after this was done before.
+      if (belongs(data.org)) return
+      settle(data, c)
+      events('refresh')
+    },
+    pace
+  })
+  const joining = z.object({ trace: z.string(), device: z.string(), invited }).nullish().catch(undefined)
+  /** Where a link leads, and joining it once the person agreed. Looking uses nothing up. */
+  async function invitation({ command }: Payload<'invitation'>): Promise<InvitationReply> {
+    const failed = (problem: LinkProblem): InvitationReply => ({ status: 'failed', problem })
+    const link = readLink(command.link)
+    if (!link) return failed('link')
+    if (link.kind === 'Gateway') return { status: 'fill', url: link.url, code: link.code }
+    const at = { url: projectAddress(link.ref), key: link.key }
+    // The answer may get lost after the invitation was used, so a second try brings the same key.
+    // That key belongs to this project, and a link that only looks alike never gets to see it.
+    const trace = createHash('sha256')
+      .update(JSON.stringify([at.url, at.key, link.code]))
+      .digest('hex')
+    const last = s.load('joining', joining)
+    const again = last?.trace === trace ? last : undefined
+    const host = new URL(at.url).host
+    try {
+      let shown = again?.invited
+      if (command.do === 'look' || !shown) {
+        // Opening a link asks about the invitation and tells nothing about this computer or the person.
+        const reply = z
+          .object({ invitation: invited })
+          .safeParse(await keyedCall(at, 'invitation', { invite: link.code }))
+        if (!reply.success) return failed('server')
+        shown = reply.data.invitation
+      }
+      if (belongs(shown.org)) return failed('known')
+      if (command.do === 'look') return { status: 'shown', invited: shown, host }
+      if (shown.org !== command.org || host !== command.host) return failed('changed')
+      const generation = epoch
+      const c: Keyed = {
+        kind: 'Supabase',
+        ...at,
+        device: again ? keys.unseal(again.device) : crypto.randomUUID(),
+        keyed: true
+      }
+      if (!again) s.set('joining', { trace, device: keys.seal(c.device), invited: shown })
+      const data = await request(c, 'register', { device: c.device, invite: link.code })
+      if (generation !== epoch || !data.org) return failed('server')
+      s.set('joining', null)
+      if (belongs(data.org)) return failed('known')
+      if (data.org !== command.org) return failed('changed')
+      settle(data, c)
+      events('refresh')
+      return { status: 'joined' }
+    } catch (error) {
+      if (!(error instanceof Refusal)) return failed('server')
+      const { reason } = error
+      // It was this computer that used it. What it showed before is shown again.
+      if (reason === 'invalid' && again && command.do === 'look')
+        return { status: 'shown', invited: again.invited, host }
+      if (again && (reason === 'invalid' || reason === 'late')) s.set('joining', null)
+      if (reason === 'invalid') return failed('used')
+      if (reason === 'late' || reason === 'paused' || reason === 'limit' || reason === 'network')
+        return failed(reason)
+      // A project that was removed, or a public key that was replaced.
+      return failed(reason === 'absent' || reason === 'key' ? 'link' : 'server')
+    }
+  }
+  /**
+   * Puts the address next to the code, so that one text is enough to join. An address that only works
+   * on this computer needs another one in its place, and until there is one the code stays alone.
+   */
+  function linkFor(code: string) {
+    const { kind, url, key } = restoreConnection(s.read('connection', ''))
+    const address = s.read('address:' + info?.org, '') || (onlyHere(url) ? '' : url)
+    const link = invitationShape.safeParse(
+      kind === 'Gateway' ? { kind, url: address, code } : { kind, ref: refOf(url), key, code }
+    )
+    return link.success ? inviteLink(link.data) : code
   }
   const browser = browserLogin()
   async function companyLogin({
@@ -487,8 +619,8 @@ function organization({
       async ({ command }: Payload<'directory'>) => {
         if (!info?.schema) throw Error('Gateway')
         const { action, ...payload } = command
-        const result = await perform(action, payload)
-        return directoryResult.parse(result)
+        const result = directoryResult.parse(await perform(action, payload))
+        return { ...result, links: result.links.map(linkFor) }
       }
     ] as const,
     membership: [
@@ -543,15 +675,7 @@ function organization({
             Object.hasOwn(profiles(), data.org)
           )
             throw Error('Disconnected')
-          verifyOrganization(data)
-          const stored = { kind: c.kind, url: c.url, device, key: c.key, session: c.session }
-          saveAccount()
-          epoch++
-          s.set('connection', keys.seal(JSON.stringify(stored)))
-          s.set('consent', (consent = false))
-          s.set('loginDenied:' + data.org, false)
-          remember(data, c.kind === 'Gateway')
-          offline = false
+          settle(data, { kind: c.kind, url: c.url, device, key: c.key, session: c.session })
         }
         return data.version
       }
@@ -580,14 +704,36 @@ function organization({
     ] as const,
     invite: [
       inputs.invite,
-      (p: Payload<'invite'>) => perform('invite', p).then((x) => z.string().parse(x.invite))
+      async (p: Payload<'invite'>) => {
+        const reply = await perform('invite', p)
+        const code = z.string().parse(reply.invite)
+        // Elsewhere people need an account, or the address of the database, and a link would not do.
+        return reply.keyed === true && restoreConnection(s.read('connection', '')).kind === 'Supabase'
+          ? linkFor(code)
+          : code
+      }
+    ] as const,
+    founding: [inputs.founding, ({ command }: Payload<'founding'>) => setup.act(command)] as const,
+    invitation: [inputs.invitation, invitation] as const,
+    linkAddress: [
+      inputs.linkAddress,
+      ({ url, codes }: Payload<'linkAddress'>) => {
+        if (!info?.schema) throw Error('Gateway')
+        if (onlyHere(url)) throw Error('Address')
+        s.set('address:' + info.org, url.replace(/\/$/, ''))
+        return codes.map(linkFor)
+      }
     ] as const,
     revoke: [inputs.revoke, (p: Payload<'revoke'>) => perform('revoke', p)] as const,
-    policy: [inputs.policy, (p: Payload<'policy'>) => perform('policy', p)] as const,
+    withdrawInvite: [
+      inputs.withdrawInvite,
+      (p: Payload<'withdrawInvite'>) => perform('withdraw', p)
+    ] as const,
+    policy: [inputs.policy, (p: Payload<'policy'>) => throughout('policy', p)] as const,
     purge: [
       inputs.purge,
       async () => {
-        await perform('purge')
+        await throughout('purge')
         s.run('delete from outbox')
       }
     ] as const,

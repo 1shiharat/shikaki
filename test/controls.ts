@@ -1,9 +1,129 @@
+const writing = require('./writing.ts') as import('./writing').Writing
 const picture = require('./picture.ts')
 const { _electron } = require('playwright') as typeof import('playwright')
 const assert = require('node:assert/strict'),
   fs = require('node:fs'),
   path = require('node:path')
 const until = require('./until.ts')
+/** Rows follow the slider while it is held, and every choice about reading can be taken back. */
+async function spacing(w: import('playwright').Page) {
+  const id = (key: string) => w.locator('[data-id="' + key + '"]')
+  const slider = id('space')
+  const row = w.locator('.setting', { has: slider })
+  const tall = async (selector: string) => (await w.locator(selector).first().boundingBox())!.height
+  const near = (got: number, wanted: number, what: string) =>
+    assert.ok(Math.abs(got - wanted) < 0.6, what + ' ' + got + ' instead of ' + wanted)
+  const saved = () =>
+    w.evaluate(() => {
+      const { system, terminal, theme } = JSON.parse(localStorage.options)
+      const { size, space, font, ...colors } = theme
+      return { system, terminal, size, space, font, colors }
+    })
+  const fits = async () =>
+    assert.ok(await w.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  const shot = async (name: string) => {
+    if (process.env.SCENE_DIR) await picture(w, path.join(process.env.SCENE_DIR, name + '.png'))
+  }
+
+  // The hand still holds the slider when the row under it is already smaller.
+  const at = (await slider.boundingBox())!
+  const before = (await row.boundingBox())!
+  near(before.height, 62.35, 'usual setting')
+  await w.mouse.move(at.x + 8 + ((12 - 4) / 24) * (at.width - 16), at.y + at.height / 2)
+  await w.mouse.down()
+  await w.mouse.move(at.x, at.y + at.height / 2, { steps: 6 })
+  assert.equal(await slider.inputValue(), '4')
+  near((await row.boundingBox())!.height, 54.35, 'held setting')
+  await w.mouse.up()
+  assert.equal((await slider.boundingBox())!.x, at.x)
+
+  // What is not on this page has the new measure when one comes back to it.
+  for (const [value, setting, talk, bubble] of [
+    ['4', 54.35, 27, 37],
+    ['12', 62.35, 33, 45.8],
+    ['28', 89.6, 43, 59]
+  ] as const) {
+    await slider.fill(value)
+    near((await row.boundingBox())!.height, setting, 'setting at ' + value)
+    await fits()
+    await shot('spacing-settings-' + value)
+    await id('backToWork').click()
+    await w.locator('button[data-mode=chat]').click()
+    near(await tall('.sideRow.thread'), talk, 'conversation in the list at ' + value)
+    near(await tall('.entry.user .entryBody'), bubble, 'message at ' + value)
+    await w.waitForFunction(() => {
+      const rows = [...document.querySelectorAll('.sideRow')].map((x) => x.getBoundingClientRect())
+      return rows.every((x, i) => !i || Math.abs(x.top - rows[i - 1].bottom) < 1)
+    })
+    await fits()
+    await shot('spacing-work-' + value)
+    await id('settings').click()
+  }
+
+  // Large text fills the rows of two lines, and more spacing reaches them all the same.
+  await id('size').fill('22')
+  for (const [value, talk] of [
+    ['12', 46],
+    ['28', 53]
+  ] as const) {
+    await slider.fill(value)
+    await id('backToWork').click()
+    await w.locator('button[data-mode=development]').click()
+    near(await tall('.sideRow.thread'), talk, 'conversation in large text at ' + value)
+    await id('settings').click()
+  }
+  await id('size').fill('14')
+
+  const all = id('resetReadability')
+  const own = (key: string) => w.locator('.setting', { has: id(key) }).locator('[data-id=resetOne]')
+  const focused = () => w.evaluate(() => (document.activeElement as HTMLElement).dataset.id)
+  await slider.fill('12')
+  assert.equal(await w.locator('[data-id=resetOne]').count(), 0)
+  assert.equal(await all.count(), 0)
+  // The colors of the computer stay chosen as well, and own ones are not touched.
+  await w.locator('[data-theme=system]').click()
+  const first = await saved()
+  await id('size').fill('16')
+  await slider.fill('9')
+  assert.equal(await w.locator('[data-id=resetOne]').count(), 2)
+  assert.match((await own('space').getAttribute('aria-label'))!, /Reset.*Spacing/)
+  await own('space').press('Enter')
+  assert.equal(await focused(), 'space')
+  assert.equal(await own('space').count(), 0)
+  assert.deepEqual(await saved(), { ...first, size: 16 })
+  // The words of the row lead to its slider, and not to the button that takes it back.
+  await w
+    .locator('.setting', { has: id('size') })
+    .locator('b')
+    .click()
+  assert.equal(await id('size').inputValue(), '16')
+  const font = w.locator('.setting', { has: w.locator('option[value=serif]') })
+  await font.locator('select').selectOption('serif')
+  await font.locator('[data-id=resetOne]').click()
+  assert.ok(await font.locator('select').evaluate((x) => x === document.activeElement))
+  assert.equal((await saved()).font, first.font)
+  await font.locator('select').selectOption('serif')
+  await slider.fill('20')
+  await all.press('Enter')
+  assert.equal(await focused(), 'size')
+  assert.equal(await all.count(), 0)
+  assert.deepEqual(await saved(), { ...first, size: 14 })
+
+  for (const [key, value, usual] of [
+    ['termSize', '15', '12.5'],
+    ['termDim', '60', '35']
+  ]) {
+    assert.equal(await own(key).count(), 0)
+    await id(key).fill(value)
+    await own(key).press('Enter')
+    assert.equal(await id(key).inputValue(), usual)
+    assert.equal(await focused(), key)
+    assert.equal(await own(key).count(), 0)
+  }
+  assert.deepEqual((await saved()).terminal, { size: 12.5, dim: 0.35 })
+  await w.locator('[data-theme=light]').click()
+  console.log('Spacing while dragging, heights at 4, 12 and 28, and resets OK')
+}
 async function main() {
   const home = fs.mkdtempSync(
       path.join((require('node:os') as typeof import('node:os')).tmpdir(), 'shikaki-controls-')
@@ -28,6 +148,8 @@ async function main() {
       "insert into tasks(sid,body,files,state,job,slot) values(1,'Finished','[]','done',1,?)",
       Date.parse('2020-01-01T12:00:00Z')
     )
+    // A key is enough to be offered. It is never used here.
+    s.set('Anthropic', { url: 'https://api.anthropic.com/v1/messages', secret: 'x' })
     s.db.close()
     const bin = path.join(home, 'bin')
     fs.mkdirSync(bin)
@@ -37,12 +159,19 @@ async function main() {
         '#!/bin/sh\ncase "$1" in\n--version) echo "Test 1.0";;\n--help) echo "login status";;\nlogin) echo "Logged in";;\nmodels) echo "sample/model";;\nesac\n',
         { mode: 0o700 }
       )
+      fs.writeFileSync(
+        bin + '/agy',
+        '#!/bin/sh\necho "Fetching available models..." >&2\nprintf "sample-4-high\\tSample Four (High)\\nsample-4-low\\tSample Four (Low)\\nsample-pro\\tSample Pro\\n"\n',
+        { mode: 0o700 }
+      )
       fs.writeFileSync(bin + '/crush', '#!/bin/sh\necho TestShell\nread line\n', { mode: 0o700 })
     }
     app = await _electron.launch({
       args: ['.', '--user-data-dir=' + home, '--disable-background-networking'],
       env: {
         ...process.env,
+        SHIKAKI_CLI_PATH: bin,
+        SHIKAKI_TEST_AI: '1',
         PATH: bin + path.delimiter + process.env.PATH,
         HOME: home,
         SHELL: '/bin/sh',
@@ -75,6 +204,7 @@ async function main() {
     })
     await click('settings')
     await l('[data-id=locale]').selectOption('en')
+    await spacing(w)
     await click('backToWork')
     if (process.platform !== 'win32') {
       assert.equal(await app.evaluate(() => process.env.PATH!.split(':')[0]), bin)
@@ -88,7 +218,7 @@ async function main() {
     }
     await l('[data-state=failed]').first().waitFor()
     await click('retry')
-    const draft = l('main .composer textarea')
+    const draft = writing(w)
     assert.equal(await draft.inputValue(), 'retry example')
     const resize = l('aside [role=separator]')
     assert.equal(await resize.getAttribute('aria-valuenow'), '300')
@@ -106,6 +236,16 @@ async function main() {
     assert.ok(await l('.modelChip [data-provider=local] svg').isVisible())
     await click('modelPicker')
     if (process.platform !== 'win32') assert.equal(await l('[data-route=opencode] svg').count(), 1)
+    // Only what can answer is offered, and a program tells its models when it is looked at.
+    assert.equal(await l('[data-route=OpenAI]').count(), 0)
+    assert.equal(await l('.pickRail small').innerText(), 'API')
+    if (process.platform !== 'win32') {
+      await l('[data-route=antigravity]').click()
+      await l('[data-owner=antigravity][data-model="sample-pro"]').waitFor()
+      assert.deepEqual(await l('.pickList button').allInnerTexts(), ['Auto', 'Sample Four', 'Sample Pro'])
+      assert.deepEqual((await call('state')).efforts['antigravity:sample-4'], ['low', 'high'])
+      if (process.env.SCENE_DIR) await picture(w, process.env.SCENE_DIR + '/picker-program.png')
+    }
     await l('[data-route=Anthropic]').click()
     assert.equal((await call('state')).t!.provider, 'local')
     await l('.pickHead input').fill('Sonnet Anthropic')
@@ -137,17 +277,17 @@ async function main() {
     await l('.menu [data-id=find-content]').click()
     await l('.explorer input[type=search]').fill('Third')
     await l('.explorer .fileRow').filter({ hasText: 'notes.md' }).click()
-    await l('.cm-content').filter({ hasText: 'Third' }).waitFor()
+    await l('.editorPane .cm-content').filter({ hasText: 'Third' }).waitFor()
     await until(w, () => document.querySelector<HTMLInputElement>('.cm-activeLine')?.textContent === 'Third')
-    await l('.cm-content').press('Control+Shift+Tab')
+    await l('.editorPane .cm-content').press('Control+Shift+Tab')
     await l('[role=tab][aria-selected=true]').filter({ hasText: 'added.txt' }).waitFor()
-    await l('.cm-content').press('Control+Tab')
+    await l('.editorPane .cm-content').press('Control+Tab')
     await l('[role=tab][aria-selected=true]').filter({ hasText: 'notes.md' }).waitFor()
-    await l('.cm-content').press('Control+Shift+Tab')
+    await l('.editorPane .cm-content').press('Control+Shift+Tab')
     await l('[role=tab][aria-selected=true]').filter({ hasText: 'added.txt' }).waitFor()
-    await l('.cm-content').press('Control+3')
+    await l('.editorPane .cm-content').press('Control+3')
     await l('[role=tab][aria-selected=true]').filter({ hasText: 'notes.md' }).waitFor()
-    await l('.cm-content').press('Control+2')
+    await l('.editorPane .cm-content').press('Control+2')
     await l('[role=tab][aria-selected=true]').filter({ hasText: 'added.txt' }).waitFor()
     await l('[role=tab][aria-selected=true]').click({ button: 'right' })
     await l('.menu [role=menuitem]').filter({ hasText: 'Move right' }).click()
@@ -157,7 +297,7 @@ async function main() {
     await app.evaluate(({ shell }) => {
       Object.defineProperty(shell, 'trashItem', {
         value: async (path: string) => {
-          if (!path.endsWith('/Studio/added.txt')) throw Error('Expected fixture')
+          if (!/[\\/]Studio[\\/]added\.txt$/.test(path)) throw Error('Expected fixture')
           await process.getBuiltinModule('node:fs/promises').unlink(path)
         }
       })
@@ -211,7 +351,7 @@ async function main() {
     await click('quickAdd')
     await w.keyboard.press('Escape')
     await Promise.all([w.waitForEvent('load'), draft.press('Control+r')])
-    await l('.composer textarea').waitFor()
+    await writing(w).waitFor()
     await call('provider', { sid: 1, provider: 'local', model: '', effort: 'high' })
     const later = new Date(Date.now() + 7200000)
     await w.clock.setFixedTime(later)
@@ -332,9 +472,7 @@ async function main() {
           .first()
           .waitFor()
         await item.getByRole('button', { name: 'Use in chat', exact: true }).click()
-        await until(w, () =>
-          document.querySelector<HTMLInputElement>('.composer textarea')!.value.startsWith('Review')
-        )
+        await writing(w).until((x) => x.startsWith('Review'))
         await click('settings')
         await l('.pageMenu [data-category=plugins]').click()
       }
@@ -472,8 +610,13 @@ async function main() {
     await pane.locator('.terminalBar button[title=Close]').click()
     await pane.locator('.xterm textarea').focus()
     const shortcut = process.platform === 'darwin' ? 'Meta+' : 'Control+Shift+'
-    await pane.locator('.xterm textarea').press(shortcut + 'a')
-    await pane.locator('.xterm textarea').press(shortcut + 'c')
+    // The bar that was closed gives its height back to the terminal, which takes a selection away.
+    // The copy itself also crosses to the main process before it can be read.
+    for (let i = 0; i < 40 && !/marker/.test(await app.evaluate(() => globalThis.text)); i++) {
+      await pane.locator('.xterm textarea').press(shortcut + 'a')
+      await pane.locator('.xterm textarea').press(shortcut + 'c')
+      await w.waitForTimeout(150)
+    }
     assert.match(await app.evaluate(() => globalThis.text), /marker/)
     await pane.locator('[data-id=terminalMenu]').click()
     await l('.menu [role=menuitem]').filter({ hasText: 'Clear terminal' }).click()

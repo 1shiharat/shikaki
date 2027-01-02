@@ -4,6 +4,9 @@ const { test } = require('node:test') as typeof import('node:test'),
   fs = require('node:fs'),
   path = require('node:path')
 const { review } = require('../dist/main/git/git.js')
+const { native } = require('./fixtures.ts') as {
+  native: (file: string, text: string) => string
+}
 test('line, hunk, stale selection, conflict and PR commands', async (t) => {
   const root = fs.mkdtempSync(path.join((require('node:os') as typeof import('node:os')).tmpdir(), 'index-'))
   const git = (...args: string[]) =>
@@ -80,11 +83,11 @@ test('line, hunk, stale selection, conflict and PR commands', async (t) => {
   await invoke('resolve', { file, side: 'theirs' })
   await invoke('stage', args)
   assert.equal(git('ls-files', '-u'), '')
-  if (process.platform === 'win32') return
-  fs.writeFileSync(
-    root + '/gh',
-    '#!/bin/sh\nprintf "%s " "$@"\necho\necho https://example.org/demo/pull/23\n',
-    { mode: 0o700 }
+  native(
+    path.join(root, 'gh'),
+    `#!${process.execPath}
+console.log(process.argv.slice(2).join(' ') + '\\nhttps://example.org/demo/pull/23')
+`
   )
   process.env.PATH = root + path.delimiter + original
   assert.match(

@@ -752,17 +752,17 @@ export function forCodex(name: string, plan: ServerPlan): Record<string, unknown
   }
 }
 
-const MASK = '•••'
-const SECRET_FLAG_RE =
+export const MASK = '•••'
+export const SECRET_FLAG_RE =
   /^(?:--?)?(?:[A-Za-z0-9_-]*[-_])?(?:token|secret|password|passwd|pwd|apikey|api[-_]?key|access[-_]?key|auth|authorization|bearer|credential|credentials|private[-_]?key|client[-_]?secret|cookie|jwt|pat)$/i
 const SECRET_PREFIX_RE =
   /^(?:sk-|pk-|rk-|gh[pousr]_|github_pat_|glpat-|xox[baprs]-|AIza|AKIA|ASIA|npm_|pypi-|hf_)[A-Za-z0-9_-]{4,}$/
 const JWT_RE = /^eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}$/
 const HEX_SECRET_RE = /^[0-9a-fA-F]{32,}$/
-const SECRET_HEADER_RE =
+export const SECRET_HEADER_RE =
   /^(authorization|proxy-authorization|cookie|set-cookie|[!#$%&'*+\-.^_`|~0-9A-Za-z]*(?:token|key|secret|auth)[!#$%&'*+\-.^_`|~0-9A-Za-z]*)\s*:\s*.+$/i
 
-function looksSecretValue(value: string): boolean {
+export function looksSecretValue(value: string): boolean {
   if (!value) return false
   if (SECRET_PREFIX_RE.test(value) || JWT_RE.test(value) || HEX_SECRET_RE.test(value)) return true
   if (/^bearer\s+\S+/i.test(value) || /^basic\s+\S+/i.test(value)) return true
@@ -827,3 +827,23 @@ export function shownPlace(plan: ServerPlan): string {
   }
   return parts.join(' ')
 }
+
+/** A path of Windows is shown as it is. Written like a string, every mark between its folders would double. */
+const windowsPath = /^(?:[a-z]:|\\)\\[^"\p{Cc}]*$/iu
+const separate = (x: string) => {
+  const path = windowsPath.test(x)
+  return /^[\w@%+=:,./~-]+$/.test(path ? x.replaceAll('\\', '/') : x)
+    ? x
+    : path
+      ? `"${x}"`
+      : JSON.stringify(x)
+}
+/** Signs that hide, or turn the order of what is read, are written out. */
+export const visible = (text: string) =>
+  text.replace(
+    /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu,
+    (x) => '\\u{' + x.codePointAt(0)!.toString(16).padStart(4, '0') + '}'
+  )
+/** All of it, for the person who decides whether it may start. An argument with a space shows where it ends. */
+export const wholePlace = (plan: ServerPlan) =>
+  visible(plan.kind === 'url' ? plan.url : [plan.command, ...plan.args].map(separate).join(' '))

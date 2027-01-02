@@ -1,3 +1,4 @@
+const writing = require('./writing.ts') as import('./writing').Writing
 const picture = require('./picture.ts')
 const { _electron } = require('playwright') as typeof import('playwright')
 const fs = require('node:fs') as typeof import('node:fs')
@@ -71,6 +72,7 @@ async function main() {
       HOME: home,
       PATH: bin + path.delimiter + process.env.PATH,
       SHIKAKI_HOME: home,
+      SHIKAKI_TEST_AI: '1',
       SHIKAKI_CLI_PATH: bin,
       SHIKAKI_DISABLE_LOCAL_MODEL: '1',
       SHIKAKI_TEST_REGISTRY: `http://127.0.0.1:${(registry.address() as import('node:net').AddressInfo).port}`,
@@ -97,7 +99,7 @@ async function main() {
       await id(item).click()
     }
     const send = async (text: string) => {
-      const box = page.locator('.composer textarea')
+      const box = writing(page)
       await box.fill(text)
       await box.press('Enter')
       await until(async () => (await state()).messages.at(-1)?.role === 'assistant')
@@ -232,7 +234,7 @@ async function main() {
     // A skill goes to the request.
     await dialog.locator('.sourceSkills button', { hasText: '/review' }).click()
     await dialog.waitFor({ state: 'detached' })
-    assert.equal(await page.locator('.composer textarea').inputValue(), '/review ')
+    assert.equal(await writing(page).inputValue(), '/review ')
     await id('unlinked').waitFor({ state: 'detached' })
 
     // Reading only means no tools from outside, and it says so.

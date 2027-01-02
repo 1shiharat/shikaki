@@ -8,7 +8,7 @@
 |mysql|MySQL 8.0以上|8.4.4|[LTS](https://dev.mysql.com/doc/refman/8.4/en/mysql-releases.html)・[InnoDB索引長](https://dev.mysql.com/doc/refman/8.0/en/innodb-limits.html)|
 |mysql|MariaDB 10.6以上|11.4.14|[版の方針](https://mariadb.org/about/#maintenance-policy)・[JSONの違い](https://mariadb.com/docs/server/reference/data-types/string-data-types/json)|
 
-下限未満はDDL前に拒否。utf8mb4_bin と InnoDB を指定し、日本語などは値に保持。索引は固定形式のASCIIで最長176文字。UTCの日とミリ秒、JSONテキストで揃える。APIで認証後、組織の行をロックし更新する。権限はサーバーで確認するため、DBの接続情報は運用者だけが持つ。従来のPostgreSQL直結とSupabase用スキーマは別系統。
+下限未満はDDL前に拒否。utf8mb4_bin と InnoDB を指定し、日本語などは値に保持。索引は固定形式のASCIIで最長176文字。UTCの日とミリ秒、JSONテキストで揃える。APIで認証後、組織の行をロックし更新する。権限はサーバーで確認するため、DBの接続情報は運用者だけが持つ。従来のPostgreSQL直結とSupabase用スキーマは別系統。Supabase は招待リンクで複数人が使える。PostgreSQL 直結は管理者1人用。
 
 ## DB間の引っ越し / Offline transfer
 

@@ -1,6 +1,14 @@
 import { createWork } from '../work/repository'
-import type { ChatMessage, Thread } from '../../shared/model'
+import type { ChatMessage, GivenSkill, Thread } from '../../shared/model'
 import { DatabaseSync } from 'node:sqlite'
+type Kept = Omit<ChatMessage, 'skills'> & { skills: string | null }
+/** A message for the window, which only has to know which skills went with it and not what was in them. */
+export const shown = ({ skills, ...message }: Kept): ChatMessage => ({
+  ...message,
+  ...(skills && {
+    skills: (JSON.parse(skills) as GivenSkill[]).map(({ files: _, ...x }) => x)
+  })
+})
 function open(path: string) {
   const db = new DatabaseSync(path)
   db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=3000;
@@ -28,6 +36,12 @@ function open(path: string) {
  CREATE INDEX IF NOT EXISTS handoffs_sid ON handoffs(sid,bot);
  CREATE TABLE IF NOT EXISTS bots(id INTEGER PRIMARY KEY,name TEXT NOT NULL,hue TEXT NOT NULL,seed INTEGER NOT NULL,picture TEXT NOT NULL DEFAULT '',changed INTEGER NOT NULL DEFAULT 0,provider TEXT NOT NULL,model TEXT NOT NULL DEFAULT '',effort TEXT NOT NULL DEFAULT '',access TEXT NOT NULL,project INTEGER NOT NULL REFERENCES projects(id),paused INTEGER NOT NULL DEFAULT 0,notify TEXT NOT NULL DEFAULT '{}',home INTEGER REFERENCES threads(id),place INTEGER NOT NULL DEFAULT 0,created INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS screens(id TEXT PRIMARY KEY,sid INTEGER NOT NULL,pane INTEGER NOT NULL,agent TEXT,task TEXT,at INTEGER NOT NULL,body TEXT NOT NULL);
+ CREATE TABLE IF NOT EXISTS skills(id TEXT PRIMARY KEY,name TEXT NOT NULL,description TEXT NOT NULL,tags TEXT NOT NULL,body TEXT NOT NULL,version INTEGER NOT NULL,enabled INTEGER NOT NULL,source TEXT NOT NULL,base TEXT NOT NULL DEFAULT '',adopted TEXT,created INTEGER NOT NULL,updated INTEGER NOT NULL,gone INTEGER);
+ CREATE TABLE IF NOT EXISTS skill_versions(key TEXT PRIMARY KEY,skill TEXT NOT NULL,n INTEGER NOT NULL,author TEXT NOT NULL,note TEXT NOT NULL,files TEXT NOT NULL,created INTEGER NOT NULL);
+ CREATE INDEX IF NOT EXISTS skill_versions_skill ON skill_versions(skill,n);
+ CREATE TABLE IF NOT EXISTS skill_places(key TEXT PRIMARY KEY,skill TEXT NOT NULL,spot TEXT NOT NULL,folder TEXT NOT NULL,version INTEGER NOT NULL,files TEXT NOT NULL,runs TEXT NOT NULL,created INTEGER NOT NULL);
+ CREATE TABLE IF NOT EXISTS skill_kept(id TEXT PRIMARY KEY,skill TEXT NOT NULL,spot TEXT NOT NULL,folder TEXT NOT NULL,paths TEXT NOT NULL,created INTEGER NOT NULL);
+ CREATE TABLE IF NOT EXISTS skill_uses(name TEXT PRIMARY KEY,times INTEGER NOT NULL,used INTEGER NOT NULL);
  INSERT INTO messages(sid,role,body,created) SELECT sid,'interrupted','',unixepoch()*1000 FROM tasks WHERE state='running';
  UPDATE tasks SET state='interrupted',files='[]' WHERE state='running';`)
   if (
@@ -44,6 +58,13 @@ function open(path: string) {
       .some((c) => c.name === 'usage')
   )
     db.exec('alter table messages add column usage text')
+  if (
+    !db
+      .prepare('pragma table_info(messages)')
+      .all()
+      .some((c) => c.name === 'skills')
+  )
+    db.exec('alter table messages add column skills text')
   for (const field of ['pinned', 'archived', 'unread'])
     if (
       !db
@@ -77,6 +98,13 @@ function open(path: string) {
     db.exec('alter table turns add column more integer default 0')
   if (
     !db
+      .prepare('pragma table_info(turns)')
+      .all()
+      .some((c) => c.name === 'sizes')
+  )
+    db.exec('alter table turns add column sizes text')
+  if (
+    !db
       .prepare('pragma table_info(beside)')
       .all()
       .some((c) => c.name === 'flow')
@@ -106,6 +134,14 @@ function open(path: string) {
       .some((c) => c.name === 'cause')
   )
     db.exec('alter table tasks add column cause text')
+  // Whether a request between bots began where nobody watched.
+  if (
+    !db
+      .prepare('pragma table_info(handoffs)')
+      .all()
+      .some((c) => c.name === 'alone')
+  )
+    db.exec('alter table handoffs add column alone integer not null default 0')
   db.exec("update threads set title='' where trim(title)='*'")
   // Conversations from before this point keep the access they had. Later ones may edit from the start.
   db.exec("insert or ignore into settings values('accessSince',(select coalesce(max(id),0) from threads))")
@@ -161,19 +197,26 @@ function open(path: string) {
   }
   const thread = (id: number): Thread =>
     get<Thread>('select t.*,root from threads t join projects p on p.id=t.project where t.id=?', id)
-  function create(
-    project: number,
-    provider = require('../agents/offline.js').available() ? 'offline' : 'local',
-    title = ''
-  ) {
+  const start = {
+    /** Which AI a new conversation gets when nobody names one. */
+    pick: () => ({
+      provider: require('../agents/offline.js').available() ? 'offline' : 'local',
+      model: '',
+      effort: ''
+    })
+  }
+  function create(project: number, named?: string, title = '') {
+    const { provider, model, effort } = named ? { provider: named, model: '', effort: '' } : start.pick()
     const id = run(
       // A number is never given twice: what a window or a phone still keeps for a deleted one must not come back.
-      `insert into threads(id,project,provider,title,updated,created) values(max(
+      `insert into threads(id,project,provider,model,effort,title,updated,created) values(max(
         coalesce((select max(id) from threads),0),
         coalesce((select cast(v as integer) from settings where k='lastThread'),0)
-      )+1,?,?,?,?,?)`,
+      )+1,?,?,?,?,?,?,?)`,
       project,
       provider,
+      model,
+      effort,
       title,
       Date.now(),
       Date.now()
@@ -193,24 +236,34 @@ function open(path: string) {
     set('active', sid)
     return sid
   }
-  function add(sid: number, role: string, body: string, provider: string | null = null) {
+  function add(
+    sid: number,
+    role: string,
+    body: string,
+    provider: string | null = null,
+    /** The skills that went with it, so that they can go with it once more. */
+    skills: GivenSkill[] = []
+  ) {
     return run(
-      'insert into messages(sid,role,body,created,provider) values(?,?,?,?,?)',
+      'insert into messages(sid,role,body,created,provider,skills) values(?,?,?,?,?,?)',
       sid,
       role,
       body,
       Date.now(),
-      provider
+      provider,
+      skills.length ? JSON.stringify(skills) : null
     ).lastInsertRowid
   }
   function history(sid: number, before = Number.MAX_SAFE_INTEGER, limit = 80) {
-    return all<ChatMessage>(
+    return all<Kept>(
       'select * from messages where sid=? and id<? order by id desc limit ?',
       sid,
       before,
       limit
-    ).reverse()
+    )
+      .map(shown)
+      .reverse()
   }
-  return { db, run, get, all, set, read, load, thread, create, project, add, history, transaction }
+  return { db, run, get, all, set, read, load, thread, start, create, project, add, history, transaction }
 }
 export { open }

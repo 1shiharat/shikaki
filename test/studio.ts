@@ -1,3 +1,4 @@
+const writing = require('./writing.ts') as import('./writing').Writing
 const picture = require('./picture.ts')
 const { _electron } = require('playwright') as typeof import('playwright')
 const fs = require('node:fs') as typeof import('node:fs')
@@ -130,6 +131,7 @@ async function exercise() {
       }
     ])
   }
+  db.set('Anthropic', { url: 'https://api.anthropic.com/v1/messages', secret: 'x' })
   db.db.close()
   const executablePath = process.env.TEST_PACKAGE
   const checkTerminal = !!executablePath && process.platform === 'darwin'
@@ -139,7 +141,14 @@ async function exercise() {
     ? null
     : await _electron.launch({
         args: ['.', '--user-data-dir=' + home, '--disable-background-networking'],
-        env: { ...process.env, HOME: tmp, SHIKAKI_HOME: home, LANG: 'ja_JP.UTF-8' }
+        env: {
+          ...process.env,
+          SHIKAKI_CLI_PATH: '',
+          SHIKAKI_TEST_AI: '1',
+          HOME: tmp,
+          SHIKAKI_HOME: home,
+          LANG: 'ja_JP.UTF-8'
+        }
       })
   const app = dev ?? (await packaged(executablePath!, tmp, home))
   try {
@@ -160,7 +169,7 @@ async function exercise() {
       await require('./fixtures.ts').memoryVault(dev)
       await dev.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1230, 802))
     }
-    await w.locator('.composer textarea').waitFor()
+    await writing(w).waitFor()
     // The sample services do not exist, so the documentation images leave the automatic reading off.
     if (process.env.SCENE_DIR) await w.evaluate(() => localStorage.setItem('poll', 'off'))
     await screen('home')
@@ -218,9 +227,9 @@ async function exercise() {
         })
       })
       await w.reload()
-      await w.locator('.composer textarea').waitFor()
+      await writing(w).waitFor()
     }
-    await w.locator('main .composer textarea').fill('Keep this')
+    await writing(w).fill('Keep this')
     await w.locator('button[data-mode=inbox]').click()
     await w.locator('.mailLetter').first().waitFor()
     assert.equal(await w.locator('.mailLetter').count(), 2)
@@ -230,8 +239,8 @@ async function exercise() {
     await w.locator('[data-filter=needed]').click()
     await click('contactMenu')
     await click('quoteContact')
-    assert.match(await w.locator('main .composer textarea').inputValue(), /Keep this[\s\S]*Can we test/)
-    await w.locator('main .composer textarea').fill('')
+    assert.match(await writing(w).inputValue(), /Keep this[\s\S]*Can we test/)
+    await writing(w).fill('')
     await w.locator('button[data-mode=inbox]').click()
     await w.locator('.mailLetter').first().waitFor()
     await click('contactMenu')
@@ -290,7 +299,7 @@ async function exercise() {
     assert.equal(await w.locator('.mailroom').count(), 1)
     await search.fill('Riverさんから連絡が来たから続きをお願い')
     await search.press('Enter')
-    await w.locator('.composer textarea').waitFor()
+    await writing(w).waitFor()
     await w.locator('.toast .toastAction').first().click()
     await w.waitForFunction(async (expected) => (await window.shikaki.call('state')).t?.id === expected, sid)
     await w.locator('button[data-mode=inbox]').click()
@@ -361,32 +370,38 @@ async function exercise() {
     const editor = w.locator('[data-id=itemEditor]')
     await editor.locator('[name=itemName]').fill('Keyboard check')
     await editor.locator('[name=itemBody]').fill('Verify focus order with Tab and Shift+Tab.')
-    await click('checkItem')
-    await click('saveItem')
-    await w.locator('.shelfCard').filter({ hasText: 'Keyboard check' }).waitFor()
+    await click('makeSkill')
+    // A skill is a folder from the beginning, so it opens as one.
+    await w.locator('[data-id=skillPage]').waitFor()
+    await click('skillBack')
+    const card = w.locator('.shelfCard').filter({ hasText: 'Keyboard check' })
+    await card.waitFor()
     await screen('library')
-    await w.locator('.shelfCard .shelfOpen').filter({ hasText: 'Keyboard check' }).click()
-    await click('insertItem')
-    await w.locator('.toast[data-kind=done]').first().waitFor()
-    const composer = w.locator('main .composer textarea')
+    await card.locator('.shelfOpen').click()
+    await click('useSkill')
+    const composer = writing(w)
     await composer.waitFor()
+    // It goes along beside the words and leaves them alone.
     const after = await composer.inputValue()
-    assert.match(after, /Verify focus order/)
+    const chip = w.locator('main .composer .skillChip').filter({ hasText: 'Keyboard check' })
+    await chip.waitFor()
+    await chip.locator('button').click()
     await click('settings')
     await w.locator('.pageMenu [data-id=library]').click()
-    await w.locator('.shelfCard footer button').first().click()
+    await w.locator('.shelfCard [data-id=useSkillCard]').first().click()
     await composer.waitFor()
+    await chip.waitFor()
     assert.equal(await composer.inputValue(), after)
     await w.locator('button[data-mode=inbox]').click()
     await w.locator('.mailLetter').first().waitFor()
     await click('startWork')
-    await w.locator('.composer textarea').waitFor()
+    await writing(w).waitFor()
     await click('chatMenu')
     await w.locator('.menu [data-id=work]').click()
     await click('openSource')
     await w.locator('.mailLetter').first().waitFor()
     await click('startWork')
-    await w.locator('.composer textarea').waitFor()
+    await writing(w).waitFor()
     assert.equal(
       await w.evaluate(
         async () => (await window.shikaki.call('state')).threads.filter((t) => !t.archived).length

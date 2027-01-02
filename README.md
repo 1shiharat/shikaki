@@ -24,13 +24,13 @@ If you work alone and mostly want many agents side by side, also look at [Orca](
 
 ## Status
 
-This is the first public version, so expect rough edges. Shikaki was developed in private, largely with coding agents, and its public history starts with this release.
+This is an early version, so expect rough edges. Shikaki was developed in private, largely with coding agents, and its public history starts with 0.4.2.
 
 |Part|State|
 |---|---|
 |macOS 13 or later, Apple silicon|Signed and notarized download. Developed and tested here.|
 |Intel Mac, Linux|Build from source. Unit tests pass on Linux, the app itself has not been tried.|
-|Windows|The installer builds but has not been run on a real computer. No download yet.|
+|Windows|x64 installer, not signed, so Windows warns when you open it. Tested on Windows Server 2025. Windows 11 and arm64 are untested.|
 |Claude Code, Codex, OpenCode|Checked with the real programs.|
 |Other agents and API providers|Tested against stand-ins only.|
 |Team server|Tested on one computer with PostgreSQL and MySQL. Company sign-in has not been tried with a real provider.|
@@ -39,11 +39,11 @@ This is the first public version, so expect rough edges. Shikaki was developed i
 
 ## Install
 
-1. Download the DMG from [Releases](https://github.com/1shiharat/shikaki/releases/latest) and drag Shikaki to Applications.
+1. From [Releases](https://github.com/1shiharat/shikaki/releases/latest), download the DMG and drag Shikaki to Applications. On Windows, run the x64 installer after [checking the file](docs/WINDOWS.md).
 2. To use [Claude Code](https://code.claude.com/docs) or [Codex](https://github.com/openai/codex), install it and sign in. Shikaki finds it on your computer.
 3. Choose **On my own** and open a folder.
 
-The app looks for updates on GitHub and downloads them. You can turn that off in Settings.
+The app looks for updates on GitHub and downloads them. On Windows you start the downloaded installer yourself. You can turn that off in Settings.
 
 ## What leaves your computer
 

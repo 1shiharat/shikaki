@@ -165,6 +165,10 @@
   line-height: 1.6;
   background: var(--well);
 }
+/* The invitation itself says the same. */
+.guidedJoin:has([data-id='invited']) ~ .welcomeShares {
+  display: none;
+}
 .welcomeShares dt {
   display: flex;
   align-items: center;

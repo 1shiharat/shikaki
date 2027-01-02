@@ -1,3 +1,4 @@
+const writing = require('./writing.ts') as import('./writing').Writing
 const until = require('../test/until.ts')
 const { _electron } = require('playwright') as typeof import('playwright'),
   fs = require('node:fs'),
@@ -32,10 +33,18 @@ async function main() {
     s.add(1, 'assistant', '## Sample\n\x60\x60\x60js\nconst x=3\n\x60\x60\x60')
     s.set('ACP', { cmd: process.execPath, args: [path.resolve('test/permission.ts')] })
     s.set('MCP', { cmd: process.execPath, args: [path.resolve('test/elicitation.ts')] })
+    s.set('Anthropic', { url: 'https://api.anthropic.com/v1/messages', secret: 'x' })
     s.db.close()
     app = await _electron.launch({
       args: ['.', '--user-data-dir=' + home, '--disable-background-networking'],
-      env: { ...process.env, SHIKAKI_HOME: home, HOME: home, CODEX_HOME: home + '/cli' }
+      env: {
+        ...process.env,
+        SHIKAKI_CLI_PATH: '',
+        SHIKAKI_TEST_AI: '1',
+        SHIKAKI_HOME: home,
+        HOME: home,
+        CODEX_HOME: home + '/cli'
+      }
     })
     w = await app.firstWindow()
     w.setDefaultTimeout(20000)
@@ -46,11 +55,11 @@ async function main() {
       click = (x: string) => l('[data-id="' + x + '"]').click()
     const call: import('../shared/ipc').Bridge['call'] = require('./fixtures.ts').bridge(w)
     const wait = (fn: () => boolean | Promise<boolean>) => until(w, fn)
-    const box = l('main .composer textarea')
+    const box = writing(w)
     const send = async (value: string) => {
       await box.fill(value)
       await box.press('Enter')
-      await wait(() => !document.querySelector<HTMLInputElement>('main .composer textarea')!.value)
+      await box.until((x) => !x)
     }
     await l('aside').waitFor()
     await click('settings')
@@ -74,8 +83,8 @@ async function main() {
     await click('openArtifact')
     await l('.editorPane .rendered pre').filter({ hasText: 'const x=3' }).waitFor()
     await click('render')
-    await l('.cm-content').press('End')
-    await l('.cm-content').pressSequentially(';')
+    await l('.editorPane .cm-content').press('End')
+    await l('.editorPane .cm-content').pressSequentially(';')
     await l('.tabChip.on [role=tab]').click({ button: 'right' })
     await l('.menu [role^=menuitem]').filter({ hasText: 'Pin' }).click()
     await click('schedule')
@@ -88,7 +97,7 @@ async function main() {
     await l('[name=expr]').waitFor()
     await l('.pageMenu [data-category=theme]').click()
     await click('backToWork')
-    await l('.cm-content').filter({ hasText: 'const x=3;' }).waitFor()
+    await l('.editorPane .cm-content').filter({ hasText: 'const x=3;' }).waitFor()
     assert.equal(await l('.tabChip.on.pinned').count(), 1)
     await l('.tabChip.on [role=tab]').click({ button: 'right' })
     await l('.menu [role^=menuitem]').filter({ hasText: 'Pin' }).click()
@@ -332,13 +341,15 @@ async function main() {
     assert.ok(await l('.editorPane img').evaluate((i) => (i as HTMLImageElement).naturalWidth > 0))
     await l('.explorer input[type=search]').fill('')
     await l('.explorer .fileRow').filter({ hasText: 'app.ts' }).first().click()
-    await l('.cm-content').click()
-    await l('.cm-content').press('ControlOrMeta+End')
-    await l('.cm-content').pressSequentially('z')
+    await l('.editorPane .cm-content').click()
+    await l('.editorPane .cm-content').press('ControlOrMeta+End')
+    await l('.editorPane .cm-content').pressSequentially('z')
     await l('[role=tab][aria-selected=true] .editedDot').waitFor()
-    await l('.cm-content').press('ControlOrMeta+z')
+    await l('.editorPane .cm-content').press('ControlOrMeta+z')
     await l('[data-id=saveFile]').waitFor({ state: 'detached' })
-    await l('.cm-content').press('ControlOrMeta+Shift+z')
+    await l('.editorPane .cm-content').press(
+      process.platform === 'win32' ? 'Control+y' : 'ControlOrMeta+Shift+z'
+    )
     await l('[data-id=saveFile]').waitFor()
     await click('editorMenu')
     await l('.menu [role=menuitemcheckbox]').filter({ hasText: 'Wrap lines' }).click()
@@ -351,8 +362,8 @@ async function main() {
     await l('.cm-search button[name=replace]').click()
     await wait(
       () =>
-        document.querySelector<HTMLInputElement>('.cm-content')!.innerText.includes('result') &&
-        document.querySelector<HTMLInputElement>('.cm-content')!.innerText.includes('value')
+        document.querySelector<HTMLInputElement>('.editorPane .cm-content')!.innerText.includes('result') &&
+        document.querySelector<HTMLInputElement>('.editorPane .cm-content')!.innerText.includes('value')
     )
     await l('.cm-search button[name=replaceAll]').click()
     await click('saveFile')
@@ -375,15 +386,15 @@ async function main() {
     await l('.tabChip input').press('Enter')
     await l('.tabChip.on').filter({ hasText: 'Application' }).waitFor()
 
-    await l('.cm-content').press('End')
-    await l('.cm-content').pressSequentially('Changed')
+    await l('.editorPane .cm-content').press('End')
+    await l('.editorPane .cm-content').pressSequentially('Changed')
     await l('[data-id=saveFile]').waitFor()
     await click('preview')
     await l('[role=tab]').filter({ hasText: 'Application' }).click()
     await l('.editorPane .cm-content').filter({ hasText: 'Changed' }).waitFor()
     await box.fill('Draft 123')
     await Promise.all([w.waitForEvent('load'), box.press('Control+r')])
-    await l('.cm-content').filter({ hasText: 'Changed' }).waitFor()
+    await l('.editorPane .cm-content').filter({ hasText: 'Changed' }).waitFor()
     assert.equal(await box.inputValue(), 'Draft 123')
     await l('.tabChip.on .closeTab').click()
     await click('cancelDecision')

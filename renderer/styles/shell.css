@@ -73,6 +73,10 @@
   :is(button, input, select, .tabChip, .chatTab, [role='separator']) {
   -webkit-app-region: no-drag;
 }
+/* The first page keeps this row for the buttons of the window, which are in its frame elsewhere. */
+:root:not([data-platform='mac']) .windowBar:empty {
+  display: none;
+}
 :root[data-platform='mac'] .windowBar .wordmark {
   display: none;
 }
@@ -195,8 +199,8 @@
 .menu button {
   justify-content: flex-start;
   gap: 9px;
-  min-height: 30px;
-  padding: 4px 8px;
+  min-height: max(24px, calc(30px * var(--dense, 1)));
+  padding: calc(4px * var(--dense, 1)) 8px;
   border-radius: 8px;
   text-align: left;
 }
@@ -229,7 +233,7 @@
 .menuText {
   display: grid;
   min-width: 0;
-  padding: 3px 0;
+  padding: calc(3px * var(--dense, 1)) 0;
 }
 .menuText small {
   color: var(--sub);
@@ -241,7 +245,7 @@
   align-items: flex-start;
 }
 .menu button:has(.menuText) .menuIcon {
-  margin-top: 6px;
+  margin-top: calc(3px + 3px * var(--dense, 1));
 }
 .menu kbd {
   flex: none;
@@ -252,7 +256,7 @@
 }
 .menu hr {
   width: calc(100% - 18px);
-  margin: 5px 9px;
+  margin: calc(5px * var(--dense, 1)) 9px;
 }
 .menuIcon {
   display: inline-flex;
@@ -302,6 +306,14 @@
 }
 .toasts:popover-open {
   display: flex;
+}
+/* The buttons in the head of a conversation stay free. */
+:root:has(.chatHeader):not(:has(.pageMenu)) .toasts {
+  top: 84px;
+}
+/* A page keeps its buttons beside its title, so a message that stays goes above them. */
+:root:has(.pageMenu) .toasts {
+  top: 10px;
 }
 .toast {
   pointer-events: auto;
@@ -432,10 +444,10 @@
 .paletteList button {
   display: flex;
   width: 100%;
-  min-height: 36px;
+  min-height: max(24px, calc(36px * var(--dense, 1)));
   justify-content: flex-start;
   gap: 10px;
-  padding: 4px 10px;
+  padding: calc(4px * var(--dense, 1)) 10px;
   text-align: left;
 }
 .paletteList button:is(:hover, :active) {
@@ -478,7 +490,7 @@
   padding-top: var(--strip);
 }
 .pageMenu h2 {
-  margin: 16px 10px 5px;
+  margin: calc(16px * var(--dense, 1)) 10px calc(5px * var(--dense, 1));
   font-size: 0.79rem;
   font-weight: 600;
   color: var(--faint);
@@ -486,8 +498,8 @@
 .pageMenu button {
   justify-content: flex-start;
   gap: 10px;
-  min-height: 34px;
-  padding: 5px 10px;
+  min-height: max(24px, calc(34px * var(--dense, 1)));
+  padding: calc(5px * var(--dense, 1)) 10px;
   text-align: left;
 }
 .pageMenu svg {

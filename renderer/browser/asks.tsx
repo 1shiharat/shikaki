@@ -14,6 +14,7 @@ import {
 import type { PageAnswer, PageAsk, Power } from '../../shared/browser'
 import { siteName } from '../../core/browser/address'
 import { tr } from '../i18n'
+import { takesWords } from '../writing/focus'
 
 export const powerIcons = {
   camera: Camera,
@@ -181,7 +182,7 @@ function Login({
       </p>
       <input
         // Whoever is writing somewhere else goes on writing there.
-        autoFocus={!document.activeElement?.matches('textarea, input')}
+        autoFocus={!takesWords(document.activeElement)}
         aria-label={tr('userName')}
         placeholder={tr('userName')}
         autoComplete="off"

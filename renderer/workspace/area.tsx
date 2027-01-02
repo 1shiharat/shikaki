@@ -143,6 +143,8 @@ export async function liveTerminals(snapshot: Snapshot) {
   return list.filter((x) => siblings.has(x.sid))
 }
 const plainStage = firstStage()
+/** Wide enough to tell files with long names apart. */
+const usualTree = 260
 /** What is dragged is named by its tab, or by this and the cluster. */
 const clusterDrag = 'cluster:'
 export function WorkArea(props: Props) {
@@ -165,7 +167,7 @@ export function WorkArea(props: Props) {
   })
   const [treeSize, setTreeSize] = useState(() => {
     const saved = Number(storage.getItem('treeWidth'))
-    return saved >= 160 && saved <= 480 ? saved : 220
+    return saved >= 160 && saved <= 480 ? saved : usualTree
   })
   const titles = useMemo(
     () => new Map(everyTalk(snapshot).map((t) => [t.id, t.title])),
@@ -236,15 +238,6 @@ export function WorkArea(props: Props) {
     update((a) => model.openBeside(a, tab, from.id, front))
     void run('preview', { sid, page: tab.page ?? 0, url, secret })
   }
-  // Whatever way a tab went, its page has to stop with it. The page can still be brought back.
-  const pages = useRef({ sid, open: new Set<number>() })
-  useEffect(() => {
-    const open = new Set(model.webTabs(area).map((t) => t.page ?? 0))
-    if (pages.current.sid === sid)
-      for (const page of pages.current.open)
-        if (!open.has(page)) void window.shikaki.call('closeBrowser', { sid, page }).catch(() => undefined)
-    pages.current = { sid, open }
-  }, [sid, area])
   const keyed = useRef<(key: string, shift: boolean, page: number) => void>(undefined)
   keyed.current = (key, shift, page) => {
     const tab = model.webTabs(area).find((t) => (t.page ?? 0) === page)
@@ -704,7 +697,7 @@ export function WorkArea(props: Props) {
     const box = root.current
     if (!box) return
     const observer = new ResizeObserver(([entry]) => {
-      if (entry.contentRect.width) setNarrow(entry.contentRect.width < 520)
+      if (entry.contentRect.width) setNarrow(entry.contentRect.width < 560)
     })
     observer.observe(box)
     return () => observer.disconnect()
@@ -743,6 +736,7 @@ export function WorkArea(props: Props) {
         ref={root}
         className="workArea"
         aria-label={tr('workArea')}
+        style={{ '--tree': treeShown && hasTabs && !over ? treeSize + 'px' : undefined }}
         data-split={area.groups.length > 1}
         data-dropping={dropping}
         onDragOver={(e) => {
@@ -762,42 +756,6 @@ export function WorkArea(props: Props) {
           for (const file of filesOf(e.dataTransfer, sid)) openFile(file)
         }}
       >
-        {treeShown && (
-          <div
-            className="treeDrawer"
-            data-over={over}
-            style={{ width: hasTabs ? treeSize : '100%' }}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape' && over) setPeek(false)
-            }}
-          >
-            <Explorer
-              {...{ sid, run, org: snapshot.org }}
-              active={model.current(area)?.file}
-              annotate={props.annotate}
-              open={(file, line) => {
-                openFile(file)
-                setPeek(false)
-                if (line) document.dispatchEvent(new CustomEvent('revealLine', { detail: { file, line } }))
-              }}
-              close={(file) => update((a) => model.close(a, ['file:' + file]))}
-            />
-            {hasTabs && (
-              <Resizer
-                className="treeHandle"
-                value={treeSize}
-                min={160}
-                max={480}
-                move={(x) => {
-                  const box = root.current!.getBoundingClientRect()
-                  setTreeSize(Math.max(160, Math.min(480, x - box.left, box.width - 220)))
-                }}
-                reset={() => setTreeSize(220)}
-                done={store}
-              />
-            )}
-          </div>
-        )}
         {(hasTabs || !treeShown) && (
           <div className="tabGroups" data-way={area.way}>
             {area.groups.map((g, index) => (
@@ -832,17 +790,6 @@ export function WorkArea(props: Props) {
                     land(index)
                   }}
                 >
-                  {index === 0 && (
-                    <button
-                      className="stripButton"
-                      data-id="treeToggle"
-                      title={tr('files')}
-                      aria-pressed={treeShown}
-                      onClick={toggleTree}
-                    >
-                      <FolderTree />
-                    </button>
-                  )}
                   <TabRun>
                     {g.tabs.map((t, place) => {
                       const active = g.active === t.id
@@ -1074,6 +1021,15 @@ export function WorkArea(props: Props) {
                     <div className="stripEnd">
                       <button
                         className="stripButton"
+                        data-id="treeToggle"
+                        title={tr('files')}
+                        aria-pressed={treeShown}
+                        onClick={toggleTree}
+                      >
+                        <FolderTree />
+                      </button>
+                      <button
+                        className="stripButton"
                         data-id="tabList"
                         title={tr('tabFind')}
                         data-keys={keyLabel('a', true)}
@@ -1140,6 +1096,42 @@ export function WorkArea(props: Props) {
                 )}
               </div>
             ))}
+          </div>
+        )}
+        {treeShown && (
+          <div
+            className="treeDrawer"
+            data-over={over}
+            style={{ width: hasTabs ? treeSize : '100%' }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && over) setPeek(false)
+            }}
+          >
+            <Explorer
+              {...{ sid, run, org: snapshot.org }}
+              active={model.current(area)?.file}
+              annotate={props.annotate}
+              open={(file, line) => {
+                openFile(file)
+                setPeek(false)
+                if (line) document.dispatchEvent(new CustomEvent('revealLine', { detail: { file, line } }))
+              }}
+              close={(file) => update((a) => model.close(a, ['file:' + file]))}
+            />
+            {hasTabs && (
+              <Resizer
+                className="treeHandle"
+                value={treeSize}
+                min={160}
+                max={480}
+                move={(x) => {
+                  const box = root.current!.getBoundingClientRect()
+                  setTreeSize(Math.max(160, Math.min(480, box.right - x, box.width - 220)))
+                }}
+                reset={() => setTreeSize(usualTree)}
+                done={store}
+              />
+            )}
           </div>
         )}
         {drag &&

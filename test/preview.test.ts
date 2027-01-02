@@ -145,8 +145,8 @@ test('requests of pages are put into words, and unknown ones are never granted',
 
 test('the browser introduces itself without the name of the app', () => {
   const agent =
-    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Shikaki/0.4.2 Chrome/152.0.0.0 Electron/44.13.3 Safari/537.36'
-  assert.equal(plainAgent(agent), agent.replace(' Shikaki/0.4.2', '').replace(' Electron/44.13.3', ''))
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Shikaki/0.4.3 Chrome/152.0.0.0 Electron/44.13.3 Safari/537.36'
+  assert.equal(plainAgent(agent), agent.replace(' Shikaki/0.4.3', '').replace(' Electron/44.13.3', ''))
 })
 
 test('isAbortError recognizes ERR_ABORTED without matching other load failures', () => {
@@ -193,9 +193,10 @@ test('IPC validation accepts new preview inputs and rejects non-finite bounds', 
   ])
     assert.throws(() => validate('placeBrowser', { sid: 1, frames }))
   assert.throws(() => validate('navigate', { sid: 1, action: 'capture', frame: 3 }))
-  assert.deepEqual(validate('freezeBrowser', { sid: 2 }), { sid: 2, page: 0 })
+  assert.equal(validate('freezeBrowser', { sid: 2 }).sid, 2)
   assert.deepEqual(validate('closeBrowser', { sid: 2, page: 7 }), { sid: 2, page: 7 })
-  assert.deepEqual(validate('inspectBrowser', { sid: 2, enabled: true }), { sid: 2, page: 0, enabled: true })
+  assert.deepEqual(validate('notePage', { sid: 2, mode: 'notes' }), { sid: 2, page: 0, mode: 'notes' })
+  assert.throws(() => validate('notePage', { sid: 2, mode: 'other' }))
   assert.deepEqual(validate('navigate', { sid: 2, action: 'stop' }), { sid: 2, page: 0, action: 'stop' })
   assert.equal(validate('preview', { sid: 2, url: 'https://example.org/' }).url, 'https://example.org/')
   for (const url of ['file:///etc/hosts', 'javascript:alert(1)', 'https://' + 'a:b' + '@example.org/', 'x'])

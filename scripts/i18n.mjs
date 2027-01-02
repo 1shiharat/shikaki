@@ -26,7 +26,8 @@ new Function('module', 'localStorage', 'document', 'navigator', outputFiles[0].t
   { language: 'ja' }
 )
 const { langs, language, tr, statusLabel } = ui.exports
-const vars = (s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort()
+// A number may stand in both forms of a word that changes with it.
+const vars = (s) => [...new Set([...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]))].sort()
 for (const line of readFileSync('renderer/words.txt', 'utf8').trim().split('\n')) {
   const [key, ...values] = line.split('|')
   assert.equal(values.length, 9, key)
@@ -45,7 +46,7 @@ for (const line of readFileSync('renderer/words.txt', 'utf8').trim().split('\n')
   }
 }
 const dynamic = new Set(
-  'readyAI missingAI oldAI unknownAI lead auditor provider command user interrupted empty permission allow allowAlways allowInChat allowSite approvePlan skipped queued running light dark contrast tool plan diff local failed question done cherryPick revert bisect questionMark requestWords deadlineRule yourRule noRequest ownStyleHelp ownSelfHelp ownWorkHelp ownPlanHelp'.split(
+  'readyAI foundAI limitUnread missingAI oldAI unknownAI lead auditor provider command user interrupted empty permission allow allowAlways allowInChat allowSite approvePlan skipped queued running light dark contrast tool plan diff local failed question done cherryPick revert bisect questionMark requestWords deadlineRule yourRule noRequest ownStyleHelp ownSelfHelp ownWorkHelp ownPlanHelp'.split(
     ' '
   )
 )
@@ -84,6 +85,11 @@ const known = new Set([
   'localhost:',
   'localhost:3000',
   'example.com',
+  'shikaki://join/…',
+  'sbp_…',
+  'Supabase',
+  'Gateway',
+  'Orbit',
   'esc',
   'Tab',
   '⌘ / Ctrl +',

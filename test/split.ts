@@ -38,6 +38,7 @@ async function main() {
         LANG: 'ja_JP.UTF-8',
         HOME: home,
         SHIKAKI_HOME: home,
+        SHIKAKI_TEST_AI: '1',
         SHIKAKI_CLI_PATH: bin,
         SHIKAKI_DISABLE_LOCAL_MODEL: '1',
         CLAUDE_CONFIG_DIR: home + '/claude',
@@ -92,7 +93,7 @@ async function main() {
     await now.page.locator('button[data-mode=development]').click()
     await now.id('terminal').click()
     await pane(0).locator('.xterm.focus').waitFor()
-    await type(0, 'mark=stays; echo first-$mark')
+    await type(0, (process.platform === 'win32' ? '$mark="stays"' : 'mark=stays') + '; echo first-$mark')
     await shows(0, 'first-stays')
     const whole = await box(0)
 

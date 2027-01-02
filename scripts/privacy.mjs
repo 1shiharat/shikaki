@@ -51,7 +51,8 @@ export async function inspectPackage(root) {
     if (file.endsWith('app.asar')) {
       const notice = fs.readFileSync('LICENSE', 'utf8').match(/^Copyright .+$/m)[0]
       for (const f of ['dist/app.js', 'dist/shared/identity.js', 'LICENSE']) {
-        assert.ok(asar.extractFile(name, f).includes(notice), f)
+        // The archive looks a file up by the separators of the system it is built on.
+        assert.ok(asar.extractFile(name, path.normalize(f)).includes(notice), f)
       }
       const author = JSON.parse(asar.extractFile(name, 'package.json').toString()).author
       assert.ok(author && notice.endsWith(author), 'Author')

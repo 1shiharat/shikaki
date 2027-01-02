@@ -23,6 +23,7 @@ import { keyLabel } from '../shell/tooltip'
 import { announce } from '../git/rewind'
 import { ShareArtifact } from './artifactDialog'
 import { PaperView } from '../looks/paper'
+import { settlePaper } from '../looks/papers'
 import { CanvasPane } from '../canvas/pane'
 import { isCanvas, keep, settle, useSheet } from '../canvas/store'
 import { canvasRequest } from '../../core/canvas/request'
@@ -45,6 +46,7 @@ import {
   loadDocument,
   openDocument,
   overwriteDocument,
+  readyToSave,
   reloadDocument,
   saveDocument,
   useDocument
@@ -87,6 +89,7 @@ export function Editor({ sid, file, line, org, run, annotate, open, browse, clos
   const [failed, fail] = useState(false)
   const [wrap, setWrap] = useState(true)
   const [stale, setStale] = useState(false)
+  const [checks, recheck] = useState(0)
   /** What was done to the file before, from its newest commit or from one that was asked for. */
   const [story, setStory] = useState<{ first?: FileCommit }>()
   const [who, setWho] = useState(false)
@@ -151,8 +154,10 @@ export function Editor({ sid, file, line, org, run, annotate, open, browse, clos
         if (next !== stamp) {
           const fresh = await window.shikaki.call('read', { sid, file })
           if (live && fresh !== original) {
+            const now = openDocument(sid, file)
             // Follow an agent's edits until the person starts typing in this file.
-            if (doc.body === original) changeDocument(sid, file, { body: fresh, original: fresh })
+            if (now?.body === original && now.original === original)
+              changeDocument(sid, file, { body: fresh, original: fresh })
             // Two sides of a canvas fit together. Of a text only the person can tell.
             else if (!isCanvas(file) || !doc.looks || !settle(sid, file, fresh)) setStale(true)
           } else if (live) setStale(false)
@@ -171,7 +176,7 @@ export function Editor({ sid, file, line, org, run, annotate, open, browse, clos
       live = false
       clearInterval(timer)
     }
-  }, [sid, file, doc?.original, doc?.kind, doc?.looks, doc && doc.body !== doc.original])
+  }, [sid, file, doc?.original, doc?.kind, doc?.looks, doc && doc.body !== doc.original, checks])
   // What is only looked at is simply shown anew when it has changed.
   const looked = doc && doc.kind !== 'text' ? doc.kind : undefined
   useEffect(() => {
@@ -220,14 +225,18 @@ export function Editor({ sid, file, line, org, run, annotate, open, browse, clos
     )
   const changed = doc.body !== doc.original
   const isArtifact = !!doc.version
-  const save = () => {
+  const save = async () => {
     if (canvas && doc.looks) return void keep(sid, file)
+    if (doc.looks) await settlePaper(sid, file)
     // A cell that was still being written has just become part of the text.
     const now = openDocument(sid, file)
-    if (now?.kind === 'text' && now.body !== now.original && !stale) void saveDocument(run, now)
+    if (now?.kind !== 'text' || now.body === now.original || stale) return
+    // Somebody else may have written it. What there is to choose between is shown at once.
+    if (!(await saveDocument(run, now))) recheck((n) => n + 1)
   }
-  const saveAs = () => {
-    const now = openDocument(sid, file) ?? doc
+  const saveAs = async () => {
+    const now = await readyToSave(openDocument(sid, file) ?? doc)
+    if (!now) return
     void saveCopy(
       run,
       {

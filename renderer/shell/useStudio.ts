@@ -8,6 +8,7 @@ const { call, listen } = window.shikaki
 /** Reading these never changes what the conversation shows. */
 const reads: ReadonlySet<Action> = new Set<Action>([
   'reading',
+  'skills',
   'showFile',
   'openOutside',
   'saveCopy',
@@ -76,6 +77,10 @@ const reads: ReadonlySet<Action> = new Set<Action>([
   'browse',
   'findPage',
   'link',
+  'googleClient',
+  'founding',
+  'invitation',
+  'openedLink',
   'attach',
   'export',
   'transform',
@@ -98,12 +103,32 @@ const confirmed: Partial<Record<Action, string>> = {
   approve: 'added',
   remove: 'removed'
 }
-function explain(text: string) {
+export function explain(text: string) {
   if (/SQLITE_FULL|disk is full|ENOSPC/i.test(text)) return tr('storageError')
   if (/timed? ?out|ETIMEDOUT/i.test(text)) return tr('timedOut')
   if (/EACCES|EPERM|permission denied|Forbidden|Disabled|\b403\b/i.test(text)) return tr('denied')
   if (/fetch failed|ECONNREFUSED|ECONNRESET|ENOTFOUND|EAI_AGAIN/i.test(text)) return tr('unreachable')
   const known = {
+    'Saved meanwhile': 'skillMeanwhile',
+    'Same name': 'skillSameName',
+    'SKILL.md is no plain text': 'skillNoText',
+    'Too many files': 'skillTooMany',
+    'no SKILL.md in it': 'skillNoMain',
+    'Error: SKILL.md': 'skillNeedsMain',
+    'Error: Path': 'skillPathWrong',
+    'points outside of itself': 'skillArchiveOut',
+    'archive cannot be read': 'skillArchiveBad',
+    'archive is encrypted': 'skillArchiveLocked',
+    'no address of GitHub': 'skillNotGitHub',
+    'GitHub asks to wait': 'skillGitHubWait',
+    'repository is too large': 'skillRepoLarge',
+    'No such repository': 'skillRepoNone',
+    'Look at it once more': 'skillLookAgain',
+    'skills are too long for this AI': 'skillTooLong',
+    'no such skill any more': 'skillNoMore',
+    'no such copy any more': 'placeCopyGone',
+    'Another skill uses this folder': 'placeCopyTaken',
+    'more than one skill': 'skillSeveral',
     'version mismatch': 'versionError',
     'Connection /': 'connectError',
     'File changed': 'changed',
@@ -127,13 +152,33 @@ function explain(text: string) {
     'while a run is active': 'rewindBusy',
     'A folder is in the way': 'rewindFolder',
     'Invalid input': 'invalid',
+    'Files full': 'filesFull',
+    'Pictures: too many': 'picturesMany',
+    'Pictures: too large': 'picturesLarge',
     'Memory full': 'memoryFull',
     'Sources full': 'sourcesFull',
     'Too large': 'readLarge',
     Unreadable: 'readFailed',
     Unsupported: 'readUnsupported',
     'Cannot notice': 'learnNot',
-    'Error: HTTPS': 'sourcePublic'
+    'Error: HTTPS': 'sourcePublic',
+    'Account busy': 'accountBusy',
+    'Account open': 'accountOpen',
+    'Account beside': 'accountBeside',
+    'Login waiting': 'loginStill',
+    'Login incomplete': 'loginUnfinished',
+    'CLI state: missingAI': 'missingAI',
+    'CLI state: oldAI': 'oldAI',
+    'CLI state: unknownAI': 'unknownAI',
+    'Authorization: denied': 'signDenied',
+    'Authorization: late': 'signLate',
+    'Authorization: expired': 'signExpired',
+    'Authorization: network': 'unreachable',
+    'Authorization: busy': 'signBusy',
+    'Authorization: launch': 'signNoBrowser',
+    'Authorization: keys': 'keysUnavailable',
+    'Authorization: unsaved': 'signUnsaved',
+    'OS keyring': 'keysUnavailable'
   }
   for (const [part, key] of Object.entries(known)) if (text.includes(part)) return tr(key)
   return tr('failed') + ' · ' + text.replace(/^.*Error: /, '').slice(0, 240)

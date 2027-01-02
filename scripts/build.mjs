@@ -104,14 +104,26 @@ await build({
   jsx: 'automatic',
   define: { 'process.env.NODE_ENV': '"production"' }
 })
-// Put into pages by the main process, so it has to be one file that needs nothing else.
+// Put into pages by the main process, so each has to be one file that needs nothing else.
 await build({
-  entryPoints: { looks: 'renderer/looks/page.ts' },
+  entryPoints: { looks: 'renderer/looks/page.ts', notesInside: 'renderer/notes/inside/page.ts' },
   outdir: 'dist',
   bundle: true,
   minify: true,
   format: 'iife'
 })
+// What lies over a page: the layer in which notes are written, and the panel that changes how it looks.
+await build({
+  entryPoints: { notes: 'renderer/notes/index.tsx', panel: 'renderer/looks/panel/index.tsx' },
+  loader: { '.txt': 'text' },
+  outdir: 'dist',
+  bundle: true,
+  minify: true,
+  jsx: 'automatic',
+  define: { 'process.env.NODE_ENV': '"production"' }
+})
+copyFileSync('renderer/notes/index.html', 'dist/notes.html')
+copyFileSync('renderer/looks/panel/index.html', 'dist/panel.html')
 copyFileSync('mobile/index.html', 'dist/mobile.html')
 copyFileSync('mobile/quick.html', 'dist/quick.html')
 

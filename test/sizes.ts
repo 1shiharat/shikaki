@@ -1,9 +1,11 @@
+const writing = require('./writing.ts') as import('./writing').Writing
 const picture = require('./picture.ts')
 const { _electron } = require('playwright') as typeof import('playwright')
 const fs = require('node:fs') as typeof import('node:fs')
 const path = require('node:path') as typeof import('node:path')
 const http = require('node:http') as typeof import('node:http')
 const assert: typeof import('node:assert/strict') = require('node:assert/strict')
+const { noteLayer, writeNote } = require('./noteLayer.ts') as import('./noteLayer').NoteLayers
 type Host = import('electron').WebContentsView
 
 /** Looks at one page as a computer and as a phone at the same time. */
@@ -47,6 +49,8 @@ async function main() {
       ],
       env: {
         ...process.env,
+        SHIKAKI_CLI_PATH: '',
+        SHIKAKI_TEST_AI: '1',
         LANG: 'ja_JP.UTF-8',
         HOME: home,
         SHIKAKI_HOME: home,
@@ -222,16 +226,23 @@ async function main() {
     await until(() => inside<number>('scrollY'), near(0), 'top')
     await id('pickElement').click()
     await page.locator('[data-id=pickElement][aria-pressed=true]').waitFor()
-    await click(1, '#go')
-    await page.waitForFunction(() =>
-      document.querySelector<HTMLTextAreaElement>('.composer textarea')!.value.includes('#go')
-    )
-    const quoted = await page.locator('.composer textarea').inputValue()
-    assert.ok(quoted.includes('(390 × 844)'), quoted)
+    const phone = await noteLayer(app, 1)
+    const spot = await app.evaluate(async ({ BrowserWindow }) => {
+      const view = BrowserWindow.getAllWindows()[0].contentView.children[1] as Host
+      const at = await view.webContents.executeJavaScript(
+        '(() => { const r = document.querySelector("#go").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, w: innerWidth } })()'
+      )
+      const scale = view.getBounds().width / at.w
+      return { x: at.x * scale, y: at.y * scale }
+    })
+    await writeNote(phone, spot, 'Rounder')
+    await phone.locator('[data-id=note-hand]').click()
+    await writing(page).until((x) => x.includes('#go'))
+    const quoted = await writing(page).inputValue()
+    assert.ok(quoted.includes('390×844px'), quoted)
+    await id('pickElement').click()
     await page.locator('[data-id=pickElement][aria-pressed=false]').waitFor()
     assert.deepEqual(await inside('typeof window.shikaki'), ['undefined', 'undefined'])
-    await page.locator('.shotCard').waitFor()
-    await page.locator('.shotCard .iconButton').click()
 
     // The camera puts all sizes on one picture.
     await id('capturePage').click()
@@ -246,9 +257,7 @@ async function main() {
         Buffer.from((await card.getAttribute('src'))!.split(',')[1], 'base64')
       )
     await id('attachShot').click()
-    await page.waitForFunction(() =>
-      document.querySelector<HTMLTextAreaElement>('.composer textarea')!.value.includes('1440 × 900 / ')
-    )
+    await writing(page).until((x) => x.includes('1440 × 900 / '))
 
     // The choice stays with the conversation.
     await app.close()

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import {
   ArrowDownToLine,
@@ -18,6 +18,7 @@ import {
 import type { Run } from '../../shared/model'
 import type { Change, Line, Review } from '../../shared/review'
 import { tr } from '../i18n'
+import { useRowHeight } from '../settings/preferences'
 import { verify } from '../shell/controls'
 import { LoadFailed } from '../shell/initialLoad'
 import { dragOut } from '../shell/dragOut'
@@ -76,12 +77,14 @@ export function Changes({ sid, shown, tracked, run, annotate, openFile, openPull
       ...(folded[Number(side)] ? [] : list.map((change) => ({ type: 'file' as const, change })))
     ]
   })
+  const tall = useRowHeight()(28)
   const windowed = useVirtualizer({
     count: rows.length,
-    estimateSize: () => 28,
+    estimateSize: () => tall,
     getScrollElement: () => box.current,
     overscan: 8
   })
+  useLayoutEffect(() => windowed.measure(), [tall])
   const selected = target?.kind === 'file' ? files.find((x) => same(x, target)) : undefined
 
   async function show(next?: Target, list = files, quiet = calm) {
@@ -382,7 +385,11 @@ export function Changes({ sid, shown, tracked, run, annotate, openFile, openPull
                 const row = rows[index]
                 if (row.type === 'head')
                   return (
-                    <div key={'head' + row.staged} className="changesHead" style={{ top: start }}>
+                    <div
+                      key={'head' + row.staged}
+                      className="changesHead"
+                      style={{ top: start, height: tall }}
+                    >
                       <button
                         className="grow"
                         aria-expanded={!folded[Number(row.staged)]}
@@ -410,7 +417,7 @@ export function Changes({ sid, shown, tracked, run, annotate, openFile, openPull
                   <div
                     key={x.file + x.staged}
                     className={'changeRow' + (same(x, target) ? ' on' : '')}
-                    style={{ top: start }}
+                    style={{ top: start, height: tall }}
                     onContextMenu={(e) =>
                       openMenu(e, [
                         x.code !== 'D' && { label: tr('openFile'), run: () => openFile(x.file) },

@@ -1,15 +1,21 @@
-import { spawn } from 'node:child_process'
+import { spawn, type ChildProcess } from 'node:child_process'
+import { createHmac, randomBytes } from 'node:crypto'
 import { tmpdir } from 'node:os'
-import { commandLine, executable, stopAgent } from '../system/launch'
-import { isolated, type Availability } from '../../shared/aiAccounts'
-import { codexLimits } from './limits'
+import { commandLine, executable, stopTree } from '../system/launch'
+import type { Availability } from '../../shared/aiAccounts'
+import { record, text } from './claude'
+import { commands } from '../../shared/catalog'
 
-function child(provider: string, args: string[], env: NodeJS.ProcessEnv) {
-  if (!isolated.includes(provider)) throw Error('Unsupported CLI')
-  const line = commandLine(executable(provider), args)
+const program = (provider: string) =>
+  Object.hasOwn(commands, provider) ? executable(commands[provider].split(' ')[0]) : undefined
+/** One with a group of its own can be ended with everything it leaves behind. */
+export function child(provider: string, args: string[], env: NodeJS.ProcessEnv, group = false) {
+  const line = commandLine(program(provider), args)
   const proc = spawn(line.file, line.args, {
-    env,
+    // One of them replaces itself whenever it is asked for anything.
+    env: { ...env, AGY_CLI_DISABLE_AUTO_UPDATE: 'true' },
     cwd: tmpdir(),
+    detached: group && process.platform !== 'win32',
     windowsHide: true,
     windowsVerbatimArguments: line.verbatim
   })
@@ -17,81 +23,91 @@ function child(provider: string, args: string[], env: NodeJS.ProcessEnv) {
   proc.stderr.resume()
   return proc
 }
+/** Waits for a process, but never for what it leaves behind, and not at all once it was told to stop. */
+export function settled(proc: ChildProcess, limit: number, signal?: AbortSignal) {
+  return new Promise<number | null>((resolve) => {
+    let stopping = false
+    const done = () => {
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', stop)
+      resolve(proc.exitCode)
+    }
+    const over = () => stopping || done()
+    const stop = () => {
+      if (stopping) return
+      stopping = true
+      void stopTree(proc, 0).then(done, done)
+    }
+    const timer = setTimeout(stop, limit)
+    signal?.addEventListener('abort', stop)
+    if (signal?.aborted) stop()
+    proc.once('error', over)
+    proc.once('close', over)
+    // Something it started may hold the pipes open for as long as it runs.
+    proc.once('exit', () => setTimeout(over, 200))
+  })
+}
 async function command(
   provider: string,
   args: string[],
   env: NodeJS.ProcessEnv,
-  version = false,
-  timeout = 12000
+  /** How much of what it says is read. */
+  most = 0,
+  signal?: AbortSignal
 ) {
+  if (signal?.aborted) return { code: null, data: '' }
   const proc = child(provider, args, env)
   proc.stdin.end()
   let data = ''
-  if (version)
+  if (most)
     proc.stdout.on('data', (part) => {
-      if (data.length < 256) data += String(part).slice(0, 256)
+      if (data.length < most) data += String(part).slice(0, most)
     })
   else proc.stdout.resume()
-  const timer = setTimeout(() => stopAgent(proc), timeout)
-  const code = await new Promise<number | null>((resolve) => {
-    proc.once('error', () => resolve(null))
-    proc.once('close', resolve)
-  })
-  clearTimeout(timer)
+  const code = await settled(proc, 12000, signal)
   return { code, data }
 }
-export async function availability(provider: string, env: NodeJS.ProcessEnv): Promise<Availability> {
-  if (!executable(provider)) return 'missingAI'
-  const version = await command(provider, ['--version'], env, true)
-  const numbers = version.data.match(/\b(\d+)\.(\d+)\.(\d+)\b/)
-  if (version.code !== 0 || !numbers) return 'unknownAI'
-  const [, major, minor, patch] = numbers.map(Number)
-  if (major * 1e6 + minor * 1000 + patch < (provider === 'claude' ? 2001354 : 153003)) return 'oldAI'
-  const status = await command(
-    provider,
-    provider === 'claude' ? ['auth', 'status', '--json'] : ['login', 'status'],
-    env
-  )
-  return status.code === 0 ? 'readyAI' : status.code === 1 ? 'loginAI' : 'unknownAI'
+export type Inspected = {
+  state: Availability
+  version?: string
+  /** Changes with the person who is signed in, where the program tells. Nobody can read a name from it. */
+  who?: string
 }
-export async function login(provider: string, env: NodeJS.ProcessEnv) {
-  if ((await availability(provider, env)) !== 'loginAI') throw Error('Check sign-in')
-  const args = provider === 'claude' ? ['auth', 'login', '--claudeai'] : ['login']
-  if ((await command(provider, args, env, false, 180000)).code !== 0) throw Error('Login incomplete')
-}
-export async function readCodex(env: NodeJS.ProcessEnv) {
-  const proc = child('codex', ['app-server'], env)
-  const send = (method: string, params: unknown, id?: number) =>
-    proc.stdin.write(JSON.stringify({ method, params, id }) + '\n')
-  const timer = setTimeout(() => stopAgent(proc), 8000)
-  proc.on('error', () => proc.stdout.destroy())
+const salt = randomBytes(32)
+function clue(said: string) {
   try {
-    send('initialize', { clientInfo: { name: 'shikaki', title: 'Shikaki', version: '1' } }, 1)
-    let data = ''
-    for await (const chunk of proc.stdout) {
-      data += String(chunk)
-      if (data.length > 256000) break
-      let index
-      while ((index = data.indexOf('\n')) >= 0) {
-        const line = data.slice(0, index)
-        data = data.slice(index + 1)
-        let frame
-        try {
-          frame = JSON.parse(line)
-        } catch {
-          continue
-        }
-        if (frame?.id === 1 && frame.result) {
-          send('initialized', {})
-          send('account/rateLimits/read', null, 2)
-        }
-        if (frame?.id === 2) return codexLimits(frame.result)
-      }
-    }
-    return []
-  } finally {
-    clearTimeout(timer)
-    proc.stdin.end()
-    stopAgent(proc)
+    const { email, orgId } = record(JSON.parse(said))
+    const person = [text(email), text(orgId)]
+    return person.some(Boolean)
+      ? createHmac('sha256', salt).update(JSON.stringify(person)).digest('hex')
+      : undefined
+  } catch {
+    return undefined
   }
 }
+/** Whether an official program can be used. Of the others it is only known that they are there. */
+export async function inspect(
+  provider: string,
+  env: NodeJS.ProcessEnv,
+  signal?: AbortSignal
+): Promise<Inspected> {
+  if (!program(provider)) return { state: 'missingAI' }
+  const said = await command(provider, ['--version'], env, 256, signal)
+  const numbers = said.data.match(/\b(\d+)\.(\d+)\.(\d+)\b/)
+  if (said.code !== 0 || !numbers) return { state: 'unknownAI' }
+  const [version, major, minor, patch] = numbers
+  const number = Number(major) * 1e6 + Number(minor) * 1000 + Number(patch)
+  const least: Record<string, number> = { claude: 2001354, codex: 153003 }
+  if (number < least[provider]) return { state: 'oldAI', version }
+  const question = {
+    claude: ['auth', 'status', '--json'],
+    codex: ['login', 'status'],
+    // An earlier one would begin to sign in.
+    antigravity: number >= 1005030 ? ['login', '--status'] : undefined
+  }[provider]
+  if (!question) return { state: 'foundAI', version }
+  const { code, data } = await command(provider, question, env, provider === 'claude' ? 8192 : 0, signal)
+  if (code === 0) return { state: 'readyAI', version, who: clue(data) }
+  return { state: code === 1 ? 'loginAI' : 'unknownAI', version }
+}
+export const availability = async (...about: Parameters<typeof inspect>) => (await inspect(...about)).state

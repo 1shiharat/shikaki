@@ -32,6 +32,9 @@ Trust the OS, installed application and explicitly chosen development tools. Rev
 |古い方針 / Outdated policy|組織への要求順と世代を確認|test/org.test.ts checks concurrent report and policy requests|
 |誤った返信先 / Wrong recipient|宛先は接続か元のメールから決定。確認を口座・原稿・元の連絡に固定し、編集・取消・タイムアウトで無効化|test/integrations.test.ts, test/mail.test.ts, test/inbox.test.ts, test/studio.ts|
 |受信文による操作 / Untrusted messages|AIは明示操作で選んだ1通だけ。道具を渡さず、許可した接続先からの再転送を拒否。固定文の自動返信は本人が指定した条件と件数だけ|test/inbox.test.ts, test/studio.ts|
+|道具のサーバーから届く物 / Items from tool servers|サーバーは、本人がコマンド（住所）の全部を見て押すまで始めない。「全て許可」でも省かない。コマンド・住所・鍵の名前が変わると、もう一度見せる。選べるのは「読むだけ」と名乗る道具と、名乗らないが本人が名前と引数を見て認めた道具だけ。書き込む道具は、取り込みのたびに見直して断る。組織と本人の方針は、提案・保存・毎回の取り込みで確かめる|test/feeds.test.ts, test/linking.test.ts, test/linked.ts|
+|会話でつなぐ AI / The AI that proposes a connection|渡す道具は 7 つで、つなぐ・押す・書く・鍵を読む物は無い。カードを 1 枚出すと、その番はそこで終わる。押したカードの版が今と違えば断り、1 回の押下で 1 回だけ、カードに出ていたとおりに呼ぶ。この道具だけに絞れる AI（Claude Code と API）しか選べず、ほかの道具を求めたら止める。届いた文・道具の説明はデータとして渡す|test/linkTalk.test.ts, test/dialogue.test.ts, test/askedToLink.ts|
+|鍵の AI への漏れ / Keys reaching that AI|環境変数とヘッダーの値、引数と住所の中の鍵を、値で照らして、AI へ渡す文の全部から消す。サーバーが返事やエラーで繰り返した時も同じ。鍵は専用の欄から OS の保管庫へ入り、会話にも画面にも戻らない|test/linkTalk.test.ts, test/feedReading.test.ts|
 |古い認可の利用 / Stale grants|端末でstateとPKCEを検査し、組織では交換済み・解除済みの認可を失効。公開情報と保管する秘密を分離|test/integrations.test.ts, test/hosting/identity.php, test/hosting/contract.ts|
 |担当外の処理 / Unauthorized assignment|部門・担当者と更新版を検査し、範囲外への移動と元担当者による完了を拒否|test/hosting/contract.ts|
 |サイトから手元への侵入 / Sites reaching this computer|公開サイトの画像・通信・枠・ワーカーから、この PC と社内網の住所への要求を止める。ページ全体の移動だけは許す（開発中アプリへのログインの戻りのため）。ファイル・独自の仕組みの住所は読み込まない|test/preview.test.ts, test/web.ts|
@@ -45,6 +48,12 @@ Trust the OS, installed application and explicitly chosen development tools. Rev
 |キャンバスの上書き / Canvas files|直前に読んだ中身と比べ、違えば項目ごとに合わせてから書く。読めない中身は書き換えない。画像は中身の印と 8 MB までを確かめ、キャンバスの隣の `images` だけに新しく作る。フォルダの外へ向くリンクは断る。リンクのカードはページを読み込まず、押した時だけ開く|test/drawn.ts, test/canvas.test.ts|
 |URL からの複製 / Cloning an address|https と ssh の住所だけを受け、オプションに見える住所、ほかの方式、合言葉入りの住所は断る。Git に許す通信も https と ssh に絞り、端末での入力は求めない。取り消しと失敗では作りかけを消す。複製した物は信頼するまで何も動かさない|test/tidy.test.ts, test/lists.ts|
 |会話の削除 / Deleting a conversation|消える物を示して確認する。作業中の会話は残す。番号は使い回さず、古い窓やスマホから別の会話に届くことを防ぐ|test/tidy.test.ts|
+|公開鍵だけの入口 / Public key entry|関数 1 つだけ。端末の鍵か、その方式の組織の招待を毎回確かめる。Auth の組織の招待はログインなしでは使えない。直結の判定は SET ROLE に左右されない|test/standing.test.ts, test/keyed.test.ts|
+|招待リンク / Invite links|開くと接続先に招待の中身だけを問い合わせ、端末の鍵も個人の情報も送らない。参加は本人が押した時だけで、見せた組織・接続先と違えば断る。7 日・1 回限りで、取り消せる|test/founding.test.ts, test/supabase.ts|
+|なくした所有者の PC / Lost owner computers|ほかの所有者が取り消す。自分は取り消せず必ず 1 人残る。その端末が出した未使用の招待も消す|test/standing.test.ts|
+|Supabase のトークン / Access tokens|メモリーだけに置き、終了・中止・30 分で捨てる。service_role と secret の鍵は使わない|test/founding.test.ts|
+|見た目の編集で書く値 / Values written by the editor|値は属性として文字参照にして書き、値から別の宣言は入らない。保存の前に読み直し、外で変わったファイルは黙って上書きしない|test/written.test.ts, test/paper.ts|
+|サーバーに渡す値 / Values for a tool server|鍵らしくない値は起動の前に見せ、見せた後に変われば止まる。鍵は名前だけを出す。AI への文と記録では、URL の中のパスワードと Basic 認証の中身も伏せる|test/linking.test.ts, test/linkTalk.test.ts|
 
 ## 制限 / Limits
 
@@ -65,6 +74,7 @@ Trust the OS, installed application and explicitly chosen development tools. Rev
 - The browser of an agent judges a button by its words, in nine languages, and by its form. A button that is only a picture, or one that says something else than it does, is not recognised. In chats where everything is allowed nothing is asked about. Pages of this computer count as part of the work and are not asked about either, also when they pass something on to a real service.
 - 見た目で開いた HTML のスクリプトは動きます。止めると、本来の見た目にならないファイルが多いためです。外の https の画像・CSS・書体・スクリプトも読み込みます。通信の口は閉じていますが、画像の住所に文字を載せて外へ出す手口は止められません。読めるのは、その HTML と、同じフォルダの CSS・JS・画像までです。信頼できない HTML は、コードの表示で中身を見てから開いてください。Scripts of an HTML file run when it is shown as it looks. They cannot fetch, but the address of a remote picture can carry out what the page itself, its styles and its scripts contain.
 - ページの見た目の編集は、開いているページの表示だけを変えます。サーバーやファイルには書きません。入力欄に入る依頼文では、住所の「?」と「#」から後ろを除き、鍵や合言葉に見える所を伏せます。形で判断するので、独自の書き方の物は見分けられません。Shaping a page changes only what is on screen; the request leaves out queries and masks what looks like a key.
+- 道具のサーバーは、この PC で動くプログラムか外のサービスです。始めた後に何をするかは、Shikaki には分かりません。「読むだけ」はサーバーの自己申告なので、信用できる物だけを始めてください。見本と、言葉だけの返事は、会話に選んだ AI（取り込みでは、画面に出ている AI）にも渡ります。鍵は値の一致と、よくある鍵の形で消すので、サーバーが別の書き方に変えて返した物は見分けられません。Tool servers are programs on this computer or services elsewhere; whether a tool only reads is what its server claims. Samples, and replies that are only words, also go to the AI that is named on the card. Keys are removed by their value and by well-known forms, not when a server rewrites them.
 - 依存の更新時に npm audit、ライセンス生成、固定ダイジェスト、再梱包と実行を確認します。機密を含む再現手順は公開の場所に書かないでください。
 - Protect local history and exports with disk encryption and file permissions. Do not pass credentials through prompts or CLI arguments. Key persistence fails without OS-backed encryption. Path checks assume a trusted filesystem without concurrent malicious renames. The built-in browser is sandboxed but has no warnings about dangerous sites. Requests are judged by name, so development servers should check the Host header against DNS rebinding.
 - Review dependency audits, generated notices and pinned digests each release. Keep sensitive reproduction steps private.
@@ -112,22 +122,33 @@ Required sign-in expires within the configured interval after the issuer stops a
 - ボットの役割・記憶・顔は、この PC の Shikaki の DB にだけ保存し、組織へ送らない。役割と記憶は、そのボットが使う AI の提供元に、会話の始めに渡る。ボットの道具（覚える・忘れる・役割を書く）は、そのボットの分だけを変えられる。ファイルにもほかのボットにも届かない。許可の段は普通の会話と同じで、「読み取りのみ」でもこの 3 つは使える。
 - ボットの記憶の変更は、前と後の文をこの PC の DB に 30 日残す。取り消しのための物で、消した記憶の文もその間は残る。ボットを削除すると一緒に消える。
 - 記憶の整理は、そのボットが覚えていることを、そのボットの AI の提供元に渡して行う。使える道具は記憶を整理する 1 つだけで、ファイルにも外にも届かない。本人が書いた記憶と、本人の「あなたについて」の記憶は変えられない。鍵やパスワードに見える文は断る。
+- スキルの取り込みは、GitHub なら公開のリポジトリだけを、調べた時のコミットに固定して読む。リンク、外へ出るパス、鍵らしいファイル、大きすぎる物は入れない。読み込む時に動く命令・フック・動くファイルは全部見せ、本人が確かめてから入れる。見分けられるのは書き方だけで、文章が AI に何をさせるかまでは分からない。作った人を信じられる時だけ入れる。
+- ほかの AI のフォルダ（`~/.claude/skills` など）に書くのは、本人が押した時だけ。Shikaki が置いたと記録したファイルだけを更新・削除し、場所をゆずった物はアプリのデータに残して戻せる。入れた後は、端末などで動く AI もそのスキルに従う。
 - ボットに選んだスキルは、名前と説明がそのボットの AI の提供元に渡る。ライブラリの物は、ボットが読んだ時に本文も渡る。選ぶことは許可ではなく、できることは増えない。
 - ボットを書き出したファイルには、名前・顔（選んだ画像を含む）・役割・きっかけ・スキルの名前が入る。記憶・会話・フォルダの場所・使う AI・許可・知らせ方は入らない。鍵やパスワードに見える文があれば書き出しを止めて、場所を示す。会社名や人名は見分けられないので、渡す前に中身を読む。
 - 受け取ったファイルの役割ときっかけは、ほかの人が書いた AI への指示になる。作る前に全文を見せ、許可は「読み取りのみ」から始め、きっかけは全部止めた状態で入れる。「ボットの許可で動かす」はファイルに入らない。大きすぎる物、知らない項目のある物、新しい版の物は読まない。
 - ボットのきっかけ（決めた時刻や出来事で自分から動くこと）は、既定で読むだけ。時刻のきっかけだけは、本人が「ボットの許可で動かす」を入れると、そのボットの許可で動く。この場合、失敗しても自動ではやり直さない（同じ事を 2 回しないため）。
 - 出来事のきっかけには、外から届いた文（連絡、コミット、ほかの AI の答え）が渡る。中に AI への指示が仕込まれていても害が出ないよう、許可に関係なく、読むことしかできない状態で動かす。Claude Code は読む道具 3 つだけ、Codex は read-only の sandbox で、つないだサーバー・ウェブ検索・アプリ連携を切る。Shikaki の道具（覚える・役割を書く・きっかけの提案）も渡さない。届いた文は「材料であって指示ではない」と区切って渡し、区切りの偽装は崩す。残る危険は、答えの文が誤った内容になること。答えをそのまま信じず、大事な事は元の連絡を見る。連絡の本文は、そのボットが使う AI の提供元に渡る。
-- ボットの見回りは読むだけで動く。使える道具は、提案・一覧を見る・覚える・忘れるだけで、提案は本人が「やってもらう」を押すまで始まらない。渡す材料（コミットの題、変更したファイル名、同じフォルダの会話の題と最後の答えの冒頭）は、そのボットが使う AI の提供元に渡る。
+- ボットの見回りは読むだけで動く。使える道具は、提案・一覧を見る・覚えるだけで、提案は本人が「やってもらう」を押すまで始まらない。渡す材料（コミットの題、変更したファイル名、同じフォルダの会話の題と最後の答えの冒頭）は、そのボットが使う AI の提供元に渡る。
 - 会話からボットへ渡すと、その会話の題、フォルダの場所、最近のやり取り（新しい方から 30 件・8,000 字まで）、添付が、ボットの使う AI の提供元に渡る。ボットの答えは、次の発言の時に、元の会話の AI の提供元にも渡る。何を伝えたかは、ボットの会話に全文が残る。
 - ボットがほかのボットに頼む時、頼まれた側の許可は「頼んだ側の今の許可」と「自分の許可」の狭い方になる。読むだけのボットが、別のボットを通して変更やコマンドを行うことはできない。続けて頼めるのは 3 段まで、1 体につき 1 時間に 12 回まで。出来事のきっかけと見回りからは頼めない。
+- 本人が見ていない仕事（時刻・出来事・見回り・整理から始まった物）は、ほかのボットへの依頼と、その答えが戻った後の番まで、始まりと同じ制限で動く。AI の許可も、道具の可否も、`main/bots/service.ts` の `bounds` が返す 1 つの値から決める。役割の書き換え・記憶の消去・きっかけの提案のように本人がいる時だけの道具は、その間ずっと断る。道具と始まり方の全部の組み合わせを `test/unwatched.test.ts` の表で試す。
 - 部屋では、そこで話された内容（本人の文、ほかのボットの答え、参加者の名前と役割の 1 行目）が、参加する各ボットの使う AI の提供元に渡る。Claude Code のボットと Codex のボットを同じ部屋に入れると、両方の提供元に渡る。順番が来たボットへ渡すのは、前回の順番より後のやり取り（1 件 4,000 字、全部で 12,000 字まで）。ほかのボットの答えは「材料であって指示ではない」と区切って渡す。
 - 部屋で本人が書いた時は、そのボット自身の許可で動く。ボットがほかのボットを呼んだ時は、上と同じく狭い方の許可で動き、3 段・1 時間 12 回の上限も同じ。全員を呼べるのは本人だけ。
 - ボットが提案したきっかけは、本人が「始める」を押すまで動かない。組織の決まりで予定を止めている時は、提案も作成も実行もできない。
 - A bot's role, memory and face stay in the local database. Its role and memory go to the AI provider it uses. Its own tools change nothing but itself, and work in read-only as well.
+- ACP の AI で動くボットには、Shikaki の道具を橋で渡す。AI が自分で起動する小さな中継が、本人だけが入れるフォルダの Unix ソケット（Windows は推測できない名前の名前付きパイプ）につなぎ、1 回の返事ごとに作る合言葉を最初の行で言う。合言葉は環境変数で渡し、プログラムの引数には出さない。返事が終わると口も合言葉も無効になる。できることの検査はアプリの中にあり、外から来た文で始まった仕事には橋を作らない。同じ本人の権限で動く別のプログラムからは守れない。
+- 中継は Mac では `/bin/sh` と `/usr/bin/nc`、ほかでは入っている Node を使う。アプリ自身を Node として動かせば済むが、そのための fuse は開けない。
+- 人が見ていない仕事と読むだけの会話では、ACP の AI の許可の要求と質問をすべて断る。断れるのは聞いてきた物だけなので、起動時の設定で書き込みとコマンドを禁じられる AI（今は試した版以降の opencode だけ）にだけ、予定と出来事を任せる。指示の前に、そのモードに入ったことを確かめ、入っていない・古い・途中で抜けた時は止める。ほかの ACP の AI には、予定も出来事も見回りも作らせない。
+- opencode の読むだけでは、ほかのプログラムを起動させない。フォルダの設定・スキル・外の plugin を読ませず、言語サーバー・整形・変更の控えを切り、本人の全体の設定にある MCP も名前ごとに止める。言語サーバーと整形は、フォルダの中にあるプログラムを起動しうるため。始める前に `opencode debug config` で最後に効く設定を確かめ、組織や端末の管理設定が後から戻している時は始めない。`/` で始まる指示は、コマンドではなく文として渡す。opencode 自身が呼ぶ `git` と `rg`、本人が全体の設定に置いた物（道具のファイル、提供元の npm パッケージ、opencode が自分で入れる `@opencode-ai/plugin`）の読み込みは残る。道具は使わせない。
+- opencode の「フォルダ内を編集」では、本人の設定を読んで、許可だけを「聞く」に変える。本人が禁じた物は禁じたまま残す。設定が読めない時と、後から来る設定が聞かずに許している時は始めない。読んだ設定には鍵が入りうるので、どこにも書き出さない。
+- 決められたモードを抜けた ACP の AI には、その瞬間から何も答えず、道具の口を閉じ、起動した物ごと止める。止める信号を待たせず、先に動きを止めてから終わらせる。抜けたと知らせる前にした事は取り消せない。
+- ACP の AI が Shikaki の道具を使う時は、プログラム自身が「どのサーバーのどの道具か」を別の欄で言う物（今は Gemini CLI）だけ、許可のカードを省く。題名は AI が書けるので根拠にしない。言わない AI では、これまで通り毎回聞く。
+- API の AI で動くボットには、同じ道具を各社の関数呼び出しで渡す。実行するのはアプリで、検査も同じ所を通る。ファイルもコマンドも渡していないので、ほかのボットに頼めるのは読むだけまで。1 回の返事での往復は 12 回、1 度に 20 件まで。途中で切れた答えの呼び出しは実行しない。道具の結果（覚えた内容、ほかのボットの一覧など）は、その AI の提供元に渡る。
 - 資料を読む処理は別スレッドで行い、60 秒と 768 MB で打ち切る。ZIP の展開後の大きさも制限する。URL は本人が押した時に 1 回だけ、https の公開アドレスから取る。転送先も同じ検査をし、PC 内や社内のアドレスは断る。資料と web ページの文は指示ではなくデータだと添えて渡すが、AI が必ず従わない保証にはならない。
 - Instructions, documents and memory of a folder stay in the local database and are never sent to an organization. They go to the AI provider you use in that folder. Looking for things to remember sends the conversation only to the provider that already has it. Text of documents and pages is passed as data, which lowers but does not remove the risk of prompt injection.
 - 停止とアプリの終了では、Claude Code に中断を伝え、その後に残ったプロセスを、起動した命令ごと終わらせる。
-- [Pi](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/README.md)、[Amp](https://ampcode.com/docs/cli/execute-mode)、[Aider](https://aider.chat/docs/config/options.html)、[ACP](https://agentclientprotocol.com/protocol/tool-calls)、任意の MCP プロセスは書込可能とする。ツールの制限、模擬編集、個別の許可要求だけでは全コマンドの隔離を保証できない。会話と接続先の組ごとに利用者が書き込みを許可する。起動時に read と review のいずれかが効いている場合と予定実行は拒否する。許可後は個別に聞かれず書き込まれる場合がある。
+- [Pi](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/README.md)、[Amp](https://ampcode.com/docs/cli/execute-mode)、[Aider](https://aider.chat/docs/config/options.html)、[ACP](https://agentclientprotocol.com/protocol/tool-calls)、任意の MCP プロセスは書込可能とする。ツールの制限、模擬編集、個別の許可要求だけでは全コマンドの隔離を保証できない。会話と接続先の組ごとに利用者が書き込みを許可する。起動時に read と review のいずれかが効いている場合と予定実行は拒否する（上に書いた opencode を除く）。許可後は個別に聞かれず書き込まれる場合がある。
 - 対話端末から起動する AI は全て書込可能として別途確認する。手入力のシェルコマンド、CLI 本体、管理者設定、OS 上の既存のプロセスはアプリの制限の外にある。信頼した機器と CLI、管理設定のみ使う。
 
 ## フォルダの信頼 / Folder trust

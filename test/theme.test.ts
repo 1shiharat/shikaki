@@ -1,6 +1,6 @@
 const { test } = require('node:test') as typeof import('node:test'),
   assert = require('node:assert/strict')
-const { former, renewed, light, dark, theme } =
+const { density, former, renewed, light, dark, theme } =
   require('../dist/shared/theme') as typeof import('../shared/theme')
 
 const own = { size: 17, space: 9, font: 'Georgia' }
@@ -32,4 +32,15 @@ test('one changed color, also of the terminal, leaves the whole theme alone', ()
   const partial = { ...saved, terminal: fewer }
   assert.equal(renewed(partial), partial)
   assert.deepEqual(renewed({ ...light, ...own }), { ...light, ...own })
+})
+
+test('the spacing becomes a factor that leaves the usual one exactly as it is', () => {
+  const close = (space: number, factor: number) => assert.ok(Math.abs(density(space) - factor) < 1e-9)
+  assert.equal(density(12), 1)
+  assert.equal(density(), 1)
+  close(4, 0.6)
+  close(8, 0.8)
+  close(20, 1.3)
+  close(28, 1.6)
+  for (let space = 5; space <= 28; space++) assert.ok(density(space) > density(space - 1))
 })

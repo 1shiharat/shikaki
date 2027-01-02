@@ -77,6 +77,7 @@ async function desktopLogin(
         ...process.env,
         HOME: home,
         SHIKAKI_HOME: home,
+        SHIKAKI_TEST_AI: '1',
         SHIKAKI_CLI_PATH: home,
         NODE_EXTRA_CA_CERTS: cert
       }
@@ -199,7 +200,7 @@ async function desktopLogin(
     await item('orgMenu').click()
     await page.locator('.menu [data-id=disconnect]').click()
     await item('acceptDecision').click()
-    await page.locator('.joinCard').waitFor()
+    await item('withoutLink').click()
     await field('url').fill(url)
     await field('invite').fill(before.org!.org)
     await item('signIn').click()

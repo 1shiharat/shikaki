@@ -5,6 +5,9 @@ const parts =
   /\x1b\][^\x07\x1b]*(?:\x07|\x1b\\|$)|\x1b[PX^_][\s\S]*?(?:\x1b\\|$)|\x1b\[([0-?]*)[ -/]*([@-~]|$)|\x1b[ -/]*[0-~]?|[\x00-\x1f\x7f]|[^\x00-\x1f\x7f\x1b]+/g
 const farthest = 2000
 
+/** Windows goes to a row by its number where other systems end a line. Without this, two lines read as one. */
+export const apart = (raw: string) => raw.replace(/\x1b\[\d*(?:;\d*)?[Hf]/g, '\n')
+
 /**
  * The lines a terminal shows after this was written to it, without colors. What a program drew on a screen
  * of its own, such as an editor, is not part of them.
