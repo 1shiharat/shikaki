@@ -1,0 +1,604 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <title>
+      Shikaki｜組織が自分で持つ、エージェント開発環境
+    </title>
+    <meta
+      name="description"
+      content="依頼、差分、テスト結果、承認をひとつの仕事に残すデスクトップアプリ。Claude Code や Codex をそのまま使えます。1台から、ログインなしで始められます。"
+    />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="color-scheme" content="light" />
+    <link rel="canonical" href="https://1shiharat.github.io/shikaki/ja.html" />
+    <link rel="alternate" hreflang="en" href="https://1shiharat.github.io/shikaki/" />
+    <link rel="alternate" hreflang="ja" href="https://1shiharat.github.io/shikaki/ja.html" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Shikaki" />
+    <meta
+      property="og:description"
+      content="AIが替わっても、人が替わっても、仕事は続く。"
+    />
+    <meta property="og:image" content="https://1shiharat.github.io/shikaki/share-ja.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="preload" href="bold.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="style.css" />
+    <script src="site.js" defer></script>
+  </head>
+  <body>
+    <svg class="sprite" aria-hidden="true"><symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></symbol><symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7" /><path d="M12 19V5" /></symbol><symbol id="i-audio-lines" viewBox="0 0 24 24"><path d="M2 10v3" /><path d="M6 6v11" /><path d="M10 3v18" /><path d="M14 8v7" /><path d="M18 5v13" /><path d="M22 10v3" /></symbol><symbol id="i-bot" viewBox="0 0 24 24"><path d="M12 8V4H8" /><rect width="16" height="12" x="4" y="8" rx="2" /><path d="M2 14h2" /><path d="M20 14h2" /><path d="M15 13v2" /><path d="M9 13v2" /></symbol><symbol id="i-calendar-clock" viewBox="0 0 24 24"><path d="M16 2v3" /><path d="M17 15.5v1.7l1 .625" /><path d="M21 8.936V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.935" /><path d="M3 9h9.873" /><path d="M8 2v3" /><circle cx="17" cy="17" r="5" /></symbol><symbol id="i-circle-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="m16 9-5.5 5.5L8 12" /></symbol><symbol id="i-code-xml" viewBox="0 0 24 24"><path d="m18 16 4-4-4-4" /><path d="m6 8-4 4 4 4" /><path d="m14.5 4-5 16" /></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3" /><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5" /></symbol><symbol id="i-file-diff" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /><path d="M9 10h6" /><path d="M12 13V7" /><path d="M9 17h6" /></symbol><symbol id="i-file-pen" viewBox="0 0 24 24"><path d="M12.659 22H18a2 2 0 0 0 2-2V8a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 14 2H6a2 2 0 0 0-2 2v9.34" /><path d="M14 2v5a1 1 0 0 0 1 1h5" /><path d="M10.378 12.622a1 1 0 0 1 3 3.003L8.36 20.637a2 2 0 0 1-.854.506l-2.867.837a.5.5 0 0 1-.62-.62l.836-2.869a2 2 0 0 1 .506-.853z" /></symbol><symbol id="i-file-search" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /><path d="M14 2v5a1 1 0 0 0 1 1h5" /><circle cx="11.5" cy="14.5" r="2.5" /><path d="M13.3 16.3 15 18" /></symbol><symbol id="i-flask-conical" viewBox="0 0 24 24"><path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2" /><path d="M6.453 15h11.094" /><path d="M8.5 2h7" /></symbol><symbol id="i-folder-git-2" viewBox="0 0 24 24"><path d="M18 19a5 5 0 0 1-5-5v8" /><path d="M9 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v5" /><circle cx="13" cy="12" r="2" /><circle cx="20" cy="19" r="2" /></symbol><symbol id="i-folder-output" viewBox="0 0 24 24"><path d="M2 13h8" /><path d="M2 7.37V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-1.796-1" /><path d="m5 10-3 3 3 3" /></symbol><symbol id="i-git-branch" viewBox="0 0 24 24"><path d="M15 6a9 9 0 0 0-9 9V3" /><circle cx="18" cy="6" r="3" /><circle cx="6" cy="18" r="3" /></symbol><symbol id="i-git-pull-request" viewBox="0 0 24 24"><circle cx="18" cy="18" r="3" /><circle cx="6" cy="6" r="3" /><path d="M13 6h3a2 2 0 0 1 2 2v7" /><line x1="6" x2="6" y1="9" y2="21" /></symbol><symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" /><path d="M2 12h20" /></symbol><symbol id="i-inbox" viewBox="0 0 24 24"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12" /><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11" /></symbol><symbol id="i-languages" viewBox="0 0 24 24"><path d="m5 8 6 6" /><path d="m4 14 6-6 2-3" /><path d="M2 5h12" /><path d="M7 2h1" /><path d="m22 22-5-10-5 10" /><path d="M14 18h6" /></symbol><symbol id="i-laptop" viewBox="0 0 24 24"><path d="M18 5a2 2 0 0 1 2 2v8.526a2 2 0 0 0 .212.897l1.068 2.127a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45l1.068-2.127A2 2 0 0 0 4 15.526V7a2 2 0 0 1 2-2z" /><path d="M20.054 15.987H3.946" /></symbol><symbol id="i-list-checks" viewBox="0 0 24 24"><path d="M13 5h8" /><path d="M13 12h8" /><path d="M13 19h8" /><path d="m3 17 2 2 4-4" /><path d="m3 7 2 2 4-4" /></symbol><symbol id="i-message-square" viewBox="0 0 24 24"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z" /></symbol><symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /><path d="m15 5 4 4" /></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14" /><path d="M12 5v14" /></symbol><symbol id="i-puzzle" viewBox="0 0 24 24"><path d="M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z" /></symbol><symbol id="i-rotate-ccw-clock" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l4 2" /></symbol><symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34" /><circle cx="11" cy="11" r="8" /></symbol><symbol id="i-send" viewBox="0 0 24 24"><path d="M10.03 15.76a3 3 0 0 0-1.8-1.8l-5.71-2.08a1 1 0 0 1 .1-1.8l17-7a1 1 0 0 1 1.3 1.3l-7 17a1 1 0 0 1-1.86-.04z" /><path d="M20.7 3.3 9.34 14.66" /></symbol><symbol id="i-server" viewBox="0 0 24 24"><rect width="20" height="8" x="2" y="2" rx="2" ry="2" /><rect width="20" height="8" x="2" y="14" rx="2" ry="2" /><line x1="6" x2="6.01" y1="6" y2="6" /><line x1="6" x2="6.01" y1="18" y2="18" /></symbol><symbol id="i-shapes" viewBox="0 0 24 24"><path d="M8.3 10a.7.7 0 0 1-.626-1.079L11.4 3a.7.7 0 0 1 1.198-.043L16.3 8.9a.7.7 0 0 1-.572 1.1Z" /><rect x="3" y="14" width="7" height="7" rx="1" /><circle cx="17.5" cy="17.5" r="3.5" /></symbol><symbol id="i-smartphone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2" ry="2" /><path d="M12 18h.01" /></symbol><symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z" /><path d="M20 2v4" /><path d="M22 4h-4" /><circle cx="4" cy="20" r="2" /></symbol><symbol id="i-square-pen" viewBox="0 0 24 24"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z" /></symbol><symbol id="i-square-terminal" viewBox="0 0 24 24"><path d="m7 11 2-2-2-2" /><path d="M11 13h4" /><rect width="18" height="18" x="3" y="3" rx="2" ry="2" /></symbol><symbol id="i-terminal" viewBox="0 0 24 24"><path d="M12 19h8" /><path d="m4 17 6-6-6-6" /></symbol></svg>
+    <a class="skip" href="#main">本文へ移る</a>
+    <nav class="bar" aria-label="サイト">
+      <a class="brand" href="#main"><img src="icon.svg" alt="" width="28" height="28" />Shikaki</a>
+      <div class="places">
+        <a href="#agents">使えるAI</a>
+        <a href="#access">許可</a>
+        <a href="#team">組織で使う</a>
+        <a href="#features">機能</a>
+      </div>
+      <a class="language" href="index.html" lang="en" hreflang="en"
+        >English</a
+      >
+      <a class="source" href="https://github.com/1shiharat/shikaki">GitHub</a>
+      <a class="button small" href="#download">ダウンロード</a>
+    </nav>
+
+    <main id="main">
+      <header class="hero">
+        <svg class="fold" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+          <path pathLength="1" d="M1660 90H1130L830 330l720 300-300 270H-60" />
+        </svg>
+        <h1>
+          <span>AIが替わっても、</span><span>人が替わっても、</span><br /><span>仕事は続く。</span>
+        </h1>
+        <div class="opening">
+          <p>
+            Shikaki
+            は、組織が自分で持つエージェント開発環境です。依頼、差分、テスト結果、承認をひとつの仕事に残し、次の人とAIがそこから再開できます。
+          </p>
+          <div class="begin">
+            <div class="actions">
+              <a
+                class="button"
+                href="https://github.com/1shiharat/shikaki/releases/download/v0.4.3/Shikaki-0.4.3-mac-arm64.dmg"
+                ><svg class="i" aria-hidden="true"><use href="#i-download" /></svg>Mac版をダウンロード</a
+              >
+              <a class="button quiet" href="https://github.com/1shiharat/shikaki"
+                >ソースを見る</a
+              >
+            </div>
+            <small
+              >Apple シリコン、macOS 13以降。無料、MITライセンス。</small
+            >
+          </div>
+        </div>
+
+        <section
+          class="demo"
+          id="demo"
+          data-step="1"
+          aria-label="ひとつの仕事が、別の人とAIに渡って承認されるまで"
+        >
+          <div class="steps">
+            <button type="button" data-go="1" aria-pressed="true">
+              <b>頼む</b><span>Sky が Codex に</span>
+            </button>
+            <button type="button" data-go="2" aria-pressed="false">
+              <b>確かめる</b><span>差分とテスト結果</span>
+            </button>
+            <button type="button" data-go="3" aria-pressed="false">
+              <b>引き継ぐ</b><span>Morgan が Claude Code で</span>
+            </button>
+            <button type="button" data-go="4" aria-pressed="false">
+              <b>承認する</b><span>頼んだ Sky が確認</span>
+            </button>
+            <button
+              type="button"
+              class="pause"
+              data-pause
+              hidden
+              aria-label="自動再生を止める"
+              data-play="自動で再生する"
+              data-stop="自動再生を止める"
+            >
+              <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" /></svg
+              ><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+            </button>
+          </div>
+
+          <div class="window">
+            <aside class="side">
+              <div class="lights" aria-hidden="true"><i></i><i></i><i></i></div>
+              <div class="modes">
+                <span><svg class="i" aria-hidden="true"><use href="#i-message-square" /></svg>チャット</span
+                ><span><svg class="i" aria-hidden="true"><use href="#i-sparkles" /></svg>おまかせ</span
+                ><span class="on"><svg class="i" aria-hidden="true"><use href="#i-code-xml" /></svg>開発</span>
+              </div>
+              <div class="new"><svg class="i" aria-hidden="true"><use href="#i-square-pen" /></svg>新しい会話</div>
+              <p class="group"><svg class="i" aria-hidden="true"><use href="#i-folder-git-2" /></svg>Studio</p>
+              <p class="branch"><svg class="i" aria-hidden="true"><use href="#i-git-branch" /></svg>dialog-focus</p>
+              <div class="chat on">
+                <b>ダイアログのキーボード操作</b
+                ><small data-at="1">Codex · 作業中</small
+                ><small data-at="2 4">Codex · 完了</small
+                ><small data-at="3">Claude Code · 完了</small>
+              </div>
+              <div class="chat" data-at="1 2 4">
+                <b>README のサンプルを更新</b
+                ><small>最初の依頼を書く</small>
+              </div>
+              <div class="person">
+                <span class="face sky" data-at="1 2 4">S</span><span class="face morgan" data-at="3">M</span>
+                <span><b data-at="1 2 4">Sky</b><b data-at="3">Morgan</b><small>Studio</small></span>
+              </div>
+            </aside>
+
+            <div class="talk">
+              <p class="title">ダイアログのキーボード操作</p>
+              <div class="log">
+                <p class="say" data-at="1 2">
+                  Escでダイアログを閉じたら、開いたボタンにフォーカスを戻して。
+                </p>
+                <div class="card" data-at="1 2">
+                  <p class="cardTitle"><svg class="i" aria-hidden="true"><use href="#i-list-checks" /></svg><b>計画</b><i class="meter"></i></p>
+                  <p class="task"><svg class="i" aria-hidden="true"><use href="#i-circle-check" /></svg>閉じる処理を確認</p>
+                  <p class="task late">
+                    <svg class="i" aria-hidden="true"><use href="#i-circle-check" /></svg>フォーカスの戻り先を保存
+                  </p>
+                </div>
+                <p class="working" data-at="1">
+                  <i></i><i></i><i></i>dialog.ts を読んでいます
+                </p>
+                <div class="card code" data-at="2">
+                  <p class="cardTitle">
+                    <svg class="i" aria-hidden="true"><use href="#i-file-diff" /></svg>src/dialog.ts<span class="plus">+2</span><span class="minus">−1</span>
+                  </p>
+                  <pre><del>- dialog.close()</del><ins>+ dialog.close()</ins><ins>+ opener?.focus()</ins></pre>
+                </div>
+                <p data-at="2">
+                  閉じたあと、開いたボタンにフォーカスが戻るようにしました。
+                </p>
+
+                <div class="card packet" data-at="3">
+                  <p class="cardTitle"><svg class="i" aria-hidden="true"><use href="#i-send" /></svg><b>Sky からの引き継ぎ</b></p>
+                  <dl>
+                    <div>
+                      <dt>現状</dt>
+                      <dd>ダイアログは対応済み</dd>
+                    </div>
+                    <div>
+                      <dt>決めたこと</dt>
+                      <dd>開いたボタンへ戻す</dd>
+                    </div>
+                    <div class="ask">
+                      <dt>未解決</dt>
+                      <dd>メニューもEscで閉じるか</dd>
+                    </div>
+                    <div>
+                      <dt>ファイル</dt>
+                      <dd><code>src/dialog.ts</code></dd>
+                    </div>
+                  </dl>
+                </div>
+                <p class="say" data-at="3">
+                  メニューにも同じ動きを入れて、テストを足して。
+                </p>
+                <p data-at="3">
+                  メニューもEscで閉じ、元のボタンに戻るようにしました。テストを2件追加しました。
+                </p>
+                <div class="card" data-at="3">
+                  <p class="cardTitle">
+                    <svg class="i" aria-hidden="true"><use href="#i-file-diff" /></svg>src/menu.ts<span class="plus">+3</span><span class="minus">−1</span>
+                  </p>
+                </div>
+
+                <div class="card packet" data-at="4">
+                  <p class="cardTitle">
+                    <svg class="i" aria-hidden="true"><use href="#i-inbox" /></svg><b>Morgan から確認の依頼</b>
+                  </p>
+                  <dl>
+                    <div class="ask">
+                      <dt>成果</dt>
+                      <dd>
+                        メニューもEscで閉じ、元のボタンへ戻る
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>ファイル</dt>
+                      <dd><code>src/dialog.ts</code><br /><code>src/menu.ts</code></dd>
+                    </div>
+                  </dl>
+                </div>
+                <p class="verdict" data-at="4">
+                  <svg class="i" aria-hidden="true"><use href="#i-circle-check" /></svg>証拠を確かめて承認しました
+                </p>
+              </div>
+              <div class="composer">
+                <span
+                  >依頼を入力（@ でファイル、/ で命令）</span
+                >
+                <div>
+                  <svg class="i" aria-hidden="true"><use href="#i-plus" /></svg><span class="access"
+                    ><svg class="i" aria-hidden="true"><use href="#i-pencil" /></svg>フォルダ内を編集</span
+                  ><b data-at="1 2 4">Codex</b><b class="swap" data-at="3">Claude Code</b
+                  ><i class="go"><svg class="i" aria-hidden="true"><use href="#i-arrow-up" /></svg></i>
+                </div>
+              </div>
+            </div>
+
+            <aside class="work">
+              <p class="tab"><svg class="i" aria-hidden="true"><use href="#i-list-checks" /></svg>仕事</p>
+              <ol class="progress">
+                <li>作業中</li>
+                <li>確認待ち</li>
+                <li>完了</li>
+              </ol>
+              <h2>やること</h2>
+              <p>キーボードだけで操作できるようにする</p>
+              <h2>担当</h2>
+              <p class="owner">
+                <span data-at="1 2"><i class="face sky">S</i>Sky, Codex</span
+                ><span class="swap" data-at="3 4"><i class="face morgan">M</i>Morgan, Claude Code</span>
+              </p>
+              <h2>確認の記録</h2>
+              <p class="none" data-at="1">まだありません</p>
+              <p class="proof" data-at="2 3 4">
+                <svg class="i" aria-hidden="true"><use href="#i-flask-conical" /></svg><span
+                  >ダイアログの操作<b>4件成功</b></span
+                >
+              </p>
+              <p class="proof" data-at="4">
+                <svg class="i" aria-hidden="true"><use href="#i-flask-conical" /></svg><span
+                  >メニューの操作<b>2件成功</b></span
+                >
+              </p>
+              <p class="stamp" data-at="4"><svg class="i" aria-hidden="true"><use href="#i-circle-check" /></svg>Sky が承認しました</p>
+            </aside>
+          </div>
+          <p class="note">
+            アプリの画面をもとに作った動く見本です。人物と内容は架空です。<a
+              href="https://github.com/1shiharat/shikaki/blob/main/docs/SCREENS.md"
+              >実際の画面を見る</a
+            >
+          </p>
+        </section>
+      </header>
+
+      <section class="agents" id="agents">
+        <h2><span>いつものAIを、</span><span>そのまま使う。</span></h2>
+        <p class="lead">
+          契約もログインも、今のままで構いません。会話ごとに、仕事に合うAIを選べます。
+        </p>
+        <div class="depth">
+          <div class="near">
+            <h3>アプリの中で対話</h3>
+            <p><span>Claude Code</span> <span>Codex</span></p>
+            <small
+              >許可と質問のカード、計画、サブエージェント、使用量まで画面で扱えます。</small
+            >
+          </div>
+          <div class="mid">
+            <h3>ACPでつなぐ</h3>
+            <p>
+              <span>OpenCode</span> <span>Gemini CLI</span> <span>GitHub Copilot</span> <span>Cursor</span>
+              <span>Antigravity</span> <span>Grok</span> <span>Qwen Code</span> <span>Droid</span>
+              <span>Kiro</span> <span>Goose</span> <span>Cline</span> <span>Kimi</span>
+            </p>
+            <small
+              >ほか12種類。端末で動かすCLIも18種類登録しています。</small
+            >
+          </div>
+          <div class="far">
+            <h3>APIキーか、手元のモデル</h3>
+            <p>
+              <span>OpenAI</span> <span>Anthropic</span> <span>Google</span> <span>OpenRouter</span>
+              <span>Azure OpenAI</span> <span>Amazon Bedrock</span> <span>Vertex AI</span> <span>Groq</span>
+              <span>Mistral</span> <span>DeepSeek</span> <span>xAI</span> <span>Ollama</span>
+              <span>LM Studio</span>
+            </p>
+          </div>
+        </div>
+        <p class="fine">
+          実物で動作を確かめたのは Claude Code、Codex、OpenCode
+          です。ほかは模擬の相手でテストしています。
+        </p>
+      </section>
+
+      <section class="access-section" id="access">
+        <div>
+          <h2>
+            <span>どこまで任せるかは、</span><span>会話ごとに決める。</span>
+          </h2>
+          <p class="lead">
+            許可は3段階です。押して、AIの動きがどう変わるか試してください。
+          </p>
+          <p class="fine">
+            「全て許可」は、組織やフォルダの方針で使えなくできます。
+          </p>
+        </div>
+        <div class="gate" data-level="edit">
+          <div class="levels" role="group" aria-label="許可">
+            <button type="button" data-level="read" aria-pressed="false">読み取りのみ</button>
+            <button type="button" data-level="edit" aria-pressed="true">
+              フォルダ内を編集
+            </button>
+            <button type="button" data-level="full" aria-pressed="false">
+              全て許可
+            </button>
+          </div>
+          <ul
+            aria-live="polite"
+            data-go="そのまま進む"
+            data-ask="カードで聞く"
+            data-no="しない"
+          >
+            <li data-read="go" data-edit="go" data-full="go">
+              <svg class="i" aria-hidden="true"><use href="#i-file-search" /></svg><span>フォルダのファイルを読む</span
+              ><b class="go">そのまま進む</b>
+            </li>
+            <li data-read="no" data-edit="go" data-full="go">
+              <svg class="i" aria-hidden="true"><use href="#i-file-pen" /></svg><span>フォルダのファイルを書き換える</span
+              ><b class="go">そのまま進む</b>
+            </li>
+            <li data-read="no" data-edit="ask" data-full="go">
+              <svg class="i" aria-hidden="true"><use href="#i-terminal" /></svg><span
+                >許可の要るコマンドを実行する</span
+              ><b class="ask">カードで聞く</b>
+            </li>
+            <li data-read="no" data-edit="ask" data-full="go">
+              <svg class="i" aria-hidden="true"><use href="#i-folder-output" /></svg><span
+                >フォルダの外を書き換える</span
+              ><b class="ask">カードで聞く</b>
+            </li>
+          </ul>
+          <p class="fine">Claude Code と Codex の場合</p>
+        </div>
+      </section>
+
+      <section class="team" id="team">
+        <h2>
+          <span>1人で始めて、</span><span>必要になったら</span><span>組織につなぐ。</span>
+        </h2>
+        <p class="lead">
+          つなぐ先は、自分たちで用意したサーバーです。何が外に出て、何が手元に残るかを先に見せます。
+        </p>
+        <div class="border" data-mode="team">
+          <div class="levels" role="group" aria-label="使い方">
+            <button type="button" data-mode="solo" aria-pressed="false">1人で使う</button>
+            <button type="button" data-mode="team" aria-pressed="true">組織で使う</button>
+          </div>
+          <div class="sides">
+            <div class="stay">
+              <h3><svg class="i" aria-hidden="true"><use href="#i-laptop" /></svg>このPCに残る</h3>
+              <ul>
+                <li>会話の本文</li>
+                <li>ファイルと差分</li>
+                <li>端末の出力</li>
+                <li>APIキー</li>
+              </ul>
+            </div>
+            <div class="leave" aria-live="polite">
+              <h3><svg class="i" aria-hidden="true"><use href="#i-server" /></svg>組織のサーバーへ</h3>
+              <ul data-for="team">
+                <li>使ったAIとモデル</li>
+                <li>アカウントの種別</li>
+                <li>トークンと時刻</li>
+                <li>成否と所要時間</li>
+                <li>端末とプロジェクトの番号</li>
+              </ul>
+              <p data-for="solo" hidden>
+                送るものはありません。アカウントもサーバーも不要です。
+              </p>
+            </div>
+          </div>
+          <p class="fine">
+            本文を集めるのは、組織と本人の両方が同意したときだけです。自分で送った引き継ぎや成果物は、相手に届きます。外部のAIを使う場合、依頼の内容はそのAIの提供元に送られます。
+          </p>
+        </div>
+        <div class="duties">
+          <div>
+            <h3>費用を見る</h3>
+            <p>
+              人、チーム、AI、モデルごとの回数と推定費用。単価が分からないものは「不明」と出します。
+            </p>
+          </div>
+          <div>
+            <h3>方針を決める</h3>
+            <p>
+              使ってよいAIとモデル、予算の警告と上限、必要な承認を決めます。
+            </p>
+          </div>
+          <div>
+            <h3>手順を配る</h3>
+            <p>
+              うまくいった手順やスキルを、別の人が確認してからチームに配ります。
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="features" id="features">
+        <h2>
+          <span>開発の道具も、</span><span>同じ画面に。</span>
+        </h2>
+        <div class="palette">
+          <label class="find" hidden
+            ><svg class="i" aria-hidden="true"><use href="#i-search" /></svg><input
+              type="search"
+              autocomplete="off"
+              placeholder="機能を探す"
+              aria-label="機能を探す"
+          /></label>
+          <ul>
+            <li>
+              <svg class="i" aria-hidden="true"><use href="#i-git-branch" /></svg><b>作業ツリー</b
+              ><span
+                >同じ依頼を複数のAIに同時に頼み、結果を比べる</span
+              >
+            </li>
+            <li>
+              <svg class="i" aria-hidden="true"><use href="#i-file-diff" /></svg><b>変更とGit</b
+              ><span
+                >差分の確認からコミット、push、競合の解消まで</span
+              >
+            </li>
+            <li>
+              <svg class="i" aria-hidden="true"><use href="#i-git-pull-request" /></svg><b>PRと課題</b
+              ><span
+                >GitHubのレビュー待ちから作業を始める</span
+              >
+            </li>
+            <li>
+              <svg class="i" aria-hidden="true"><use href="#i-globe" /></svg><b>ブラウザ</b
+              ><span>要素を選んでAIに直してもらう</span>
+            </li>
+            <li>
+              <svg class="i" aria-hidden="true"><use href="#i-square-terminal" /></svg><b>端末</b
+              ><span>1つのタブを8枚まで分割</span>
+            </li>
+            <li>
+              <svg class="i" aria-hidden="true"><use href="#i-inbox" /></svg><b>おまかせ</b
+              ><span
+                >届いた連絡を読み、AIの下書きを確認して送る</span
+              >
+            </li>
+            <li>
+              <svg class="i" aria-hidden="true"><use href="#i-calendar-clock" /></svg><b>予定</b
+              ><span>決めた時刻や間隔でAIに頼む</span>
+            </li>
+            <li>
+              <svg class="i" aria-hidden="true"><use href="#i-bot" /></svg><b>ボット</b
+              ><span
+                >役割と記憶を持ち、きっかけに応じて動くAI</span
+              >
+            </li>
+            <li>
+              <svg class="i" aria-hidden="true"><use href="#i-shapes" /></svg><b>キャンバス</b
+              ><span>付箋や図を、AIと同じ面に描く</span>
+            </li>
+            <li>
+              <svg class="i" aria-hidden="true"><use href="#i-smartphone" /></svg><b>スマホ</b
+              ><span
+                >同じLANのスマホから、許可や質問に答える</span
+              >
+            </li>
+            <li>
+              <svg class="i" aria-hidden="true"><use href="#i-audio-lines" /></svg><b>声で話す</b
+              ><span>Macの中だけで聞き取りと読み上げ</span>
+            </li>
+            <li>
+              <svg class="i" aria-hidden="true"><use href="#i-rotate-ccw-clock" /></svg><b>過去の会話</b
+              ><span
+                >Claude Code と Codex の会話を引き継ぐ</span
+              >
+            </li>
+            <li>
+              <svg class="i" aria-hidden="true"><use href="#i-puzzle" /></svg><b>拡張</b
+              ><span>MCP、スキル、プラグイン、テーマ</span>
+            </li>
+            <li>
+              <svg class="i" aria-hidden="true"><use href="#i-languages" /></svg><b>9言語</b
+              ><span>明るい、暗い、高コントラストの表示</span>
+            </li>
+          </ul>
+          <p class="empty" hidden>
+            見つかりません。別の言葉で探してください。
+          </p>
+        </div>
+        <p>
+          <a class="more" href="https://github.com/1shiharat/shikaki/blob/main/docs/GUIDE.md"
+            >使い方をすべて読む<svg class="i" aria-hidden="true"><use href="#i-arrow-right" /></svg></a
+          >
+        </p>
+      </section>
+
+      <section class="download" id="download">
+        <div class="get">
+          <img src="icon.svg" alt="" width="88" height="88" />
+          <h2>まずは、1台から。</h2>
+          <a
+            class="button"
+            href="https://github.com/1shiharat/shikaki/releases/download/v0.4.3/Shikaki-0.4.3-mac-arm64.dmg"
+            ><svg class="i" aria-hidden="true"><use href="#i-download" /></svg>Mac版をダウンロード</a
+          >
+          <p>
+            バージョン 0.4.3、Apple シリコン、macOS
+            13以降。Appleの公証済み。更新はGitHubから自動で届き、設定で止められます。
+          </p>
+          <p>
+            <a
+              href="https://github.com/1shiharat/shikaki/releases/download/v0.4.3/Shikaki-0.4.3-mac-arm64.sha256"
+              >SHA-256</a
+            ><a href="https://github.com/1shiharat/shikaki/releases">すべての版</a>
+          </p>
+        </div>
+        <div class="others">
+          <dl>
+            <div>
+              <dt>Windows</dt>
+              <dd>
+                <a
+                  href="https://github.com/1shiharat/shikaki/releases/download/v0.4.3/Shikaki-0.4.3-windows-x64.exe"
+                  >x64 のインストーラー</a
+                >。発行元を証明していないので、開く時に警告が出ます。Windows 11では未確認です。
+              </dd>
+            </div>
+            <div>
+              <dt>Intel Mac、Linux</dt>
+              <dd>ソースから起動してください。動作は未確認です。</dd>
+            </div>
+            <div>
+              <dt>ソースから</dt>
+              <dd>
+                Node.js 24とGitを用意してください。
+                <div class="shell">
+                  <pre><code>git clone https://github.com/1shiharat/shikaki
+cd shikaki
+npm ci
+npm start</code></pre>
+                  <button type="button" data-copy hidden data-done="コピーしました">
+                    コピー
+                  </button>
+                </div>
+                <a href="https://github.com/1shiharat/shikaki/blob/main/README.ja.md"
+                  >OSごとの準備</a
+                >
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <p class="brand"><img src="icon.svg" alt="" width="24" height="24" />Shikaki</p>
+      <div>
+        <a href="https://github.com/1shiharat/shikaki/blob/main/docs/GUIDE.md">使い方</a>
+        <a href="https://github.com/1shiharat/shikaki/blob/main/docs/SECURITY.md"
+          >安全設計</a
+        >
+        <a href="https://github.com/1shiharat/shikaki/blob/main/docs/VERIFICATION.md"
+          >確かめた範囲</a
+        >
+        <a href="https://github.com/1shiharat/shikaki/blob/main/docs/CODE_SIGNING.md">Code signing policy</a>
+        <a href="https://github.com/1shiharat/shikaki/issues">GitHub Issues</a>
+        <a href="https://github.com/1shiharat/shikaki/blob/main/SECURITY.md"
+          >脆弱性の報告</a
+        >
+      </div>
+      <p>
+        Copyright (c) 2026 Takashi Ishihara and Shikaki Contributors<br />独立したプロジェクトです。製品名は各社の商標です。書体は LINE Seed JP（<a
+          href="OFL.txt"
+          >OFL 1.1</a
+        >）。
+      </p>
+    </footer>
+  </body>
+</html>
